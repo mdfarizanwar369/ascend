@@ -89,9 +89,14 @@ export type TrustedBodyCompositionHistory = {
 };
 
 export function bodyCompositionScanFromDb(row: Record<string, unknown>): BodyCompositionScan {
+  // PostgreSQL DATE is a calendar value. pg represents it as local midnight.
+  const date = row.scan_date;
+  const scanDate = date instanceof Date
+    ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+    : String(date).slice(0, 10);
   return {
     id: String(row.id),
-    scanDate: String(row.scan_date).slice(0, 10),
+    scanDate,
     machine: row.machine as string | null,
     weightKg: row.weight_kg === null ? null : Number(row.weight_kg),
     bmi: row.bmi === null ? null : Number(row.bmi),

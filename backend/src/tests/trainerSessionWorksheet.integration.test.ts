@@ -76,6 +76,7 @@ describe.skipIf(!testUrl)("trainer worksheet on isolated PostgreSQL", () => {
     }
     vi.stubEnv("DATABASE_URL", testUrl!);
     vi.stubEnv("TRAINER_SESSION_CAPTURE_V1", "true");
+    vi.stubEnv("BODY_SCAN_UNIVERSAL_PUBLIC", "true");
     vi.stubEnv("AI_PROVIDER", "openai");
     vi.stubEnv("OPENAI_API_KEY", "");
     vi.stubEnv("WORKOUT_PROGRESSION_INTELLIGENCE_V1", "true");
@@ -132,12 +133,14 @@ describe.skipIf(!testUrl)("trainer worksheet on isolated PostgreSQL", () => {
         ($5,$7,'2026-11-29','InBody',69,24,28,null,'manual_entry',false),
         ($6,$8,'2026-11-29','InBody',69,24,28,null,'manual_entry',true)
     `, [oldestScan, firstScan, nextScan, privateScan, draftScan, foreignScan, client, otherTrainer]);
+    await db.query("update body_composition_scans set experience_scope='introductory' where id=$1", [firstScan]);
     const grant = (scan: string, trainerToShareWith = trainerId) => call(client, `${sharePath}/${scan}`, { trainerId: trainerToShareWith }, "PUT");
     const revoke = (scan: string) => call(client, `${sharePath}/${scan}`, undefined, "DELETE");
     const read = (actor = trainer) => call(actor, trainerScanPath);
     const trainerIdentity = { id: trainerId, name: "trainer" };
     const baseline = { scanDate: "2026-11-22", weightKg: 68.4, bodyFatPercent: 24.1, skeletalMuscleMassKg: 27.6 };
     const latest = { scanDate: "2026-11-28", weightKg: 69, bodyFatPercent: 24, skeletalMuscleMassKg: 28 };
+    expect((await call(client, "/body-composition/baseline")).body.scan).toMatchObject({ id: firstScan, ...baseline });
     const available = [privateScan, nextScan, firstScan, oldestScan];
     const choices = (body: { scans: { id: string; shared: boolean }[] }) => body.scans.filter(({ shared }) => shared).map(({ id }) => id);
     const before = (await call(client, sharePath)).body;
