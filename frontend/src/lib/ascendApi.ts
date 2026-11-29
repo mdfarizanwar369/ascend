@@ -16,6 +16,8 @@ import {
   TrainerSessionNarratives,
   TrainerSessionIntelligence,
   TrainerSessionStartMode,
+  TrainerBodyScanSharing,
+  TrainerBodyScanSummary,
   TrainerSessionWorksheet,
   WorkoutCaptureDraft,
   WorkoutProgressionSnapshot,
@@ -1799,6 +1801,10 @@ export function getTrainerSessionOverview(clientId: string) {
   return authed<TrainerSessionOverview>(`/trainer/clients/${clientId}/coaching-sessions`);
 }
 
+export function getWorksheetBodyScanSummaries(clientId: string, signal: AbortSignal) {
+  return authed<{ scans: TrainerBodyScanSummary[] }>(`/trainer/clients/${clientId}/coaching-sessions/shared-body-scan`, { signal });
+}
+
 export function startTrainerCoachingSession(clientId: string, mode: TrainerSessionStartMode) {
   return authed<{ session: TrainerCoachingSession }>(`/trainer/clients/${clientId}/coaching-sessions`, {
     method: "POST",
@@ -3191,6 +3197,15 @@ export type BodyScanCoaching = {
 
 export function getBodyScanPreviewAccess() {
   return authedCached<{ access: BodyScanPreviewAccess }>("body-scan-preview:access", "/body-composition/access", 30_000);
+}
+
+export function getTrainerBodyScanSharing(signal?: AbortSignal) {
+  return authed<TrainerBodyScanSharing>("/body-composition/trainer-sharing", { signal });
+}
+
+export function setTrainerBodyScanSharing(scanId: string, trainerId: string | null) {
+  return authed<TrainerBodyScanSharing>(`/body-composition/trainer-sharing/${scanId}`,
+    trainerId ? { method: "PUT", body: JSON.stringify({ trainerId }) } : { method: "DELETE" });
 }
 
 export function getBodyScanPreviewBaseline() {

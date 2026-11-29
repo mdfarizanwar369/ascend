@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   cancelTrainerCoachingSession: vi.fn(),
   completeTrainerCoachingSession: vi.fn(),
   getTrainerSessionOverview: vi.fn(),
+  getWorksheetBodyScanSummaries: vi.fn(),
   interpretTrainerCoachingSession: vi.fn(),
   startTrainerCoachingSession: vi.fn(),
   updateTrainerCoachingSession: vi.fn(),
@@ -29,6 +30,7 @@ describe("trainer session continuity", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     window.localStorage.clear();
+    api.getWorksheetBodyScanSummaries.mockResolvedValue({ scans: [] });
     api.getTrainerSessionOverview.mockResolvedValue({
       enabled: true, activeSession: null, previousWorkout: workout,
       recentSessions: [{ clientName: "Alex", narratives: { trainerNextSessionNote: "Start with slow reps." }, worksheet: { sessionNumber: 2, sessionsPurchased: 10 } }]

@@ -6,6 +6,7 @@ import { env } from "../config/env";
 import { requireAuth, requireRole } from "../middleware/auth";
 import { requireActivePlan } from "../middleware/subscription";
 import { getAssignedTrainerClient } from "../services/clientAccessService";
+import { getWorksheetBodyScanSummaries, worksheetBodyScanSharingAvailable } from "../services/trainerBodyScanSharingService";
 import { getAdminGymScope, getUserGymId, scopeAllowsGym } from "../services/adminScopeService";
 import {
   cancelTrainerSession,
@@ -77,6 +78,17 @@ trainerSessionsRouter.get("/trainer/clients/:clientId/coaching-sessions", ...tra
     const client = await getAssignedTrainerClient(req.user!, req.params.clientId);
     if (!client) return res.status(403).json({ error: "You cannot manage this client." });
     res.json({ enabled: true, ...await getTrainerSessionOverview(req.params.clientId, req.user!.id, client.gym_id) });
+  } catch (error) { next(error); }
+});
+
+trainerSessionsRouter.get("/trainer/clients/:clientId/coaching-sessions/shared-body-scan", ...trainerGuard, async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "private, no-store");
+    if (!worksheetBodyScanSharingAvailable(req)) return res.json({ scans: [] });
+    const clientId = z.uuid().parse(req.params.clientId);
+    const client = await getAssignedTrainerClient(req.user!, clientId);
+    if (!client) return res.status(403).json({ error: "You cannot manage this client." });
+    res.json({ scans: await getWorksheetBodyScanSummaries(clientId, req.user!.id) });
   } catch (error) { next(error); }
 });
 

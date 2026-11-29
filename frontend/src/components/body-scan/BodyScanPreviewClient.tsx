@@ -27,6 +27,7 @@ import {
   saveBodyScanPreview
 } from "@/lib/ascendApi";
 import { clearBodyScanImageCache, optimizeBodyScanImage, OptimizedBodyScanImage } from "@/lib/bodyScanImageProcessor";
+import { BodyScanSharingControl } from "./BodyScanSharingControl";
 
 type EditableMetricKey =
   | "weightKg"
@@ -70,9 +71,9 @@ function displayValue(value: number | null | undefined, unit: string) {
 
 function ScanMetric({ label, value, unit }: { label: string; value: number | null | undefined; unit: string }) {
   return (
-    <div className="rounded-lg border border-line bg-ink p-3">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">{label}</p>
-      <p className="mt-2 text-lg font-semibold text-white">{displayValue(value, unit)}</p>
+    <div className="flex min-w-0 flex-col justify-between gap-1.5 rounded-lg border border-line bg-ink p-2.5 sm:p-3">
+      <p className="text-xs leading-4 text-zinc-400">{label}</p>
+      <p className="text-sm font-semibold tabular-nums text-white sm:text-lg">{displayValue(value, unit)}</p>
     </div>
   );
 }
@@ -263,11 +264,12 @@ export function BodyScanPreviewClient() {
             </div>
             <span className="grid h-10 w-10 place-items-center rounded-full border border-lime/40 bg-lime/10 text-lime"><Check size={21} /></span>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-3 gap-2">
             <ScanMetric label="Weight" value={baseline.weightKg} unit="kg" />
             <ScanMetric label="Body fat" value={baseline.bodyFatPercent} unit="%" />
             <ScanMetric label="Skeletal muscle" value={baseline.skeletalMuscleMassKg} unit="kg" />
           </div>
+          <div className="mt-4"><BodyScanSharingControl scanId={baseline.id} /></div>
         </section>
       ) : null}
 

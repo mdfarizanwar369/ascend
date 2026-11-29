@@ -1,5 +1,7 @@
 "use client";
 
+import { BodyScanSharingControl } from "@/components/body-scan/BodyScanSharingControl";
+
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BODY_SCAN_IMPORT_STAGES, BodyScanImportStageId, hasBlockingBodyScanWarnings } from "@ascend/shared";
 import {
@@ -857,6 +859,7 @@ export function BodyCompositionClient({ clientId, coachView = false }: { clientI
 
       <div className="mt-4 space-y-4">
         {lastSavedScan ? <ResultsCard summary={summary} scan={lastSavedScan} nutritionTargets={nutritionTargets} /> : null}
+        {!coachView && latest?.id ? <BodyScanSharingControl scanId={latest.id} /> : null}
         {!scans.length && !showManualEntry && !lastSavedScan ? <EmptyState /> : null}
         <DnaScoreCard summary={summary} draftScan={draftHasValues ? draft : null} />
         {coachView ? <CoachSnapshot summary={summary} /> : null}

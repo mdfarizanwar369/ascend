@@ -27,6 +27,18 @@ export type TrainerSessionWorksheet = TrainerSessionPackageProgress & {
   win?: string;
 };
 
+export type TrainerBodyScanSharing = {
+  trainer: { id: string; name: string } | null;
+  scans: { id: string; date: string; shared: boolean }[];
+};
+
+export type TrainerBodyScanSummary = {
+  scanDate: string;
+  weightKg: number | null;
+  bodyFatPercent: number | null;
+  skeletalMuscleMassKg: number | null;
+};
+
 export type TrainerSessionNarratives = {
   clientRecap: string;
   betweenSessionFocus: string;

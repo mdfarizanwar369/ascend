@@ -7,6 +7,7 @@ import { formatTrainerSessionPackageProgress, TRAINER_SESSION_FOCUSES, TRAINER_S
 import { Bookmark, CalendarPlus, Check, ChevronDown, ChevronUp, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { ptBookingEnabled } from "@/lib/ptBookingFlag";
+import { WorksheetBodyScanSummary } from "./WorksheetBodyScanSummary";
 import {
   cancelTrainerCoachingSession,
   completeTrainerCoachingSession,
@@ -326,6 +327,8 @@ export function TrainerSessionCaptureClient({ clientId }: { clientId: string }) 
             ) : null}
           </section>
         ) : null}
+
+        {["start", "capture", "review"].includes(phase) ? <WorksheetBodyScanSummary key={clientId} clientId={clientId} /> : null}
 
         {phase === "start" ? (
           <section className="ascend-workspace-section grid gap-3 p-4 sm:grid-cols-2">

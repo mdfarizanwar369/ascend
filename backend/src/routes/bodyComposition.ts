@@ -25,6 +25,7 @@ import {
 } from "../services/bodyCompositionService";
 import { imageDataUrlSchema } from "../utils/images";
 import { storageKeyBelongsToUser } from "../utils/storageOwnership";
+import { getTrainerBodyScanSharing, shareBodyScanWithTrainer, stopSharingBodyScan, worksheetBodyScanSharingAvailable } from "../services/trainerBodyScanSharingService";
 import {
   bodyScanPreviewAccess,
   confirmedBodyScanById,
@@ -335,6 +336,34 @@ bodyCompositionRouter.get("/body-composition/access", requireAuth, async (req, r
   } catch (error) {
     next(error);
   }
+});
+
+bodyCompositionRouter.get("/body-composition/trainer-sharing", requireAuth, requireRole(["client"]), async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "private, no-store");
+    if (!worksheetBodyScanSharingAvailable(req)) return res.json({ trainer: null, scans: [] });
+    res.json(await getTrainerBodyScanSharing(req.user!.id));
+  } catch (error) { next(error); }
+});
+
+bodyCompositionRouter.put("/body-composition/trainer-sharing/:scanId", requireAuth, requireRole(["client"]), async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "private, no-store");
+    if (!worksheetBodyScanSharingAvailable(req)) return res.status(404).json({ error: "Worksheet sharing is unavailable." });
+    const scanId = z.uuid().parse(req.params.scanId);
+    const { trainerId } = z.strictObject({ trainerId: z.uuid() }).parse(req.body);
+    const shared = await shareBodyScanWithTrainer(req.user!.id, scanId, trainerId);
+    if (!shared) return res.status(409).json({ error: "This saved scan or trainer connection is no longer available." });
+    res.json(await getTrainerBodyScanSharing(req.user!.id));
+  } catch (error) { next(error); }
+});
+
+bodyCompositionRouter.delete("/body-composition/trainer-sharing/:scanId", requireAuth, requireRole(["client"]), async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "private, no-store");
+    await stopSharingBodyScan(req.user!.id, z.uuid().parse(req.params.scanId));
+    res.json(worksheetBodyScanSharingAvailable(req) ? await getTrainerBodyScanSharing(req.user!.id) : { trainer: null, scans: [] });
+  } catch (error) { next(error); }
 });
 
 bodyCompositionRouter.post("/body-composition/extract", requireAuth, requireAiConsent, introductoryBodyScanRateLimit, async (req, res, next) => {
