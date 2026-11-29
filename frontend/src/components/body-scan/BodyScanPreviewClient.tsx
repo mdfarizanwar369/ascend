@@ -95,9 +95,14 @@ export function BodyScanPreviewClient() {
 
   const loadExplanation = useCallback(async (scanId: string) => {
     setStatus("Coach Zoe is preparing your assessment...");
-    const response = await getBodyScanPreviewExplanation(scanId);
-    setCoaching(response.coaching);
-    setStatus("");
+    try {
+      const response = await getBodyScanPreviewExplanation(scanId);
+      setCoaching(response.coaching);
+      setStatus("");
+    } catch (error) {
+      setCoaching(null);
+      setStatus(error instanceof Error ? error.message : "Coach Zoe’s explanation is unavailable.");
+    }
   }, []);
 
   const load = useCallback(async () => {
