@@ -4,7 +4,7 @@ import { TrainerClientDetailClient } from "@/components/trainer/TrainerClientDet
 
 export default async function TrainerClientDetailPage({ params, searchParams }: {
   params: Promise<{ clientId: string }>;
-  searchParams?: Promise<{ ptDraft?: string }>;
+  searchParams?: Promise<{ ptDraft?: string; bookingId?: string | string[] }>;
 }) {
   const [{ clientId }, query] = await Promise.all([params, searchParams]);
 
@@ -17,7 +17,8 @@ export default async function TrainerClientDetailPage({ params, searchParams }: 
         requiredPlan="trainer_pro"
         planFeature="Trainer client profile"
       >
-        <TrainerClientDetailClient clientId={clientId} draftJustSaved={query?.ptDraft === "saved"} />
+        <TrainerClientDetailClient clientId={clientId} draftJustSaved={query?.ptDraft === "saved"}
+          draftBookingId={query?.ptDraft === "saved" && typeof query.bookingId === "string" ? query.bookingId : undefined} />
       </RoleGate>
     </AppShell>
   );

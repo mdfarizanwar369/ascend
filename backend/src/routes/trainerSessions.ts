@@ -1,4 +1,4 @@
-import { isIosFreeEdition } from "../services/appEdition";
+import { canUsePtSessionWellbeing, isIosFreeEdition } from "../services/appEdition";
 import { Router } from "express";
 import { z } from "zod";
 import { TRAINER_SESSION_FOCUSES, TRAINER_SESSION_RESPONSES } from "@ascend/shared";
@@ -8,6 +8,8 @@ import { requireActivePlan } from "../middleware/subscription";
 import { getAssignedTrainerClient } from "../services/clientAccessService";
 import { getWorksheetBodyScanSummaries, worksheetBodyScanSharingAvailable } from "../services/trainerBodyScanSharingService";
 import { getAdminGymScope, getUserGymId, scopeAllowsGym } from "../services/adminScopeService";
+import { getTrainerPtSessionWellbeing } from "../services/ptBookingService";
+import { getTrainerSessionActivitySummary } from "../services/trainerInsightsService";
 import {
   cancelTrainerSession,
   completeTrainerSession,
@@ -77,7 +79,24 @@ trainerSessionsRouter.get("/trainer/clients/:clientId/coaching-sessions", ...tra
     res.set("Cache-Control", "private, no-store");
     const client = await getAssignedTrainerClient(req.user!, req.params.clientId);
     if (!client) return res.status(403).json({ error: "You cannot manage this client." });
-    res.json({ enabled: true, ...await getTrainerSessionOverview(req.params.clientId, req.user!.id, client.gym_id) });
+    const overview = await getTrainerSessionOverview(req.params.clientId, req.user!.id, client.gym_id);
+    const since = overview.recentSessions[0]?.completedAt;
+    const activitySummary = req.query.worksheet === "1" && since
+      ? await getTrainerSessionActivitySummary(req.params.clientId, since)
+      : undefined;
+    res.json({ enabled: true, ...overview, activitySummary });
+  } catch (error) { next(error); }
+});
+
+trainerSessionsRouter.get("/trainer/clients/:clientId/coaching-sessions/session-check-in", ...trainerGuard, async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "private, no-store");
+    const bookingId = z.uuid().safeParse(req.query.bookingId);
+    if (!env.TRAINER_SESSION_CAPTURE_V1 || !canUsePtSessionWellbeing(req) || !bookingId.success) return res.json({ checkIn: null });
+    const clientId = z.uuid().parse(req.params.clientId);
+    const client = await getAssignedTrainerClient(req.user!, clientId);
+    if (!client) return res.status(403).json({ error: "You cannot manage this client." });
+    res.json({ checkIn: await getTrainerPtSessionWellbeing(req.user!, clientId, bookingId.data) });
   } catch (error) { next(error); }
 });
 

@@ -290,7 +290,9 @@ function WorkoutDetail({ workout }: { workout: BurnLog }) {
   );
 }
 
-export function TrainerClientDetailClient({ clientId, draftJustSaved = false }: { clientId: string; draftJustSaved?: boolean }) {
+export function TrainerClientDetailClient({ clientId, draftJustSaved = false, draftBookingId }: {
+  clientId: string; draftJustSaved?: boolean; draftBookingId?: string;
+}) {
   const sessionCaptureEnabled = trainerSessionCaptureEnabled();
   const [client, setClient] = useState<ClientProfile | null>(null);
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
@@ -665,7 +667,7 @@ export function TrainerClientDetailClient({ clientId, draftJustSaved = false }: 
                     <p className="mt-0.5 text-sm text-zinc-300">Pick up where you left off.</p>
                   </div>
                 </div>
-                <Link href={`/trainer/clients/${client.id}/session`} className="ascend-pressable mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-lime px-4 text-sm font-bold text-ink">
+                <Link href={`/trainer/clients/${client.id}/session${draftBookingId ? `?bookingId=${encodeURIComponent(draftBookingId)}` : ""}`} className="ascend-pressable mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-lime px-4 text-sm font-bold text-ink">
                   Resume PT draft <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </div>

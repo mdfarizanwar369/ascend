@@ -250,7 +250,7 @@ function BookingCalendar({ role, bookingClientId, notificationTarget }: BookingC
         {!canConfirm && (canCancel || canOpenWorksheet || canMove) && (
             <div className="mt-2 flex flex-wrap items-center gap-x-4">
               {canOpenWorksheet &&
-                <Link prefetch={false} href={`/trainer/clients/${booking.clientId}/session`} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-lime">
+                <Link prefetch={false} href={`/trainer/clients/${booking.clientId}/session?bookingId=${booking.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-lime">
                   Open worksheet <ArrowRight size={14} aria-hidden="true" />
                 </Link>}
               {canMove && <button type="button" className="min-h-11 text-xs font-semibold text-calm hover:underline" disabled={disabled}

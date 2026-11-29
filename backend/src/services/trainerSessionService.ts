@@ -5,6 +5,7 @@ import {
   TrainerExerciseComparison,
   TrainerSessionIntelligence,
   TrainerSessionNarratives,
+  TrainerSessionPackageProgress,
   TrainerSessionStartMode,
   TrainerSessionWorksheet,
   WorkoutProgressionIntelligenceV3,
@@ -55,6 +56,9 @@ const SESSION_SELECT = `
   join users client on client.id = session.client_id
   left join analytics_events event on event.id = session.workout_event_id
 `;
+
+const completedSessionScope = `session.client_id = $1 and session.gym_id is not distinct from $2::uuid
+  and ($2::uuid is not null or session.created_by_user_id = $3) and session.status = 'completed'`;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -274,9 +278,8 @@ async function getTrainerSession(sessionId: string, clientId: string, actorUserI
 export async function getTrainerSessionOverview(clientId: string, actorUserId: string, gymId: string | null) {
   const [active, recent, previousDraft] = await Promise.all([
     query<SessionRow>(`${SESSION_SELECT} where session.client_id = $1 and session.created_by_user_id = $2 and session.gym_id is not distinct from $3::uuid and session.status = 'draft' order by session.updated_at desc limit 1`, [clientId, actorUserId, gymId]),
-    query<SessionRow>(`${SESSION_SELECT} where session.client_id = $1 and session.gym_id is not distinct from $2::uuid
-      and ($2::uuid is not null or session.created_by_user_id = $3)
-      and session.status = 'completed' order by session.completed_at desc limit 5`, [clientId, gymId, actorUserId]),
+    query<SessionRow>(`${SESSION_SELECT} where ${completedSessionScope}
+      order by session.completed_at desc, session.id desc limit 5`, [clientId, gymId, actorUserId]),
     findPreviousDraft(clientId, gymId, actorUserId)
   ]);
   return {
@@ -305,7 +308,21 @@ export async function startTrainerSession(input: {
   gymId?: string | null;
   mode: TrainerSessionStartMode;
 }) {
-  const previous = input.mode === "repeat_last" ? await findPreviousDraft(input.clientId, input.gymId ?? null, input.actorUserId) : null;
+  const sessionScope = [input.clientId, input.gymId ?? null, input.actorUserId] as const;
+  const [previous, previousCompleted] = await Promise.all([
+    input.mode === "repeat_last" ? findPreviousDraft(...sessionScope) : null,
+    query<{ worksheet: TrainerSessionWorksheet }>(`
+      select session.worksheet from trainer_coaching_sessions session
+      where ${completedSessionScope}
+      order by session.completed_at desc, session.id desc limit 1
+    `, [...sessionScope])
+  ]);
+  const { sessionNumber, sessionsPurchased } = previousCompleted.rows[0]?.worksheet ?? {};
+  const packageSuggestion: TrainerSessionPackageProgress =
+    typeof sessionNumber === "number" && Number.isSafeInteger(sessionNumber) && sessionNumber > 0
+    && typeof sessionsPurchased === "number" && Number.isSafeInteger(sessionsPurchased) && sessionNumber < sessionsPurchased
+      ? { sessionNumber: sessionNumber + 1, sessionsPurchased }
+      : {};
   const previousDraft: WorkoutCaptureDraft | null = previous ? {
     ...previous, sourceMode: "repeat", originalInput: "", uncertainties: [],
     exercises: previous.exercises.map(({ name, sets, reps, load, loadUnit, durationMinutes, note, restSeconds, movementPattern }) => ({
@@ -316,13 +333,13 @@ export async function startTrainerSession(input: {
   const result = await query<{ id: string }>(
     `
     insert into trainer_coaching_sessions (
-      client_id, trainer_id, created_by_user_id, gym_id, structured_workout, duration_minutes, raw_input
-    ) values ($1, $2, $3, $4, $5, $6, $7)
+      client_id, trainer_id, created_by_user_id, gym_id, structured_workout, duration_minutes, raw_input, worksheet
+    ) values ($1, $2, $3, $4, $5, $6, $7, $8)
     on conflict (created_by_user_id, client_id, (coalesce(gym_id, '00000000-0000-0000-0000-000000000000'::uuid))) where status = 'draft'
     do update set updated_at = now()
     returning id
     `,
-    [input.clientId, input.trainerId ?? null, input.actorUserId, input.gymId ?? null, previousDraft, previousDraft?.durationMinutes ?? null, ""]
+    [input.clientId, input.trainerId ?? null, input.actorUserId, input.gymId ?? null, previousDraft, previousDraft?.durationMinutes ?? null, "", packageSuggestion]
   );
   if (!result.rows[0]) return null;
   return getTrainerSession(result.rows[0].id, input.clientId, input.actorUserId, input.gymId ?? null);

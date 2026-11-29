@@ -27,6 +27,14 @@ export type TrainerSessionWorksheet = TrainerSessionPackageProgress & {
   win?: string;
 };
 
+export type TrainerSessionActivitySummary = {
+  since: string;
+  workoutCount: number;
+  foodLoggedDays: number;
+  waterLoggedDays: number;
+  waterTotalMl: number;
+};
+
 export type TrainerBodyScanSharing = {
   trainer: { id: string; name: string } | null;
   scans: { id: string; date: string; shared: boolean }[];

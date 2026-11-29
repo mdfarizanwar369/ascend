@@ -1,5 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Request, RequestHandler } from "express";
+import { isAscendNativeUserAgent, supportsAscendIosCycle } from "@ascend/shared";
+import { env } from "../config/env";
 
 // This is a restriction on the native iOS client, never an authentication grant.
 // An iPhone browser or installed PWA has neither the native marker nor this header.
@@ -23,6 +25,12 @@ export function isIosNativeEdition() { return isIosFreeEdition() || nativeContex
 
 export function isIosFreeEdition() {
   return editionContext.getStore() === true;
+}
+
+export function canUsePtSessionWellbeing(req: Request) {
+  const agent = req.get("User-Agent") ?? "";
+  return env.PT_BOOKING_V1 && env.PT_SESSION_WELLBEING_V1 && !isIosFreeEdition()
+    && (supportsAscendIosCycle(agent) || (!isIosNativeRequest(req) && !isAscendNativeUserAgent(agent)));
 }
 
 export function withAppEdition<T>(iosFree: boolean, action: () => T): T {

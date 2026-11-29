@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   completeTrainerCoachingSession: vi.fn(),
   getTrainerSessionOverview: vi.fn(),
   getWorksheetBodyScanSummaries: vi.fn(),
+  getWorksheetSessionCheckIn: vi.fn(),
   interpretTrainerCoachingSession: vi.fn(),
   startTrainerCoachingSession: vi.fn(),
   updateTrainerCoachingSession: vi.fn(),
@@ -97,6 +98,7 @@ describe("trainer session continuity", () => {
   });
 
   it("saves the unfinished worksheet and restores it from the server", async () => {
+    api.startTrainerCoachingSession.mockResolvedValue({ session: { ...active, worksheet: { sessionNumber: 3, sessionsPurchased: 10 } } });
     api.updateTrainerCoachingSession.mockImplementation(async (_client, _id, input) => {
       api.getTrainerSessionOverview.mockResolvedValue({
         enabled: true, previousWorkout: workout, recentSessions: [],
@@ -106,10 +108,10 @@ describe("trainer session continuity", () => {
     });
     const view = render(<TrainerSessionCaptureClient clientId="client-1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Repeat last session" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Use last package total of 10" }));
-    expect(screen.getByLabelText("Sessions purchased")).toHaveValue(10);
-    expect(screen.getByLabelText("Session number")).toHaveValue(null);
-    fireEvent.change(screen.getByLabelText("Session number"), { target: { value: "3" } });
+    expect(await screen.findByLabelText("Sessions purchased")).toHaveValue(10);
+    expect(screen.getByLabelText("Session number")).toHaveValue(3);
+    fireEvent.change(screen.getByLabelText("Session number"), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Sessions purchased"), { target: { value: "12" } });
     fireEvent.click(screen.getByRole("button", { name: "Add exercise" }));
     fireEvent.change(screen.getByLabelText("Plan for next session"), { target: { value: "Check the new setup." } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Share a recap with the client" }));
@@ -118,7 +120,7 @@ describe("trainer session continuity", () => {
     await waitFor(() => expect(api.push).toHaveBeenCalledWith("/trainer/clients/client-1?ptDraft=saved"));
     expect(api.updateTrainerCoachingSession).toHaveBeenCalledWith("client-1", "session-1", expect.objectContaining({
       version: 1,
-      worksheet: { sessionNumber: 3, sessionsPurchased: 10 },
+      worksheet: { sessionNumber: 4, sessionsPurchased: 12 },
       narratives: expect.objectContaining({ trainerNextSessionNote: "Check the new setup." }),
       workoutDraft: expect.objectContaining({ exercises: [expect.objectContaining({ name: "Leg press" }), expect.objectContaining({ name: "" })] }),
       shareClientRecap: true
@@ -127,10 +129,29 @@ describe("trainer session continuity", () => {
     view.unmount();
     window.localStorage.setItem("ascend:trainer-session-draft:client-1:session-1", JSON.stringify({ version: 1, rawInput: "Old shorthand", durationMinutes: 20 }));
     render(<TrainerSessionCaptureClient clientId="client-1" />);
-    expect(await screen.findByLabelText("Session number")).toHaveValue(3);
+    expect(await screen.findByLabelText("Session number")).toHaveValue(4);
+    expect(screen.getByLabelText("Sessions purchased")).toHaveValue(12);
     expect(screen.getByText("Draft resumed")).toBeVisible();
     expect(screen.getByLabelText("Plan for next session")).toHaveValue("Check the new setup.");
     expect(screen.getByRole("button", { name: /New exercise/ })).toBeVisible();
     expect(screen.getByRole("checkbox", { name: "Share a recap with the client" })).toBeChecked();
+  });
+
+  it("shows the activity window and a client-shared check-in before starting a session", async () => {
+    api.getTrainerSessionOverview.mockResolvedValue({
+      enabled: true, activeSession: null, previousWorkout: workout, recentSessions: [],
+      activitySummary: { since: "2026-11-25T01:45:00Z", workoutCount: 1, foodLoggedDays: 0, waterLoggedDays: 2, waterTotalMl: 2800 }
+    });
+    api.getWorksheetSessionCheckIn.mockResolvedValue({
+      checkIn: { feeling: "low_energy", preference: "lighter", expiresAt: new Date(Date.now() + 60000).toISOString() }
+    });
+    render(<TrainerSessionCaptureClient clientId="client-1" bookingId="booking-1" />);
+    expect(await screen.findByRole("heading", { name: "Since last session" })).toBeVisible();
+    expect(screen.getByText("1 logged")).toBeVisible();
+    expect(screen.getByText("No log")).toBeVisible();
+    expect(screen.getByText(/1.4 L/)).toBeVisible();
+    expect(await screen.findByText("Low energy · Take it lighter")).toBeVisible();
+    expect(api.getTrainerSessionOverview).toHaveBeenCalledWith("client-1", true);
+    expect(api.getWorksheetSessionCheckIn).toHaveBeenCalledWith("client-1", "booking-1", expect.any(AbortSignal));
   });
 });

@@ -13,6 +13,7 @@ import {
   WorkoutCaptureSourceMode,
   ClientCoachedSession,
   TrainerCoachingSession,
+  TrainerSessionActivitySummary,
   TrainerSessionNarratives,
   TrainerSessionIntelligence,
   TrainerSessionStartMode,
@@ -1795,10 +1796,17 @@ export type TrainerSessionOverview = {
   activeSession: TrainerCoachingSession | null;
   recentSessions: TrainerCoachingSession[];
   previousWorkout: WorkoutCaptureDraft | null;
+  activitySummary?: TrainerSessionActivitySummary;
 };
 
-export function getTrainerSessionOverview(clientId: string) {
-  return authed<TrainerSessionOverview>(`/trainer/clients/${clientId}/coaching-sessions`);
+export function getTrainerSessionOverview(clientId: string, includeWorksheet = false) {
+  return authed<TrainerSessionOverview>(`/trainer/clients/${clientId}/coaching-sessions${includeWorksheet ? "?worksheet=1" : ""}`);
+}
+
+export function getWorksheetSessionCheckIn(clientId: string, bookingId: string, signal: AbortSignal) {
+  return authed<{ checkIn: (PtSessionWellbeing & { expiresAt: string }) | null }>(
+    `/trainer/clients/${clientId}/coaching-sessions/session-check-in?bookingId=${encodeURIComponent(bookingId)}`, { signal }
+  );
 }
 
 export function getWorksheetBodyScanSummaries(clientId: string, signal: AbortSignal) {

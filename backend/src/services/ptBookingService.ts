@@ -17,6 +17,11 @@ const gymFields = 'gym.id, gym.name, gym.timezone as "timeZone"';
 const appointmentFields = `booking.id, booking.client_id as "clientId", member.full_name as "clientName",
   trainer_user.full_name as "trainerName", booking.starts_at as "startsAt", booking.ends_at as "endsAt", booking.version,
   case when booking.status = 'pending' and booking.starts_at <= now() then 'expired' else booking.status end as status`;
+const activeWellbeing = `pt_session_wellbeing checkin on checkin.booking_id = booking.id and checkin.booking_version = booking.version
+  and checkin.expires_at > now() and booking.status = 'confirmed'
+  and member.status = 'active' and member.primary_role = 'client' and member.assigned_trainer_id = trainer.id
+  and member.gym_id = booking.gym_id and trainer.gym_id = booking.gym_id
+  and trainer.status = 'active' and trainer_user.status = 'active'`;
 
 function bookingError(status: number, message: string) {
   return Object.assign(new Error(message), { status });
@@ -193,11 +198,7 @@ export async function getPtBookingWeek(user: AuthUser, role: PtBookingRole, date
     join users member on member.id = booking.client_id
     join trainers trainer on trainer.id = booking.trainer_id
     join users trainer_user on trainer_user.id = trainer.user_id
-    ${wellbeingEnabled ? `left join pt_session_wellbeing checkin on checkin.booking_id = booking.id and checkin.booking_version = booking.version
-      and checkin.expires_at > now() and booking.status = 'confirmed'
-      and member.status = 'active' and member.primary_role = 'client' and member.assigned_trainer_id = trainer.id
-      and member.gym_id = booking.gym_id and trainer.gym_id = booking.gym_id
-      and trainer.status = 'active' and trainer_user.status = 'active'` : ""}
+    ${wellbeingEnabled ? `left join ${activeWellbeing}` : ""}
     where booking.starts_at >= ($1::date::timestamp at time zone $3)
       and booking.starts_at < ($2::date::timestamp at time zone $3)
       and ${role === "client" ? "booking.client_id = $4"
@@ -215,6 +216,19 @@ export async function getPtBookingWeek(user: AuthUser, role: PtBookingRole, date
     blocks: savedBlocks?.rows, slots: availableSlots ?? undefined, bookings: schedule?.rows ?? [],
     updates, needsRebooking: rebooking, ...(wellbeingEnabled ? { wellbeingEnabled: true } : {})
   };
+}
+
+export async function getTrainerPtSessionWellbeing(user: AuthUser, clientId: string, bookingId: string) {
+  const result = await query<PtSessionWellbeing & { expiresAt: string }>(`
+    select checkin.feeling, checkin.preference, checkin.expires_at as "expiresAt"
+    from pt_bookings booking
+    join users member on member.id = booking.client_id
+    join trainers trainer on trainer.id = booking.trainer_id
+    join users trainer_user on trainer_user.id = trainer.user_id
+    join ${activeWellbeing}
+    where booking.id = $1 and booking.client_id = $2 and booking.trainer_id = $3 and trainer_user.id = $4
+  `, [bookingId, clientId, user.trainerId, user.id]);
+  return result.rows[0] ?? null;
 }
 
 export function savePtSessionWellbeing(user: AuthUser, id: string, version: number, wellbeing: PtSessionWellbeing | null) {

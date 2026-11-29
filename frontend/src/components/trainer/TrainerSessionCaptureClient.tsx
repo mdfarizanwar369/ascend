@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatTrainerSessionPackageProgress, TRAINER_SESSION_FOCUSES, TRAINER_SESSION_RESPONSES, type TrainerCoachingSession, type TrainerSessionNarratives, type TrainerSessionWorksheet, type WorkoutCaptureDraft, type WorkoutCaptureExercise } from "@ascend/shared";
+import { formatTrainerSessionPackageProgress, TRAINER_SESSION_FOCUSES, TRAINER_SESSION_RESPONSES, type TrainerCoachingSession, type TrainerSessionActivitySummary, type TrainerSessionNarratives, type TrainerSessionWorksheet, type WorkoutCaptureDraft, type WorkoutCaptureExercise } from "@ascend/shared";
 import { Bookmark, CalendarPlus, Check, ChevronDown, ChevronUp, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { ptBookingEnabled } from "@/lib/ptBookingFlag";
+import { WorksheetActivitySummary } from "./WorksheetActivitySummary";
 import { WorksheetBodyScanSummary } from "./WorksheetBodyScanSummary";
 import {
   cancelTrainerCoachingSession,
@@ -60,13 +61,14 @@ function readLocalDraft(clientId: string, sessionId: string, version: number) {
   }
 }
 
-export function TrainerSessionCaptureClient({ clientId }: { clientId: string }) {
+export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId: string; bookingId?: string }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("loading");
   const [resumedDraft, setResumedDraft] = useState(false);
   const [session, setSession] = useState<TrainerCoachingSession | null>(null);
   const [previousWorkout, setPreviousWorkout] = useState<WorkoutCaptureDraft | null>(null);
   const [lastSession, setLastSession] = useState<TrainerCoachingSession | null>(null);
+  const [activitySummary, setActivitySummary] = useState<TrainerSessionActivitySummary | null>(null);
   const [rawInput, setRawInput] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(45);
   const [draft, setDraft] = useState<WorkoutCaptureDraft | null>(null);
@@ -96,11 +98,12 @@ export function TrainerSessionCaptureClient({ clientId }: { clientId: string }) 
 
   useEffect(() => {
     let mounted = true;
-    getTrainerSessionOverview(clientId)
+    getTrainerSessionOverview(clientId, true)
       .then((overview) => {
         if (!mounted) return;
         setPreviousWorkout(overview.previousWorkout);
         setLastSession(overview.recentSessions[0] ?? null);
+        setActivitySummary(overview.activitySummary ?? null);
         if (!overview.enabled) {
           setStatus("Session capture is not available in this build.");
           setPhase("unavailable");
@@ -132,9 +135,10 @@ export function TrainerSessionCaptureClient({ clientId }: { clientId: string }) 
   const priorNote = lastSession?.narratives?.trainerNextSessionNote;
   const priorPriority = previousWorkout?.exercises.find((exercise) => exercise.name.toLowerCase() === lastSession?.worksheet?.priority?.toLowerCase()) ?? previousWorkout?.exercises[0];
   const priorPackageProgress = formatTrainerSessionPackageProgress(lastSession?.worksheet);
-  const lastPackageTotal = lastSession?.worksheet?.sessionsPurchased;
   const packageProgress = formatTrainerSessionPackageProgress(worksheet);
   const { sessionNumber, sessionsPurchased } = worksheet;
+  const previousPackageFinished = lastSession?.worksheet?.sessionNumber !== undefined
+    && lastSession.worksheet.sessionNumber === lastSession.worksheet.sessionsPurchased;
   const validPackageNumbers = [sessionNumber, sessionsPurchased].every((value) => value === undefined || Number.isSafeInteger(value) && value > 0);
   const sessionWithinPackage = sessionNumber === undefined || sessionsPurchased === undefined || sessionNumber <= sessionsPurchased;
   const packageError = !validPackageNumbers ? "Enter whole numbers greater than zero." : !sessionWithinPackage ? "The session number must be within the package." : "";
@@ -169,7 +173,7 @@ export function TrainerSessionCaptureClient({ clientId }: { clientId: string }) 
       const saved = await saveDraftSnapshot(session);
       clearLocalDraft(session.id);
       setSession(saved.session);
-      router.push(`/trainer/clients/${clientId}?ptDraft=saved`);
+      router.push(`/trainer/clients/${clientId}?ptDraft=saved${bookingId ? `&bookingId=${encodeURIComponent(bookingId)}` : ""}`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not save your draft. Try again.");
     } finally {
@@ -328,7 +332,9 @@ export function TrainerSessionCaptureClient({ clientId }: { clientId: string }) 
           </section>
         ) : null}
 
-        {["start", "capture", "review"].includes(phase) ? <WorksheetBodyScanSummary key={clientId} clientId={clientId} /> : null}
+        {["start", "capture", "review"].includes(phase) ? (
+          <WorksheetActivitySummary key={bookingId ?? clientId} activity={activitySummary} clientId={clientId} bookingId={bookingId} />
+        ) : null}
 
         {phase === "start" ? (
           <section className="ascend-workspace-section grid gap-3 p-4 sm:grid-cols-2">
@@ -380,9 +386,9 @@ export function TrainerSessionCaptureClient({ clientId }: { clientId: string }) 
                     onChange={(e) => setWorksheet({ ...worksheet, sessionsPurchased: e.target.value === "" ? undefined : e.target.valueAsNumber })} />
                 </label>
               </div>
-              {lastPackageTotal !== undefined && sessionsPurchased === undefined ? (
-                <button type="button" disabled={busy} onClick={() => setWorksheet((current) => ({ ...current, sessionsPurchased: lastPackageTotal }))} className="mt-1 min-h-11 text-sm font-semibold text-calm">Use last package total of {lastPackageTotal}</button>
-              ) : null}
+              {previousPackageFinished && sessionNumber === undefined && sessionsPurchased === undefined
+                ? <p className="mt-2 text-xs text-zinc-400">Previous package complete. Enter the new package if applicable.</p>
+                : null}
               {packageError ? <p id="pt-package-error" className="mt-2 text-sm text-amber">{packageError}</p> : null}
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className="text-sm">Focus
@@ -492,6 +498,8 @@ export function TrainerSessionCaptureClient({ clientId }: { clientId: string }) 
             </section>
           </div>
         ) : null}
+
+        {["start", "capture", "review"].includes(phase) ? <WorksheetBodyScanSummary key={clientId} clientId={clientId} /> : null}
 
         {phase === "success" ? (
           <section className="rounded-2xl border border-lime/40 bg-lime/10 p-6 text-center">

@@ -1,3 +1,4 @@
+import type { TrainerSessionActivitySummary } from "@ascend/shared";
 import { query } from "../db/pool";
 import { localDateKey } from "./athleteService";
 
@@ -87,7 +88,7 @@ export function buildTrainerClientInsights(input: {
   };
 }
 
-export async function getTrainerClientInsights(clientId: string, windowDays: TrainerInsightWindow) {
+async function getTrainerInsightProfile(clientId: string) {
   const profile = await query<{ time_zone: string | null; athlete_mode_enabled: boolean }>(`
     select coalesce(ap.timezone, g.timezone, 'Asia/Kuala_Lumpur') as time_zone,
       coalesce(ap.enabled, false) as athlete_mode_enabled
@@ -96,7 +97,33 @@ export async function getTrainerClientInsights(clientId: string, windowDays: Tra
     left join athlete_profiles ap on ap.user_id = u.id and ap.enabled = true
     where u.id = $1
   `, [clientId]);
-  const timeZone = validTimeZone(profile.rows[0]?.time_zone);
+  return profile.rows[0];
+}
+
+export async function getTrainerSessionActivitySummary(clientId: string, since: string): Promise<TrainerSessionActivitySummary> {
+  const timeZone = validTimeZone((await getTrainerInsightProfile(clientId))?.time_zone);
+  const result = await query<Omit<TrainerSessionActivitySummary, "since">>(`
+    select
+      (select count(*)::int from analytics_events
+        where user_id = $1 and event_name = 'burn_log'
+          and created_at > $2 and created_at <= now()
+          and metadata->>'source' is distinct from 'trainer_logged_session') as "workoutCount",
+      (select count(distinct (logged_at at time zone $3)::date)::int from food_logs
+        where user_id = $1 and logged_at > $2 and logged_at <= now()) as "foodLoggedDays",
+      water.days as "waterLoggedDays",
+      water.total as "waterTotalMl"
+    from (
+      select count(distinct (logged_at at time zone $3)::date)::int as days,
+        coalesce(sum(amount_ml), 0)::float as total
+      from water_logs where user_id = $1 and logged_at > $2 and logged_at <= now()
+    ) water
+  `, [clientId, since, timeZone]);
+  return { since, ...result.rows[0] };
+}
+
+export async function getTrainerClientInsights(clientId: string, windowDays: TrainerInsightWindow) {
+  const profile = await getTrainerInsightProfile(clientId);
+  const timeZone = validTimeZone(profile?.time_zone);
   const localToday = localDateKey(new Date(), timeZone);
   const earliestDate = new Date(Date.parse(`${localToday}T00:00:00Z`) - (windowDays - 1) * 86_400_000).toISOString().slice(0, 10);
 
@@ -120,7 +147,7 @@ export async function getTrainerClientInsights(clientId: string, windowDays: Tra
       from recovery_checkins
       where user_id = $1 and checkin_date >= $2::date
     `, [clientId, earliestDate]),
-    profile.rows[0]?.athlete_mode_enabled
+    profile?.athlete_mode_enabled
       ? query<AthleteDayRow>(`
           select checkin_date::text as day, sleep_hours::float as sleep_hours
           from athlete_readiness_checkins
