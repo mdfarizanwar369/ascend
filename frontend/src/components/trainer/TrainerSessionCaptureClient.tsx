@@ -75,6 +75,7 @@ export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId:
   const [narratives, setNarratives] = useState(emptyNarratives);
   const [worksheet, setWorksheet] = useState<TrainerSessionWorksheet>({});
   const [shareClientRecap, setShareClientRecap] = useState(false);
+  const [recapEdited, setRecapEdited] = useState(false);
   const [shorthandOpen, setShorthandOpen] = useState(false);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -92,6 +93,7 @@ export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId:
     setNarratives(active.narratives ?? emptyNarratives);
     setWorksheet(active.worksheet ?? {});
     setShareClientRecap(active.shareClientRecap ?? false);
+    setRecapEdited(Boolean(active.shareClientRecap && active.worksheet?.win?.trim()));
     setShorthandOpen(Boolean(pendingShorthand));
     setPhase(active.workoutDraft && !pendingShorthand ? "review" : "capture");
   }, [clientId]);
@@ -142,7 +144,10 @@ export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId:
   const validPackageNumbers = [sessionNumber, sessionsPurchased].every((value) => value === undefined || Number.isSafeInteger(value) && value > 0);
   const sessionWithinPackage = sessionNumber === undefined || sessionsPurchased === undefined || sessionNumber <= sessionsPurchased;
   const packageError = !validPackageNumbers ? "Enter whole numbers greater than zero." : !sessionWithinPackage ? "The session number must be within the package." : "";
-  const recapReady = !shareClientRecap || Boolean(narratives.clientRecap.trim() || narratives.betweenSessionFocus.trim() || packageProgress);
+  const clientRecap = shareClientRecap && !recapEdited && !narratives.clientRecap.trim()
+    ? worksheet.win?.trim() ?? ""
+    : narratives.clientRecap;
+  const recapReady = !shareClientRecap || Boolean(clientRecap.trim() || narratives.betweenSessionFocus.trim() || packageProgress);
   const canSave = !packageError && recapReady && Boolean(draft?.title.trim() && draft.workoutType.trim() && draft.exercises.length && draft.exercises.every((exercise) => exercise.name.trim() && !exercise.needsConfirmation));
 
   async function start(mode: "repeat_last" | "blank") {
@@ -161,7 +166,7 @@ export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId:
     return updateTrainerCoachingSession(clientId, active.id, {
       version: active.version, rawInput: phase === "review" && draft ? draft.originalInput : rawInput,
       durationMinutes: phase === "review" ? draft?.durationMinutes ?? null : durationMinutes,
-      workoutDraft: draft, narratives, worksheet, shareClientRecap
+      workoutDraft: draft, narratives: { ...narratives, clientRecap }, worksheet, shareClientRecap
     });
   }
 
@@ -257,7 +262,9 @@ export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId:
     setBusy(true);
     setStatus("Saving the session…");
     try {
-      const response = await completeTrainerCoachingSession(clientId, session.id, { userConfirmed: true, version: session.version, draft, narratives, worksheet, shareClientRecap });
+      const response = await completeTrainerCoachingSession(clientId, session.id, {
+        userConfirmed: true, version: session.version, draft, narratives: { ...narratives, clientRecap }, worksheet, shareClientRecap
+      });
       clearLocalDraft(session.id);
       setSession(response.session);
       setPhase("success");
@@ -284,7 +291,7 @@ export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId:
       if (!result.cancelled) throw new Error("This session changed elsewhere. Reopen it to continue.");
       clearLocalDraft(session.id);
       setSession(null); setDraft(null); setRawInput(""); setNarratives(emptyNarratives);
-      setWorksheet({}); setShareClientRecap(false); setExpandedExercise(null); setShorthandOpen(false); setResumedDraft(false);
+      setWorksheet({}); setShareClientRecap(false); setRecapEdited(false); setExpandedExercise(null); setShorthandOpen(false); setResumedDraft(false);
       setPhase("start"); setStatus("Draft discarded.");
     } catch (error) { setStatus(error instanceof Error ? error.message : "Could not discard the draft."); }
     finally { setBusy(false); }
@@ -404,15 +411,36 @@ export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId:
               <div className="mt-4 space-y-2">
                 {draft.exercises.map((exercise, index) => {
                   const earlier = previousWorkout?.exercises.filter((previous) => previous.name.trim().toLowerCase() === exercise.name.trim().toLowerCase());
+                  const exerciseName = exercise.name || "New exercise";
+                  const loadUnit = exercise.loadUnit ?? "kg";
+                  const exerciseDetails = [exercise.sets ? `${exercise.sets} sets` : null, exercise.durationMinutes ? `${exercise.durationMinutes} min` : null]
+                    .filter(Boolean).join(" · ");
                   return (
                     <article key={index} className={`rounded-xl border p-3 ${exercise.needsConfirmation ? "border-amber/50 bg-amber/5" : "border-line bg-ink"}`}>
                       <button type="button" aria-expanded={expandedExercise === index} onClick={() => setExpandedExercise(expandedExercise === index ? null : index)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
                         <div>
-                          <p className="font-semibold">{exercise.name || "New exercise"}</p>
-                          <p className="text-sm text-zinc-400">{exerciseSummary(exercise)}</p>
+                          <p className="font-semibold">{exerciseName}</p>
+                          {exerciseDetails ? <p className="text-sm text-zinc-400">{exerciseDetails}</p> : null}
                         </div>
-                        {expandedExercise === index ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                        {expandedExercise === index ? <ChevronUp size={18} className="shrink-0" /> : <ChevronDown size={18} className="shrink-0" />}
                       </button>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <label className="min-w-0 text-xs font-medium text-zinc-300">Reps
+                          <input aria-label={`Reps for ${exerciseName}`} value={exercise.reps ?? ""} maxLength={80}
+                            onChange={(e) => updateExercise(index, { reps: e.target.value || null })} className={`${inputClass} mt-1 bg-surface tabular-nums`} />
+                        </label>
+                        <label className="min-w-0 text-xs font-medium text-zinc-300">Weight
+                          <span className="relative mt-1 block">
+                            <input aria-label={`Weight for ${exerciseName} in ${loadUnit}`} type="number" inputMode="decimal" min={0} max={2000} step="any" value={exercise.load ?? ""}
+                              onChange={(e) => updateExercise(index, {
+                                load: e.target.value ? e.target.valueAsNumber : null,
+                                loadUnit: exercise.loadUnit ?? (e.target.value ? loadUnit : null)
+                              })}
+                              className={`${inputClass} appearance-none bg-surface pr-11 tabular-nums [&::-webkit-inner-spin-button]:appearance-none`} />
+                            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-400">{loadUnit}</span>
+                          </span>
+                        </label>
+                      </div>
                       {expandedExercise === index ? (
                         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                           {earlier?.length === 1 ? <p className="col-span-full text-sm text-zinc-400">Last session · {exerciseSummary(earlier[0])}</p> : null}
@@ -422,14 +450,8 @@ export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId:
                           <label className="text-sm">Sets
                             <input type="number" min={1} max={100} value={exercise.sets ?? ""} onChange={(e) => updateExercise(index, { sets: e.target.value ? Number(e.target.value) : null })} className={`${inputClass} mt-1`} />
                           </label>
-                          <label className="text-sm">Reps
-                            <input value={exercise.reps ?? ""} maxLength={80} onChange={(e) => updateExercise(index, { reps: e.target.value || null })} className={`${inputClass} mt-1`} />
-                          </label>
-                          <label className="text-sm">Load
-                            <input type="number" min={0} max={2000} step="any" value={exercise.load ?? ""} onChange={(e) => updateExercise(index, { load: e.target.value ? Number(e.target.value) : null, loadUnit: e.target.value ? exercise.loadUnit ?? "kg" : null })} className={`${inputClass} mt-1`} />
-                          </label>
                           <label className="text-sm">Unit
-                            <select value={exercise.loadUnit ?? "kg"} onChange={(e) => updateExercise(index, { loadUnit: e.target.value as "kg" | "lb" })} className={`${inputClass} mt-1`}><option value="kg">kg</option><option value="lb">lb</option></select>
+                            <select value={loadUnit} onChange={(e) => updateExercise(index, { loadUnit: e.target.value as "kg" | "lb" })} className={`${inputClass} mt-1`}><option value="kg">kg</option><option value="lb">lb</option></select>
                           </label>
                           <label className="text-sm">Minutes
                             <input type="number" min={1} max={300} value={exercise.durationMinutes ?? ""} onChange={(e) => updateExercise(index, { durationMinutes: e.target.value ? Number(e.target.value) : null, durationValue: undefined, durationUnit: undefined })} className={`${inputClass} mt-1`} />
@@ -482,7 +504,10 @@ export function TrainerSessionCaptureClient({ clientId, bookingId }: { clientId:
                 <div className="space-y-3 rounded-xl border border-line p-3">
                   {packageProgress && !packageError ? <p className="text-sm text-calm">Package progress shared with client · {packageProgress}</p> : null}
                   <label className="block text-sm">Client recap
-                    <textarea rows={2} maxLength={600} value={narratives.clientRecap} onChange={(e) => setNarratives({ ...narratives, clientRecap: e.target.value })} className={noteClass} />
+                    <textarea rows={2} maxLength={600} value={clientRecap} onChange={(e) => {
+                      setRecapEdited(true);
+                      setNarratives({ ...narratives, clientRecap: e.target.value });
+                    }} className={noteClass} />
                   </label>
                   <label className="block text-sm">Between-session focus
                     <textarea rows={2} maxLength={400} value={narratives.betweenSessionFocus} onChange={(e) => setNarratives({ ...narratives, betweenSessionFocus: e.target.value })} className={noteClass} />
