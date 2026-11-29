@@ -9,6 +9,7 @@ import { deleteStoredObjects } from "../integrations/s3";
 import { permanentDeletionBlock } from "../services/userDeletionService";
 import { getAdminGymScope, getTrainerGymId, getUserGymId, scopeAllowsGym } from "../services/adminScopeService";
 import { getDailyCoachingRolloutMetrics } from "../services/dailyCoachingDecisionService";
+import { getGymCoachingOverview } from "../services/coachingOverviewService";
 
 export const adminRouter = Router();
 
@@ -65,6 +66,18 @@ async function hasTrainerSupportedAccess(userId: string) {
   );
   return Boolean(result.rows[0]?.has_access);
 }
+
+adminRouter.get("/admin/coaching-overview", requireAuth, requireRole(["admin", "owner"]), async (req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  try {
+    const { gymId } = z.object({ gymId: z.uuid().optional() }).parse(req.query);
+    const scope = await getAdminGymScope(req.user!);
+    if (gymId && !scopeAllowsGym(scope, gymId)) return res.status(403).json({ error: "This gym is outside your management access." });
+    res.json(await getGymCoachingOverview(scope, gymId, req.user!.gymId));
+  } catch (error) {
+    next(error);
+  }
+});
 
 adminRouter.get("/admin/analytics/revenue", requireAuth, requireRole(["admin", "owner"]), async (req, res) => {
   const scope = await getAdminGymScope(req.user!);

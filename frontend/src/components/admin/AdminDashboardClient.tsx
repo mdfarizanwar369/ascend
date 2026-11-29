@@ -15,7 +15,8 @@ import {
   ClipboardCheck,
   QrCode,
   Trophy,
-  Users
+  Users,
+  UsersRound
 } from "lucide-react";
 import {
   getAdminAiUsage,
@@ -244,6 +245,9 @@ export function AdminDashboardClient() {
           </DelightBadge>
         </div>
       </AscendHeroPanel>
+      <Link href="/admin/coaching-overview" prefetch={false} className="ascend-pressable mt-4 mr-2 inline-flex min-h-11 items-center gap-2 rounded-xl border border-lime/25 bg-lime/5 px-4 text-sm font-semibold text-lime">
+        <UsersRound size={18} aria-hidden="true" /> Coaching overview <ChevronRight size={16} aria-hidden="true" />
+      </Link>
       {ptBookingEnabled && <Link href="/admin/pt-schedule" prefetch={false} className="ascend-pressable mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-calm/25 bg-calm/5 px-4 text-sm font-semibold text-calm">
         <CalendarDays size={18} aria-hidden="true" /> Gym PT schedule <ChevronRight size={16} aria-hidden="true" />
       </Link>}

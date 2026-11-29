@@ -1,3 +1,4 @@
+import type { CoachingOverviewGym } from "@ascend/shared";
 import { AuthUser } from "../middleware/auth";
 import { query } from "../db/pool";
 
@@ -22,6 +23,15 @@ export async function getAdminGymScope(user: AuthUser): Promise<AdminGymScope> {
 
 export function scopeAllowsGym(scope: AdminGymScope, gymId: string | null | undefined) {
   return scope.gymIds === null || Boolean(gymId && scope.gymIds.includes(gymId));
+}
+
+export async function listAdminGyms(scope: AdminGymScope) {
+  const result = await query<CoachingOverviewGym>(`
+    select id, name, timezone as "timeZone" from gyms
+    where ($1::uuid[] is null or id = any($1))
+    order by name, id
+  `, [scope.gymIds]);
+  return result.rows;
 }
 
 export async function getUserGymId(userId: string) {

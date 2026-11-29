@@ -32,6 +32,7 @@ import type { DailyActivitySummary, HealthActivityConnection, HealthActivityImpo
 import type { BeginnerProgrammePrescription, BeginnerProgrammeSummary } from "@ascend/shared";
 import type { PtBookingAction, PtBookingRole, PtBookingWeek, PtCalendarBlockInput, PtSessionWellbeing, PtTrainerOpenings } from "@ascend/shared";
 import type { ChallengeDetail, ChallengeList, ChallengeRole, ChallengeRules } from "@ascend/shared";
+import type { CoachingOverview } from "@ascend/shared";
 export type { BeginnerProgrammeSummary } from "@ascend/shared";
 
 export interface ProgressComparison {
@@ -2485,6 +2486,11 @@ export function createWeeklyCheckin(clientId: string) {
   return authed<{ summary: string }>(`/ai/weekly-checkin/${clientId}`, {
     method: "POST"
   });
+}
+
+export function getAdminCoachingOverview(gymId?: string, signal?: AbortSignal) {
+  const search = gymId ? `?${new URLSearchParams({ gymId })}` : "";
+  return authed<CoachingOverview>(`/admin/coaching-overview${search}`, { signal });
 }
 
 export function getAdminRevenue() {

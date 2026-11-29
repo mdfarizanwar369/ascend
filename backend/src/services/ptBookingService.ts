@@ -6,7 +6,7 @@ import {
 } from "@ascend/shared";
 import { pool, query, withQueryClient } from "../db/pool";
 import type { AuthUser } from "../middleware/auth";
-import { getAdminGymScope, scopeAllowsGym } from "./adminScopeService";
+import { getAdminGymScope, listAdminGyms, scopeAllowsGym } from "./adminScopeService";
 
 type Gym = NonNullable<PtBookingWeek["gym"]>;
 type Coach = Gym & { trainerId: string; trainerName: string; clientName: string };
@@ -162,12 +162,9 @@ export async function getPtBookingWeek(user: AuthUser, role: PtBookingRole, date
   if (role === "manager") {
     const scope = await getAdminGymScope(user);
     if (gymId && !scopeAllowsGym(scope, gymId)) throw bookingError(403, "This gym is outside your booking access.");
-    const result = await query<Gym>(`
-      select ${gymFields} from gyms gym
-      where ($1::uuid[] is null or gym.id = any($1)) order by gym.name, gym.id
-    `, [scope.gymIds]);
-    gym = (gymId ? result.rows.find((row) => row.id === gymId) : result.rows[0]) ?? null;
-    gyms = result.rows.map(({ id, name }) => ({ id, name }));
+    const visibleGyms = await listAdminGyms(scope);
+    gym = (gymId ? visibleGyms.find((row) => row.id === gymId) : visibleGyms[0]) ?? null;
+    gyms = visibleGyms.map(({ id, name }) => ({ id, name }));
   } else if (role === "trainer") {
     gym = await trainerGym(user);
   } else {

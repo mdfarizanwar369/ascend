@@ -362,3 +362,4 @@ export function hasReachedWeightGoal(goalType: GoalType | null | undefined, weig
 }
 export * from "./smartNudges";
 export * from "./ptBookings";
+export * from "./coachingOverview";
