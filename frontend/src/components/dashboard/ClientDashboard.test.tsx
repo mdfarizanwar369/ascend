@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
     "getWaterLogs", "getWeightLogs", "saveRecoveryCheckin"
   ].map((name) => [name, vi.fn()])),
   cachedProfile: vi.fn(),
+  isIosApp: vi.fn(),
   cacheProfile: vi.fn(),
   loadPlan: vi.fn(),
   pendingRecord: vi.fn(),
@@ -40,7 +41,7 @@ vi.mock("@/lib/dataSync", () => ({
 vi.mock("@/lib/workoutSessionDraft", () => ({ readWorkoutSessionDraft: mocks.workoutDraft }));
 vi.mock("@/lib/dashboardPanelLaunch", () => ({ consumeDashboardPanelLaunch: () => null }));
 vi.mock("@/lib/todayEssentialsLaunch", () => ({ claimTodayEssentialsColdLaunch: () => false }));
-vi.mock("@/lib/appEdition", () => ({ isIosFreeEdition: () => false }));
+vi.mock("@/lib/appEdition", () => ({ isIosApp: mocks.isIosApp, isIosFreeEdition: () => false }));
 vi.mock("@/components/AccountBar", () => ({ AccountBar: () => <div>Account controls</div> }));
 vi.mock("@/components/BrandMark", () => ({ BrandMark: () => <span>Ascend mark</span> }));
 vi.mock("@/components/ThemeToggle", () => ({ ThemeToggle: () => <button>Change theme</button> }));
@@ -111,6 +112,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_DASHBOARD_ESSENTIALS_OWNER_PILOT", "true");
   Object.values(mocks.api).forEach((mock) => mock.mockReset());
   mocks.cachedProfile.mockReset().mockReturnValue(null);
+  mocks.isIosApp.mockReset().mockReturnValue(false);
   mocks.cacheProfile.mockReset();
   mocks.loadPlan.mockReset().mockResolvedValue("free");
   mocks.pendingRecord.mockReset().mockReturnValue(null);
@@ -134,6 +136,37 @@ beforeEach(() => {
 
 describe("public dashboard essentials loading", () => {
   const client = { ...owner, id: "fictional-client", email: "client@example.test", full_name: "Test Client", is_platform_owner: false };
+
+  it("starts supporting reads after the iPhone dashboard renders its essentials", async () => {
+    vi.stubEnv("NEXT_PUBLIC_DASHBOARD_ESSENTIALS_PUBLIC", "true");
+    mocks.isIosApp.mockReturnValue(true);
+    mocks.api.getMe.mockResolvedValue({ user: client, roles: ["client"] });
+    const freshHealth = deferred<{ status: typeof health }>();
+    mocks.api.getHealthSyncStatus.mockReturnValueOnce(freshHealth.promise);
+    const mission = deferred<{ mission: null }>();
+    let stateWhenMissionStarted: string | null = null;
+    mocks.api.getTodayMission.mockImplementationOnce(() => {
+      stateWhenMissionStarted = screen.getByRole("main").getAttribute("data-dashboard-state");
+      return mission.promise;
+    });
+    render(<ClientDashboard />);
+    await act(async () => {});
+    expect(screen.getByRole("main")).toHaveAttribute("data-dashboard-state", "loading");
+    expect(mocks.api.getFoodLogs).toHaveBeenCalledOnce();
+    expect(mocks.api.getTodayWorkout).toHaveBeenCalledOnce();
+    expect(mocks.api.getTodayMission).not.toHaveBeenCalled();
+    expect(mocks.api.getMyProgressComparison).not.toHaveBeenCalled();
+    expect(mocks.api.getProgressPhotos).not.toHaveBeenCalled();
+
+    await act(async () => freshHealth.resolve({ status: health }));
+    expectCorrectEssentials();
+    await waitFor(() => expect(mocks.api.getTodayMission).toHaveBeenCalledOnce());
+    expect(stateWhenMissionStarted).toBe("ready");
+    expect(screen.getByLabelText("Loading supporting insights")).toBeInTheDocument();
+    await act(async () => mission.resolve({ mission: null }));
+    await waitFor(() => expect(screen.queryByLabelText("Loading supporting insights")).not.toBeInTheDocument());
+    expectCorrectEssentials();
+  });
 
   it("waits for fresh identity and a coherent daily snapshot before replacing a cached client profile", async () => {
     vi.stubEnv("NEXT_PUBLIC_DASHBOARD_ESSENTIALS_PUBLIC", "true");

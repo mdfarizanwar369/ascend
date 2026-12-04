@@ -53,7 +53,7 @@ import { ZoeAvatar } from "@/components/ExperienceVisuals";
 import { AscendRiseMomentum } from "@/components/dashboard/AscendRiseMomentum";
 import { getAscendMorphV22Timing, useAscendLaunchMorphV22 } from "@/components/dashboard/AscendLaunchMorphV22";
 import { claimTodayEssentialsColdLaunch } from "@/lib/todayEssentialsLaunch";
-import { isIosFreeEdition } from "@/lib/appEdition";
+import { isIosApp, isIosFreeEdition } from "@/lib/appEdition";
 import { AppleHealthInvitation,AppleHealthReminder,useAppleHealthInvitation } from "@/components/dashboard/AppleHealthInvitation";
 import { TodayWorkoutCard } from "@/components/dashboard/TodayWorkoutCard";
 import { ThemedDashboardHero } from "@/components/dashboard/ThemedDashboardHero";
@@ -96,6 +96,14 @@ const momentumSignalFallbackOrder: MomentumSignalKey[] = ["fuel", "move", "recov
 function earlierDashboardEssentialsEnabled(isPlatformOwner = false) {
   return process.env.NEXT_PUBLIC_DASHBOARD_ESSENTIALS_PUBLIC === "true"
     || (process.env.NEXT_PUBLIC_DASHBOARD_ESSENTIALS_OWNER_PILOT === "true" && isPlatformOwner);
+}
+
+async function settleDashboardReads<Reads extends Record<string, Promise<unknown>>>(reads: Reads) {
+  const entries = Object.entries(reads);
+  const results = await Promise.allSettled(entries.map(([, request]) => request));
+  return Object.fromEntries(entries.map(([key], index) => [key, results[index]])) as {
+    [Key in keyof Reads]: PromiseSettledResult<Awaited<Reads[Key]>>;
+  };
 }
 
 function sameMomentumSignalOrder(left: MomentumSignalKey[], right: MomentumSignalKey[]) {
@@ -647,7 +655,6 @@ export function ClientDashboard() {
     }
     const requestId = ++dashboardRequestRef.current;
     const isCurrent = () => dashboardMountedRef.current && requestId === dashboardRequestRef.current;
-    const comparisonRequest = getMyProgressComparison().catch(() => null);
     const pendingFoodLog = readDashboardRecord<FoodLog>("food");
     const pendingWeightLog = readDashboardRecord<WeightLog>("weight");
     const pendingWaterLog = readDashboardRecord<WaterLog>("water");
@@ -660,43 +667,50 @@ export function ClientDashboard() {
     if (pendingHabitLog) setHabitLogs(current => [pendingHabitLog, ...current.filter(log => log.id !== pendingHabitLog.id)]);
 
     try {
+      const deferSupporting = isIosApp();
+      const meRequest = getMe();
       const subscriptionRequest = loadAccountPlan().catch(() => "free" as const);
-      const priorityRequest = getTodayPriorityRecommendation().catch(() => null);
-      void priorityRequest.then(response => {
-        if (isCurrent() && response) {
-          setTodayPriorityRecommendation(response.priority);
-          setDailyDecisionInsight(response.decision?.active ? response.decision.insight : null);
-        }
-      });
-      // Start each existing read once. Groups share these same promises.
-      const reads = {
+      const dailyLogs = settleDashboardReads({
         foods: getFoodLogs({ range: "30d", order: "newest", limit: 100 }),
         weights: getWeightLogs({ limit: 30 }), waters: getWaterLogs({ limit: 100 }),
-        habits: getHabits(), habitLogs: getHabitLogs(), burns: getBurnLogs({ limit: 30 }),
-        compliance: getComplianceToday(), mission: getTodayMission(), recognition: getLatestRecognition(),
-        streak: getMyStreak(), goals: getGoalStatus(), photos: getProgressPhotos({ limit: 12 }),
-        targets: getMyNutritionTargets(), presence: getCoachPresence(), memory: getAscendMemory(),
+        burns: getBurnLogs({ limit: 30 })
+      });
+      const dailyDetails = settleDashboardReads({
+        targets: getMyNutritionTargets(),
         health: getHealthSyncStatus(), recovery: getTodayRecoveryCheckin()
-      };
-      type SettledReads = { [K in keyof typeof reads]: PromiseSettledResult<Awaited<(typeof reads)[K]>> };
-      async function settle<K extends keyof typeof reads>(keys: readonly K[]): Promise<Pick<SettledReads, K>> {
-        const results = await Promise.allSettled(keys.map(key => reads[key]));
-        return Object.fromEntries(keys.map((key, index) => [key, results[index]])) as Pick<SettledReads, K>;
+      });
+      function loadSupportingReads() {
+        void getTodayPriorityRecommendation().then(response => {
+          if (isCurrent() && response) {
+            setTodayPriorityRecommendation(response.priority);
+            setDailyDecisionInsight(response.decision?.active ? response.decision.insight : null);
+          }
+        }).catch(() => {});
+        return {
+          comparison: getMyProgressComparison().catch(() => null),
+          core: settleDashboardReads({
+            habits: getHabits(), habitLogs: getHabitLogs(), compliance: getComplianceToday(),
+            mission: getTodayMission(), recognition: getLatestRecognition(), streak: getMyStreak(), goals: getGoalStatus()
+          }),
+          secondary: settleDashboardReads({
+            photos: getProgressPhotos({ limit: 12 }), presence: getCoachPresence(), memory: getAscendMemory()
+          })
+        };
       }
-      const coreDataRequest = settle(["foods", "weights", "waters", "habits", "habitLogs", "burns", "compliance", "mission", "recognition", "streak", "goals"]);
-      const secondaryDataRequest = settle(["photos", "targets", "presence", "memory", "health", "recovery"]);
+      const eagerSupporting = deferSupporting ? undefined : loadSupportingReads();
+      type SupportingReads = ReturnType<typeof loadSupportingReads>;
       function reconcile<T extends { id: string }>(fetched: T[], pending: T | null, kind: "food" | "weight" | "water" | "burn" | "habit") {
         const includesPending = pending && fetched.some(log => log.id === pending.id);
         if (pending && includesPending) clearDashboardRecord(kind, pending.id);
         return pending && !includesPending ? [pending, ...fetched] : fetched;
       }
-      function publishDaily(data: Pick<SettledReads, "foods" | "weights" | "waters" | "burns">) {
+      function publishDaily(data: Awaited<typeof dailyLogs>) {
         if (data.foods.status === "fulfilled") setFoodLogs(reconcile(Array.isArray(data.foods.value.foodLogs) ? data.foods.value.foodLogs : [], pendingFoodLog, "food"));
         if (data.weights.status === "fulfilled") setWeightLogs(reconcile(Array.isArray(data.weights.value.weightLogs) ? data.weights.value.weightLogs : [], pendingWeightLog, "weight"));
         if (data.waters.status === "fulfilled") setWaterLogs(reconcile(Array.isArray(data.waters.value.waterLogs) ? data.waters.value.waterLogs : [], pendingWaterLog, "water"));
         if (data.burns.status === "fulfilled") setBurnLogs(reconcile(Array.isArray(data.burns.value.burnLogs) ? data.burns.value.burnLogs : [], pendingBurnLog, "burn"));
       }
-      function publishCoreSupporting(data: Awaited<typeof coreDataRequest>) {
+      function publishCoreSupporting(data: Awaited<SupportingReads["core"]>) {
         if (data.habits.status === "fulfilled") setHabits(Array.isArray(data.habits.value.habits) ? data.habits.value.habits : []);
         if (data.habitLogs.status === "fulfilled") setHabitLogs(reconcile(Array.isArray(data.habitLogs.value.habitLogs) ? data.habitLogs.value.habitLogs : [], pendingHabitLog, "habit"));
         if (data.mission.status === "fulfilled") setDailyMission(data.mission.value.mission);
@@ -705,7 +719,7 @@ export function ClientDashboard() {
         if (data.goals.status === "fulfilled") setGoalStatus(data.goals.value.goalStatus);
         if (data.compliance.status === "fulfilled") setMomentumScore(data.compliance.value.compliance?.score ?? null);
       }
-      function publishSecondarySupporting(data: Awaited<typeof secondaryDataRequest>) {
+      function publishSecondarySupporting(data: Awaited<SupportingReads["secondary"]>) {
         if (data.photos.status === "fulfilled") setProgressPhotos(Array.isArray(data.photos.value.progressPhotos) ? data.photos.value.progressPhotos : []);
         if (data.presence.status === "fulfilled") setCoachPresence(data.presence.value);
         if (data.memory.status === "fulfilled") setAscendMemory(data.memory.value);
@@ -716,30 +730,39 @@ export function ClientDashboard() {
         setUser(current => current ?? ({ id: "", email: cachedProfile.email, full_name: cachedProfile.fullName, profile_photo_url: cachedProfile.profilePhotoUrl ?? null } as DashboardUser));
         setRoles(cachedProfile.roles);
       }
-      const me = await getMe();
+      const me = await meRequest;
       if (!isCurrent()) return;
       const useEssentialsLoading = earlierDashboardEssentialsEnabled(me.user.is_platform_owner === true);
       setUser(me.user);
       setRoles(Array.isArray(me.roles) ? me.roles : []);
       cacheAccountProfile({ email: me.user.email, fullName: me.user.full_name, roles: Array.isArray(me.roles) ? me.roles : [], profilePhotoUrl: me.user.profile_photo_url, isPlatformOwner: me.user.is_platform_owner === true });
       setStatus("");
-      const athleteDashboardRequest = me.user.athlete_mode_enabled ? getAthleteDashboard().catch(() => null) : Promise.resolve(null);
       void subscriptionRequest.then(nextPlan => { if (isCurrent()) setPlan(nextPlan); });
-      void athleteDashboardRequest.then(response => { if (isCurrent()) setAthleteDashboard(response?.athlete ?? null); });
-      void comparisonRequest.then(response => { if (isCurrent() && response) setProgressComparison(response.comparison); });
+      function loadSupporting() {
+        const supporting = eagerSupporting ?? loadSupportingReads();
+        const athlete = me.user.athlete_mode_enabled ? getAthleteDashboard().catch(() => null) : Promise.resolve(null);
+        void athlete.then(response => { if (isCurrent()) setAthleteDashboard(response?.athlete ?? null); });
+        void supporting.comparison.then(response => { if (isCurrent() && response) setProgressComparison(response.comparison); });
+        return supporting;
+      }
 
       if (useEssentialsLoading) {
         if (!hasLoadedDashboardRef.current) setEssentialsState("loading");
-        // Supporting cards can finish later; they never publish the daily inputs.
-        void Promise.all([coreDataRequest, secondaryDataRequest]).then(([core, secondary]) => {
+        function refreshSupportingCards() {
           if (!isCurrent() || dashboardDataRefreshQueuedRef.current) return;
-          publishCoreSupporting(core);
-          publishSecondarySupporting(secondary);
-          setSectionLoading(current => ({ ...current, secondary: false }));
-        }).catch(() => {
-          if (isCurrent()) setSectionLoading(current => ({ ...current, secondary: false }));
-        });
-        const daily = await settle(["foods", "weights", "waters", "burns", "targets", "health", "recovery"]);
+          const supporting = loadSupporting();
+          void Promise.all([supporting.core, supporting.secondary]).then(([core, secondary]) => {
+            if (!isCurrent() || dashboardDataRefreshQueuedRef.current) return;
+            publishCoreSupporting(core);
+            publishSecondarySupporting(secondary);
+            setSectionLoading(current => ({ ...current, secondary: false }));
+          }).catch(() => {
+            if (isCurrent()) setSectionLoading(current => ({ ...current, secondary: false }));
+          });
+        }
+        if (!deferSupporting) refreshSupportingCards();
+        const [logs, details] = await Promise.all([dailyLogs, dailyDetails]);
+        const daily = { ...logs, ...details };
         // A write or midnight can invalidate all of these reads together.
         if (!isCurrent() || dashboardDataRefreshQueuedRef.current) return;
         if (daily.foods.status !== "fulfilled" || daily.weights.status !== "fulfilled" || daily.waters.status !== "fulfilled"
@@ -760,23 +783,28 @@ export function ClientDashboard() {
         setEssentialsState("ready");
         setSectionLoading(current => ({ ...current, core: false }));
         setStatus("");
+        if (deferSupporting) {
+          // Give the web view a paint before sending the optional request batch.
+          window.requestAnimationFrame(() => window.requestAnimationFrame(refreshSupportingCards));
+        }
         return;
       }
 
       // Disabled accounts retain the existing group boundaries.
-      const core = await coreDataRequest;
+      const supporting = loadSupporting();
+      const [logs, core] = await Promise.all([dailyLogs, supporting.core]);
       if (!isCurrent()) return;
-      publishDaily(core);
+      publishDaily(logs);
       publishCoreSupporting(core);
       hasLoadedDashboardRef.current = true;
       setSectionLoading(current => ({ ...current, core: false }));
       setStatus("");
-      void secondaryDataRequest.then(secondary => {
+      void Promise.all([supporting.secondary, dailyDetails]).then(([secondary, details]) => {
         if (!isCurrent()) return;
         publishSecondarySupporting(secondary);
-        if (secondary.targets.status === "fulfilled") setResolvedNutritionTargets(secondary.targets.value.targets);
-        if (secondary.health.status === "fulfilled") setHealthSyncStatus(secondary.health.value.status);
-        if (secondary.recovery.status === "fulfilled") setSleepQuality(secondary.recovery.value.checkin?.sleep_quality ?? null);
+        if (details.targets.status === "fulfilled") setResolvedNutritionTargets(details.targets.value.targets);
+        if (details.health.status === "fulfilled") setHealthSyncStatus(details.health.value.status);
+        if (details.recovery.status === "fulfilled") setSleepQuality(details.recovery.value.checkin?.sleep_quality ?? null);
         setSectionLoading({ core: false, secondary: false });
       }).catch(() => {
         if (isCurrent()) setSectionLoading({ core: false, secondary: false });
