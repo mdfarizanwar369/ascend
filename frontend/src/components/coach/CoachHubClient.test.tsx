@@ -61,6 +61,53 @@ const routineDaily: DailyWorkout = { ...daily, workoutCompletionKey: "routine-se
   }
 } };
 
+describe("adaptive Zoe member pilot", () => {
+  it("builds a four-day goal-based programme and saves actual performance in the standard workout flow", async () => {
+    mocks.ios = false;
+    mocks.programmeEnabled = true;
+    const setup = { location: "gym", timeAvailable: "45", goal: "strength", equipment: "Full Gym" } as const;
+    const programme: BeginnerProgrammeSummary = {
+      ...routine, lastSetup: setup, adaptive: {
+        week: 2, totalWeeks: 4, sessionsPerWeek: 4, nextSession: "Upper A", goal: "strength", finished: false,
+        sessions: ["Upper A", "Lower A", "Upper B", "Lower B"].map(title => ({ title, minutes: 30, exercises: ["Machine Chest Press"] })),
+        comparisons: []
+      }
+    };
+    const workout: DailyWorkout = {
+      ...routineDaily, request: setup,
+      workout: { ...routineDaily.workout, title: "Upper A", exercises: [{ name: "Machine Chest Press", sets: 2, reps: "9" }],
+        beginnerProgramme: { ...routineDaily.workout.beginnerProgramme!, adaptive: {
+          week: 2, targets: [{ exercise: "Machine Chest Press", lastLogged: "2 sets · 8, 8 reps · 25 kg", reason: "Try one more rep." }]
+        } }
+      }
+    };
+    mocks.programme.mockResolvedValue({ available: true, adaptiveAvailable: true, programme: null });
+    mocks.updateProgramme.mockResolvedValue({ available: true, adaptiveAvailable: true, programme });
+    mocks.generate.mockResolvedValue({ workout: workout.workout, dailyWorkout: workout });
+    mocks.save.mockResolvedValue({ burnLog: { id: "burn-id", metadata: {}, created_at: new Date().toISOString() },
+      summary: { workoutTitle: "Upper A", durationMinutes: 30, workoutType: "Strength", difficulty: "Moderate", estimatedCaloriesBurned: 120,
+        caloriesLabel: "Estimated", coachMessage: "Saved", momentumEarned: 1 }, debrief: null });
+    render(<CoachHubClient />);
+    fireEvent.change(await screen.findByLabelText("Training goal"), { target: { value: "strength" } });
+    expect(screen.getByLabelText("Gym visits per week")).toHaveValue("4");
+    fireEvent.click(screen.getByRole("button", { name: "Build my programme" }));
+    await waitFor(() => expect(mocks.updateProgramme).toHaveBeenCalledWith("start", expect.objectContaining({ goal: "strength", sessionsPerWeek: 4 })));
+    fireEvent.click(await screen.findByRole("button", { name: "Start next workout" }));
+    expect(await screen.findByText(/Last time.*25 kg/)).toBeInTheDocument();
+    expect(mocks.generate).toHaveBeenCalledWith({ ...setup, programmeMode: "routine" });
+    fireEvent.click(screen.getByRole("button", { name: "Mark complete: Machine Chest Press" }));
+    fireEvent.click(screen.getByRole("button", { name: /Add your actual reps or weight/ }));
+    fireEvent.change(screen.getByLabelText("Machine Chest Press sets done"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Machine Chest Press reps done"), { target: { value: "9, 9" } });
+    fireEvent.change(screen.getByLabelText("Machine Chest Press weight"), { target: { value: "25" } });
+    fireEvent.click(screen.getByRole("button", { name: "About right" }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete & Save Workout" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({
+      effortRating: "about_right", observedExercises: [{ exerciseIndex: 0, sets: 2, reps: "9, 9", load: 25, loadUnit: "kg" }]
+    })));
+  });
+});
+
 describe("owner-only beginner routine pilot", () => {
   beforeEach(() => {
     mocks.ios = false;

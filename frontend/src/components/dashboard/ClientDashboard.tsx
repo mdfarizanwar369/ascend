@@ -55,6 +55,7 @@ import { getAscendMorphV22Timing, useAscendLaunchMorphV22 } from "@/components/d
 import { claimTodayEssentialsColdLaunch } from "@/lib/todayEssentialsLaunch";
 import { isIosApp, isIosFreeEdition } from "@/lib/appEdition";
 import { AppleHealthInvitation,AppleHealthReminder,useAppleHealthInvitation } from "@/components/dashboard/AppleHealthInvitation";
+import type { AdaptiveProgrammeProgress } from "@ascend/shared";
 import { TodayWorkoutCard } from "@/components/dashboard/TodayWorkoutCard";
 import { ThemedDashboardHero } from "@/components/dashboard/ThemedDashboardHero";
 import { getFirebaseClientAuth, waitForFirebasePersistence } from "@/lib/firebase";
@@ -413,6 +414,7 @@ export function ClientDashboard() {
   const [todayPriorityRecommendation, setTodayPriorityRecommendation] = useState<TodayPriority | null>(null);
   const [dailyDecisionInsight, setDailyDecisionInsight] = useState<DailyCoachingDecisionInsight | null>(null);
   const [todayWorkout, setTodayWorkout] = useState<DailyWorkout | null>(null);
+  const [adaptiveProgramme, setAdaptiveProgramme] = useState<AdaptiveProgrammeProgress | null>();
   const [workoutSessionDraft, setWorkoutSessionDraft] = useState<WorkoutSessionDraft | null>(null);
   const [workoutCardLoading, setWorkoutCardLoading] = useState(true);
   const [workoutCardError, setWorkoutCardError] = useState<"initial" | "refresh" | null>(null);
@@ -488,13 +490,14 @@ export function ClientDashboard() {
     const requestDay = localDateKey();
     if (!hasLoadedWorkoutCardRef.current) setWorkoutCardLoading(true);
     try {
-      const [{ dailyWorkout }] = await Promise.all([
+      const [{ dailyWorkout, adaptiveProgramme }] = await Promise.all([
         getTodayWorkout({ timezoneOffsetMinutes: new Date().getTimezoneOffset() }),
         waitForFirebasePersistence().catch(() => undefined)
       ]);
       const ownerUid = getFirebaseClientAuth().currentUser?.uid ?? "";
       if (requestDay !== localDateKey()) return;
       setTodayWorkout(dailyWorkout);
+      setAdaptiveProgramme(adaptiveProgramme);
       setWorkoutSessionDraft(ownerUid ? readWorkoutSessionDraft(ownerUid) : null);
       hasLoadedWorkoutCardRef.current = true;
       setWorkoutCardError(null);
@@ -1994,6 +1997,7 @@ export function ClientDashboard() {
 
         <TodayWorkoutCard
           dailyWorkout={todayWorkout}
+          adaptiveProgramme={adaptiveProgramme}
           draft={workoutSessionDraft}
           completedWorkout={completedWorkoutCard}
           loading={workoutCardLoading}

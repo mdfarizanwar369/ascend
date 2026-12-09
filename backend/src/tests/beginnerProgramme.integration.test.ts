@@ -2,6 +2,21 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CoachWorkoutPlan } from "../integrations/openai";
 
+vi.mock("../integrations/openai", async importOriginal => ({
+  ...await importOriginal<typeof import("../integrations/openai")>(),
+  createZoeProgrammeReply: async (context: { sessions: Array<{ slots: Array<{ choices: string[]; maxSets: number }> }> }) => ({
+    sessions: context.sessions.map(session => {
+      const selected = new Set<string>();
+      return { exercises: session.slots.map(slot => {
+        const name = slot.choices.find(choice => choice === "Machine Chest Press" && !selected.has(choice))
+          ?? slot.choices.find(choice => !selected.has(choice))!;
+        selected.add(name);
+        return { name, sets: Math.min(2, slot.maxSets) };
+      }) };
+    })
+  })
+}));
+
 const testUrl = process.env.ASCEND_HARDENING_TEST_DATABASE_URL;
 const users: string[] = [];
 let db: typeof import("../db/pool");
@@ -54,6 +69,58 @@ describe.skipIf(!testUrl)("beginner programme with isolated PostgreSQL", () => {
       await db.pool.end();
     }
     vi.unstubAllEnvs();
+  });
+
+  it("builds one four-day plan, uses the same slot's observations next week, and shows the final review", async () => {
+    const userId = await user();
+    const setup = { sessionsPerWeek: 4, goal: "strength", timeAvailable: "30", equipment: "Full Gym", experience: "comfortable" } as const;
+    const plan = await programme.startAdaptiveProgramme(userId, null, setup);
+    expect(plan.adaptive?.sessions.map(session => session.title)).toEqual(["Upper A", "Lower A", "Upper B", "Lower B"]);
+    expect((await programme.startAdaptiveProgramme(userId, null, setup)).id).toBe(plan.id);
+    const oneOff = vi.fn(async () => fixture);
+    let firstExercise = "";
+    for (let session = 1; session <= 16; session++) {
+      const now = atDay(session * 2);
+      const daily = await programme.generateBeginnerProgrammeWorkout({
+        userId, request: { ...request, equipment: "Dumbbells at Gym" }, timezoneOffsetMinutes: -480, generate: oneOff, recordUsage: false
+      }, now);
+      expect(daily.request.equipment).toBe("Full Gym");
+      expect(daily.workout.beginnerProgramme?.adaptive?.week).toBe(Math.ceil(session / 4));
+      const main = daily.workout.exercises[0];
+      if (session === 1) {
+        firstExercise = main.name;
+        expect(main.reps).toBe("6–10");
+        expect(main.sets).toBe(2);
+      }
+      if (session === 5) {
+        expect(daily.workout.title).toBe("Upper A");
+        expect(main.name).toBe(firstExercise);
+        expect(main.reps).toBe("9");
+        expect(daily.workout.beginnerProgramme?.adaptive?.targets[0]).toMatchObject({
+          exercise: firstExercise, lastLogged: "2 sets · 8, 8 reps · 25 kg"
+        });
+      }
+      if (session === 9) expect(main.reps).toBe("9");
+      await programme.withBeginnerProgrammeCompletion(userId, daily.workoutCompletionKey, async () => {
+        const logged = session !== 5;
+        const reps = session < 5 ? "8, 8" : "10, 10";
+        await db.query(
+          "insert into analytics_events(user_id,event_name,metadata,created_at) values($1,'burn_log',$2,$3)",
+          [userId, { workoutCompletionKey: daily.workoutCompletionKey,
+            source: logged ? "coach_zoe_workout_observed" : "coach_zoe_workout_planner",
+            evidenceType: logged ? "observed_performance" : "planned_completion", effortRating: "about_right",
+            completedExerciseIndexes: daily.workout.exercises.map((_, index) => index),
+            ...(logged ? { exercises: [{ name: main.name, sets: main.sets, reps, load: 25, loadUnit: "kg" }] } : {})
+          }, now.toISOString()]
+        );
+      }, daily.workout);
+    }
+    expect(oneOff).not.toHaveBeenCalled();
+    const finished = await programme.getBeginnerProgramme(userId);
+    expect(finished).toMatchObject({ completedSessions: 16, adaptive: { finished: true, week: 4 } });
+    expect(finished?.adaptive?.comparisons[0]).toMatchObject({
+      exercise: firstExercise, first: "2 sets · 8, 8 reps · 25 kg", latest: "2 sets · 10, 10 reps · 25 kg"
+    });
   });
 
   it("does not enroll or create prescriptions on ordinary reads", async () => {

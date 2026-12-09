@@ -34,6 +34,12 @@ export async function verifyRuntimeSchema() {
     await query("select id from zoe_beginner_programmes limit 0");
     await query("select completion_key from zoe_beginner_programme_sessions limit 0");
   }
+  if (env.ZOE_ADAPTIVE_PROGRAMME_PILOT) {
+    if (!env.ZOE_BEGINNER_PROGRAMME_SCHEMA) throw new Error("The adaptive Zoe pilot requires the beginner programme schema.");
+    const migration = await query("select filename from schema_migrations where filename=$1", ["057_zoe_adaptive_programme.sql"]);
+    if (!migration.rows.length) throw new Error("The adaptive Zoe pilot requires its additive migration before activation.");
+    await query("select adaptive_plan from zoe_beginner_programmes limit 0");
+  }
   if (env.ZOE_SMART_NUDGES_SCHEMA || env.ZOE_SMART_NUDGES_ENABLED) {
     const nudges = await query("select filename from schema_migrations where filename=$1", ["046_zoe_smart_nudges.sql"]);
     if (!nudges.rows.length) throw new Error("Smart Nudges requires its additive migration before activation.");

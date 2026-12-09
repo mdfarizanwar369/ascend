@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { BeginnerProgrammePrescription, BeginnerProgrammeSetup, BeginnerProgrammeStage, BeginnerProgrammeSummary } from "@ascend/shared";
+import type { AdaptiveProgrammeSetup, BeginnerProgrammePrescription, BeginnerProgrammeSetup, BeginnerProgrammeStage, BeginnerProgrammeSummary } from "@ascend/shared";
 import { pool, query, withQueryClient } from "../db/pool";
 import { env } from "../config/env";
 import type { CoachWorkoutPlan } from "../integrations/openai";
@@ -7,10 +7,13 @@ import { assertAiWorkOwnership, withAiWorkLease, withAiWorkTransaction } from ".
 import { localDayStartUtc } from "./memberTimeService";
 import { fillMissingWorkoutSwaps, rotateWorkoutExercise } from "./workoutPlanQualityService";
 
+import { adaptiveProgrammeProgress, adaptiveWorkout, createAdaptiveProgramme, type AdaptiveProgramme, type ProgrammeEvidence } from "./adaptiveProgramme";
+
 type ProgrammeWorkout = CoachWorkoutPlan & { beginnerProgramme?: BeginnerProgrammePrescription };
 type ProgrammeRow = {
   id: string; user_id: string; status: BeginnerProgrammeSummary["status"];
   last_setup: BeginnerProgrammeSetup | null;
+  adaptive_plan?: AdaptiveProgramme | null;
 };
 type AttemptRow = {
   completion_key: string; programme_id: string; user_id: string; session_number: number; session_kind: "A" | "B";
@@ -82,16 +85,39 @@ async function reconcileAttempts(userId: string) {
 }
 
 async function programmeRow(userId: string, lock = false) {
-  const result = await query<ProgrammeRow>(`select id,user_id,status,last_setup from zoe_beginner_programmes
+  const result = await query<ProgrammeRow>(`select * from zoe_beginner_programmes
     where user_id=$1 order by created_at desc,id desc limit 1${lock ? " for update" : ""}`, [userId]);
   return result.rows[0] ?? null;
 }
+
+const completedProgrammeEvidence = `select distinct on (s.session_number) s.workout, e.metadata
+  from zoe_beginner_programme_sessions s
+  join analytics_events e on e.id=s.burn_log_id and e.user_id=s.user_id and e.event_name='burn_log'
+  where s.user_id=$1 and s.programme_id=$2 and s.qualifies=true and s.outcome='completed'`;
 
 async function summaryFor(row: ProgrammeRow): Promise<BeginnerProgrammeSummary> {
   const completed = await query<{ count: string; latest: string | null }>(`select count(*)::text as count,max(e.created_at)::text as latest
     from zoe_beginner_programme_sessions s join analytics_events e on e.id=s.burn_log_id and e.user_id=s.user_id and e.event_name='burn_log'
     where s.user_id=$1 and s.programme_id=$2 and s.qualifies=true and s.outcome='completed'`, [row.user_id, row.id]);
   const completedSessions = Number(completed.rows[0]?.count ?? 0);
+  if (row.adaptive_plan) {
+    const sessions = await query<{ session_number: number }>(
+      "select distinct s.session_number from zoe_beginner_programme_sessions s join analytics_events e on e.id=s.burn_log_id and e.user_id=s.user_id and e.event_name='burn_log' where s.user_id=$1 and s.programme_id=$2 and s.qualifies=true and s.outcome='completed'",
+      [row.user_id, row.id]
+    );
+    const completedNumbers = new Set(sessions.rows.map(session => session.session_number));
+    let next = 1;
+    while (completedNumbers.has(next)) next++;
+    const evidence = next > 4 * row.adaptive_plan.setup.sessionsPerWeek
+      ? (await query<ProgrammeEvidence>(completedProgrammeEvidence + " order by s.session_number,e.created_at desc", [row.user_id, row.id])).rows : [];
+    const adaptive = adaptiveProgrammeProgress(row.adaptive_plan, next - 1, evidence);
+    return {
+      id: row.id, status: row.status, completedSessions: completedNumbers.size, nextSessionNumber: next,
+      ...beginnerProgrammeStage(completedNumbers.size), nextSessionKind: next % 2 === 1 ? "A" : "B",
+      note: "Each week repeats your main exercises and builds from what you logged.",
+      lastSetup: row.last_setup, anchorExercises: [], lastCompletedAt: completed.rows[0]?.latest ?? null, adaptive
+    };
+  }
   const nextSessionKind = completedSessions % 2 === 0 ? "A" : "B";
   const anchors = await query<{ workout: ProgrammeWorkout }>(`select s.workout from zoe_beginner_programme_sessions s
     join analytics_events e on e.id=s.burn_log_id and e.user_id=s.user_id and e.event_name='burn_log'
@@ -132,13 +158,40 @@ export async function setBeginnerProgrammeStatus(userId: string, action: "start"
       if (!row || row.status === "ended") throw fail("Start a simple routine with Zoe first.", 404);
       const status = action === "pause" ? "paused" : action === "resume" ? "active" : "ended";
       const changed = await query<ProgrammeRow>(`update zoe_beginner_programmes set status=$3,updated_at=now()
-        where user_id=$1 and id=$2 returning id,user_id,status,last_setup`, [userId, row.id, status]);
+        where user_id=$1 and id=$2 returning *`, [userId, row.id, status]);
       row = changed.rows[0];
     }
     if (!row) throw fail("Could not start your routine. Please try again.", 503);
     await reconcileAttempts(userId);
     return summaryFor(row);
   }));
+}
+
+export async function startAdaptiveProgramme(userId: string, gymId: string | null, setup: AdaptiveProgrammeSetup) {
+  return withAiWorkLease(leaseKey(userId), async () => {
+    const current = await programmeRow(userId);
+    if (current?.status === "active" || current?.status === "paused") {
+      if (current.adaptive_plan && Object.keys(setup).every(key =>
+        setup[key as keyof AdaptiveProgrammeSetup] === current.adaptive_plan?.setup[key as keyof AdaptiveProgrammeSetup])) return summaryFor(current);
+      throw fail("Stop your current routine before starting a new programme.");
+    }
+    let plan: AdaptiveProgramme;
+    try {
+      plan = await createAdaptiveProgramme(setup);
+    } catch {
+      throw fail("Zoe could not build your programme. Try again in a moment.", 503);
+    }
+    return transaction(async () => {
+      const lastSetup: BeginnerProgrammeSetup = { location: "gym", timeAvailable: setup.timeAvailable, goal: setup.goal, equipment: setup.equipment };
+      const created = await query<ProgrammeRow>("insert into zoe_beginner_programmes (user_id,last_setup,adaptive_plan) values ($1,$2,$3) returning *",
+        [userId, lastSetup, plan]);
+      await query(
+        "insert into ai_usage_events (user_id,gym_id,event_type,provider,model,status,estimated_cost_cents,metadata) values ($1,$2,'ai_chat_message','gemini',$3,'success',$4,$5)",
+        [userId, gymId, env.GEMINI_MODEL, env.AI_CHAT_ESTIMATED_COST_CENTS, { feature: "coach_zoe_adaptive_programme" }]
+      );
+      return summaryFor(created.rows[0]);
+    });
+  });
 }
 
 function dailyWorkout(attempt: AttemptRow) {
@@ -186,7 +239,7 @@ function prescriptionFor(summary: BeginnerProgrammeSummary, workout: ProgrammeWo
   return {
     programmeId: summary.id, sessionNumber: summary.nextSessionNumber, sessionKind: summary.nextSessionKind,
     stage: summary.stage, stageLabel: summary.stageLabel, note: provided?.note || summary.note,
-    coreExerciseIndexes, supplementary
+    coreExerciseIndexes, supplementary, ...(provided?.adaptive ? { adaptive: provided.adaptive } : {})
   };
 }
 
@@ -201,13 +254,35 @@ export async function generateBeginnerProgrammeWorkout(input: {
       if (existing) return { existing };
       const row = await programmeRow(input.userId, true);
       if (!row || row.status !== "active") throw fail("Resume your routine or choose a one-off workout.");
+      if (row.adaptive_plan) {
+        const summary = await summaryFor(row);
+        if (summary.adaptive?.finished) throw fail("Your four-week programme is complete. Review it in Zoe.");
+        const previousNumber = summary.nextSessionNumber - row.adaptive_plan.setup.sessionsPerWeek;
+        const prior = previousNumber > 0 ? (await query<ProgrammeEvidence>(
+          completedProgrammeEvidence + " and s.session_number=$3 order by s.session_number,e.created_at desc",
+          [input.userId, row.id, previousNumber]
+        )).rows[0] : undefined;
+        return { summary, plan: row.adaptive_plan, request: row.last_setup ?? input.request, prior };
+      }
       // Use the selected setting to retrieve comparable anchors, not stale equipment.
-      return { summary: await summaryFor({ ...row, last_setup: input.request }) };
+      return { summary: await summaryFor({ ...row, last_setup: input.request }), request: input.request };
     });
     if (prepared.existing) return dailyWorkout(prepared.existing);
     const summary = prepared.summary!;
-    const generated = await input.generate(summary) as ProgrammeWorkout;
-    const workout: ProgrammeWorkout = { ...generated, beginnerProgramme: prescriptionFor(summary, generated, input.request) };
+    const request = prepared.request!;
+    let generated: ProgrammeWorkout;
+    if (prepared.plan) {
+      const current = adaptiveWorkout(prepared.plan, summary.nextSessionNumber - 1, prepared.prior);
+      generated = { ...current.workout, beginnerProgramme: {
+        programmeId: summary.id, sessionNumber: summary.nextSessionNumber, sessionKind: summary.nextSessionKind,
+        stage: summary.stage, stageLabel: summary.stageLabel, note: summary.note,
+        coreExerciseIndexes: current.workout.exercises.slice(0, 2).map((_, index) => index),
+        supplementary: false, adaptive: current.prescription
+      } };
+    } else {
+      generated = await input.generate(summary);
+    }
+    const workout: ProgrammeWorkout = { ...generated, beginnerProgramme: prescriptionFor(summary, generated, request) };
     const completionKey = randomUUID();
     return transaction(async () => {
       const row = await programmeRow(input.userId, true);
@@ -215,9 +290,9 @@ export async function generateBeginnerProgrammeWorkout(input: {
       const saved = await query<AttemptRow>(`insert into zoe_beginner_programme_sessions
         (completion_key,programme_id,user_id,session_number,session_kind,request,workout,generated_at)
         values ($1,$2,$3,$4,$5,$6,$7,$8) returning *`,
-      [completionKey, row.id, input.userId, summary.nextSessionNumber, summary.nextSessionKind, input.request, workout, now.toISOString()]);
-      await query("update zoe_beginner_programmes set last_setup=$3,updated_at=now() where user_id=$1 and id=$2", [input.userId, row.id, input.request]);
-      if (input.recordUsage !== false) await query(`insert into ai_usage_events
+      [completionKey, row.id, input.userId, summary.nextSessionNumber, summary.nextSessionKind, request, workout, now.toISOString()]);
+      await query("update zoe_beginner_programmes set last_setup=$3,updated_at=now() where user_id=$1 and id=$2", [input.userId, row.id, request]);
+      if (!prepared.plan && input.recordUsage !== false) await query(`insert into ai_usage_events
         (user_id,gym_id,event_type,provider,model,status,estimated_cost_cents,metadata)
         values ($1,$2,'ai_chat_message',$3,$4,'success',$5,$6)`,
       [input.userId, input.gymId ?? null, env.AI_PROVIDER, env.AI_PROVIDER === "gemini" ? env.GEMINI_MODEL : env.OPENAI_MODEL,

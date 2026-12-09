@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { query } from "../db/pool";
 import { getBeginnerProgrammeWorkoutForCompletion, withBeginnerProgrammeCompletion } from "../services/beginnerProgrammeService";
+import { canReadAdaptiveProgramme } from "../services/adaptiveProgrammeAccess";
 import { requireAuth } from "../middleware/auth";
 import type { AuthUser } from "../middleware/auth";
 import { requireActivePlan } from "../middleware/subscription";
@@ -732,14 +733,25 @@ logsRouter.post("/burn-logs", requireAuth, async (req, res, next) => {
 });
 
 logsRouter.post("/burn-logs/completed-workout", requireAuth, async (req, res, next) => {
-  try { if (await usesIosDailyWorkout(req.user!.id)) return next(); } catch (error) { return next(error); }
+  try {
+    if (await usesIosDailyWorkout(req.user!.id)) return next();
+    const key = z.string().uuid().safeParse(req.body?.workoutCompletionKey);
+    if (key.success && canReadAdaptiveProgramme(req.user!.id)) {
+      const workout = await getBeginnerProgrammeWorkoutForCompletion(req.user!.id, key.data);
+      if (workout?.workout.beginnerProgramme?.adaptive) {
+        res.locals.adaptiveProgrammeWorkout = workout;
+        return next();
+      }
+    }
+  } catch (error) { return next(error); }
   return requireActivePlan("premium")(req, res, next);
 }, async (req, res, next) => {
   try {
     const input = completedWorkoutSchema.parse(req.body);
     const isDailyWorkout = await usesIosDailyWorkout(req.user!.id);
-    const programmeWorkout = env.ZOE_BEGINNER_PROGRAMME_SCHEMA && req.user!.isPlatformOwner === true
-      ? await getBeginnerProgrammeWorkoutForCompletion(req.user!.id, input.workoutCompletionKey) : null;
+    const pilotWorkout = res.locals.adaptiveProgrammeWorkout as Awaited<ReturnType<typeof getBeginnerProgrammeWorkoutForCompletion>> | undefined;
+    const programmeWorkout = pilotWorkout ?? ((env.ZOE_BEGINNER_PROGRAMME_SCHEMA && req.user!.isPlatformOwner === true || canReadAdaptiveProgramme(req.user!.id))
+      ? await getBeginnerProgrammeWorkoutForCompletion(req.user!.id, input.workoutCompletionKey) : null);
     const v2Enabled = Boolean(programmeWorkout) || workoutEngineV2Enabled({ globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2,
       ownerPilotEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT,
       isPlatformOwner: req.user!.isPlatformOwner, provider: env.AI_PROVIDER });

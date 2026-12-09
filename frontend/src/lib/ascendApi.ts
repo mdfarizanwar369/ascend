@@ -29,7 +29,7 @@ import {
 import { api, apiBlob } from "./api";
 import { getFirebaseToken } from "./authToken";
 import type { DailyActivitySummary, HealthActivityConnection, HealthActivityImport, HealthActivityStatus,MomentumV2Breakdown,HealthExternalWorkout } from "@ascend/shared";
-import type { BeginnerProgrammePrescription, BeginnerProgrammeSummary } from "@ascend/shared";
+import type { AdaptiveProgrammeProgress, AdaptiveProgrammeSetup, BeginnerProgrammePrescription, BeginnerProgrammeSummary } from "@ascend/shared";
 import type { PtBookingAction, PtBookingRole, PtBookingWeek, PtCalendarBlockInput, PtSessionWellbeing, PtTrainerOpenings } from "@ascend/shared";
 import type { ChallengeDetail, ChallengeList, ChallengeRole, ChallengeRules } from "@ascend/shared";
 import type { CoachingOverview } from "@ascend/shared";
@@ -1647,7 +1647,7 @@ export type DailyWorkout = {
 
 export function getTodayWorkout(input?: { timezoneOffsetMinutes?: number }) {
   const query = input?.timezoneOffsetMinutes !== undefined ? `?timezoneOffsetMinutes=${encodeURIComponent(input.timezoneOffsetMinutes)}` : "";
-  return authed<{ dailyWorkout: DailyWorkout | null }>(`/ai/workout/today${query}`);
+  return authed<{ dailyWorkout: DailyWorkout | null; adaptiveProgramme?: AdaptiveProgrammeProgress | null }>(`/ai/workout/today${query}`);
 }
 
 export function dismissTodayWorkout(workoutCompletionKey: string) {
@@ -1665,17 +1665,17 @@ export function swapTodayWorkoutExercise(workoutCompletionKey: string, exerciseI
 }
 
 export function getWorkoutVisualAccess() {
-  return authed<{ enabled: boolean; workoutEngineV2Enabled: boolean; planLoggingPilotEnabled: boolean; beginnerProgrammePilotEnabled?: boolean }>("/ai/workout/visual-access");
+  return authed<{ enabled: boolean; workoutEngineV2Enabled: boolean; planLoggingPilotEnabled: boolean; beginnerProgrammePilotEnabled?: boolean; canReadAdaptiveProgramme?: boolean }>("/ai/workout/visual-access");
 }
 
 export function getBeginnerProgramme() {
-  return authed<{ available: boolean; programme: BeginnerProgrammeSummary | null }>("/ai/workout/programme");
+  return authed<{ available: boolean; programme: BeginnerProgrammeSummary | null; adaptiveAvailable?: boolean }>("/ai/workout/programme");
 }
 
-export function updateBeginnerProgramme(action: "start" | "pause" | "resume" | "leave") {
-  return authed<{ available: boolean; programme: BeginnerProgrammeSummary | null }>("/ai/workout/programme", {
+export function updateBeginnerProgramme(action: "start" | "pause" | "resume" | "leave", setup?: AdaptiveProgrammeSetup) {
+  return authed<{ available: boolean; programme: BeginnerProgrammeSummary | null; adaptiveAvailable?: boolean }>("/ai/workout/programme", {
     method: "POST",
-    body: JSON.stringify({ action })
+    body: JSON.stringify({ action, ...(setup ? { setup } : {}) })
   });
 }
 
