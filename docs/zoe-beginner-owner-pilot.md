@@ -79,3 +79,23 @@ continuity. They never run against production.
 Physical exercise performance, suitability for an individual's medical needs
 and iPhone interruption behavior still require real-world validation. A planning
 estimate is not a measurement of how long someone actually exercises.
+
+## Adaptive member pilot
+
+Apply migration 048 before enabling the adaptive pilot. Keep
+`ZOE_BEGINNER_PROGRAMME_SCHEMA=true` and use
+`ZOE_ADAPTIVE_PROGRAMME_MEMBER_IDS` for a comma-separated list of invited
+Ascend account IDs. `ZOE_ADAPTIVE_PROGRAMME_PILOT=true` enables enrollment
+on the Gemini backend. Members choose to build a programme from Coach Zoe
+or Today. The legacy owner-only routine keeps its existing settings.
+
+The adaptive pilot covers one to four gym visits per week. Zoe builds a
+weekly template once. A programme week advances after its sessions are
+completed, so a missed visit preserves the next session in order. A
+completed session uses recent actual sets, reps, load and overall effort
+from its previous occurrence to set the next target. Programme results
+remain within the member's existing workout activity permissions.
+
+Set `ZOE_ADAPTIVE_PROGRAMME_PILOT=false` to stop new enrollments and
+prescriptions. Leave the schema enabled and retain the invited IDs while
+participants finish or dismiss already saved workouts.

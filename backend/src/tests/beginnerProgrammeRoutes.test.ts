@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   platformOwner: false,
   primaryRole: "client",
   flag: false,
+  adaptiveFlag: false,
+  adaptiveMembers: "",
+  startAdaptive: vi.fn(),
   schema: true,
   workoutV2: true,
   query: vi.fn(),
@@ -35,7 +38,9 @@ vi.mock("../config/env", () => ({ env: {
   COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT: false,
   EXERCISE_VISUALS_ENABLED: false, EXERCISE_VISUALS_USER_IDS: "",
   get ZOE_BEGINNER_PROGRAMME_SCHEMA() { return mocks.schema; },
-  get ZOE_BEGINNER_PROGRAMME_OWNER_PILOT() { return mocks.flag; }
+  get ZOE_BEGINNER_PROGRAMME_OWNER_PILOT() { return mocks.flag; },
+  get ZOE_ADAPTIVE_PROGRAMME_PILOT() { return mocks.adaptiveFlag; },
+  get ZOE_ADAPTIVE_PROGRAMME_MEMBER_IDS() { return mocks.adaptiveMembers; }
 } }));
 vi.mock("../middleware/auth", () => ({ requireAuth: (req: any, _res: any, next: () => void) => {
   req.user = {
@@ -73,6 +78,7 @@ vi.mock("../integrations/openai", async importOriginal => ({
 vi.mock("../services/beginnerProgrammeService", () => ({
   getBeginnerProgramme: mocks.getProgramme,
   setBeginnerProgrammeStatus: mocks.setStatus,
+  startAdaptiveProgramme: mocks.startAdaptive,
   getBeginnerProgrammeWorkout: mocks.getWorkout,
   getBeginnerProgrammeWorkoutForCompletion: mocks.getForCompletion,
   generateBeginnerProgrammeWorkout: mocks.generateProgramme,
@@ -111,7 +117,9 @@ describe("owner-only beginner programme route boundaries", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.platformOwner = false; mocks.primaryRole = "client"; mocks.flag = false; mocks.schema = true; mocks.workoutV2 = true;
+    mocks.adaptiveFlag = false; mocks.adaptiveMembers = "";
     mocks.query.mockResolvedValue({ rows: [], rowCount: 0 });
+    mocks.startAdaptive.mockResolvedValue(summary);
     mocks.getProgramme.mockResolvedValue(summary);
     mocks.setStatus.mockResolvedValue(summary);
     mocks.getWorkout.mockResolvedValue(savedWorkout);
@@ -148,6 +156,18 @@ describe("owner-only beginner programme route boundaries", () => {
       })
     });
   }
+
+  it("only accepts an adaptive start from an allowlisted member and validates the frequency", async () => {
+    mocks.adaptiveFlag = true;
+    const setup = { sessionsPerWeek: 4, goal: "strength", timeAvailable: "45", equipment: "Full Gym", experience: "new" };
+    expect((await post({ action: "start", setup })).status).toBe(403);
+    expect(mocks.startAdaptive).not.toHaveBeenCalled();
+    mocks.adaptiveMembers = ownerId;
+    expect((await post({ action: "start", setup: { ...setup, sessionsPerWeek: 5 } })).status).toBe(400);
+    expect((await post({ action: "start", setup })).status).toBe(200);
+    expect(mocks.startAdaptive).toHaveBeenCalledExactlyOnceWith(ownerId, null, setup);
+    expect(mocks.setStatus).not.toHaveBeenCalled();
+  });
 
   it.each([false, true])("returns unavailable without programme work for a non-owner when flag=%s", async flag => {
     mocks.flag = flag;
