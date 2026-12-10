@@ -8,6 +8,7 @@ vi.mock("@/lib/ascendApi", () => ({
       full_name: "Test member",
       email: "demo@example.test",
       primary_role: "client",
+      gender: "female",
       athlete_mode_enabled: true,
       body_scan_introductory_enabled: true
     },
@@ -21,7 +22,10 @@ vi.mock("@/components/ProfileAvatar", () => ({ ProfileAvatar: () => null }));
 vi.mock("@/components/InstallAscendButton", () => ({ InstallAscendButton: () => null }));
 vi.mock("@/components/EnableCoachNotificationsButton", () => ({ EnableCoachNotificationsButton: () => null }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/profile", useRouter: () => ({ replace: vi.fn() }) }));
-vi.mock("@/lib/cycleTrackingFlag", () => ({ cycleTrackingEnabled: true }));
+vi.mock("@/lib/cycleTrackingFlag", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/cycleTrackingFlag")>(),
+  cycleTrackingEnabled: true
+}));
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it("does not offer the rejected Health Sync screen on an iOS profile, even before the bridge loads", async () => {
