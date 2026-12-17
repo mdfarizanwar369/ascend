@@ -1,0 +1,209 @@
+.showcase {
+  width: 100%;
+  max-width: max(520px, 76svh);
+  justify-self: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.scene {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 650 / 670;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  outline-offset: 3px;
+  border-radius: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.scene:active { cursor: grabbing; }
+.scene:focus-visible { outline: 2px solid var(--accent); }
+.model {
+  font-size: .153846cqw;
+  position: absolute;
+  inset: 0;
+  perspective: 1560em;
+  color: #fafcff;
+  filter: drop-shadow(5em 28em 25em #02071185);
+  pointer-events: none;
+  line-height: 1.15;
+}
+
+.handset {
+  position: absolute;
+  left: 175em;
+  top: 25em;
+  width: 300em;
+  height: 620em;
+  transform-style: preserve-3d;
+  transform: rotateZ(calc(8deg + var(--roll, 0deg))) rotateX(calc(5deg + var(--pitch, 0deg))) rotateY(calc(-16deg + var(--yaw, 0deg)));
+}
+.rim,.front,.back {
+  position: absolute;
+  inset: 0;
+  border-radius: 51em;
+  background: linear-gradient(142deg,#e3ebf5,#69717c 15%,#252a32 26%,#717988 42%,#202934 69%,#657582 82%,#e0f4ff);
+}
+.rim { border: 1em solid #536373; }
+.back,.front {
+  backface-visibility: hidden;
+  box-shadow: inset 0 0 1em 1em #eeffffa3,inset 0 0 2em 3em #04080b;
+}
+.front {
+  padding: 9em;
+  transform: translateZ(15em);
+  background: linear-gradient(124deg,#777d93,#cddce9 10%,#343f4a 19%,#1d252d 62%,#e6f7ff 79%,#46505a 98%);
+}
+.front::before {
+  content: "";
+  position: absolute;
+  inset: 3em;
+  border-radius: 48em;
+  background: #010305;
+}
+.front::after {
+  position: absolute;
+  content: "";
+  inset: 1em;
+  border-radius: 50em;
+  background: linear-gradient(120deg, #c2ecff10, #b3d3ff05 var(--shine,12%), transparent 52%,#7bcfff04);
+}
+.back {
+  transform: rotateY(180deg) translateZ(15em);
+  background: linear-gradient(115deg,#69727c -20%, #202632 var(--shine,30%), #0e141e 80%,#475360);
+  display: grid;
+  place-items: center;
+}
+.back > img { width: 76em; opacity: .85; }
+.camera {
+  position: absolute;
+  top: 19em;
+  left: 19em;
+  width: 138em;
+  height: 146em;
+  border-radius: 36em;
+  background: linear-gradient(115deg,#78828d,#252a36);
+  box-shadow: inset 1em 1em 3em #c0c9d1, 1em 5em 8em #080d12;
+}
+.camera i,.camera b {
+  position: absolute;
+  width: 56em;
+  height: 56em;
+  border-radius: 50%;
+  box-shadow: 1em 3em 3em #0009, inset 0 0 1em 2em #c2cbd1;
+  background: radial-gradient(circle at 42% 40%,#869cad 0,#182339 7%,transparent 16%),radial-gradient(#020409 18%,#17283c 30%,#000 36%,#0a0b10 56%,#495059 58%,#080b0e 65%);
+}
+.camera i:first-child { top: 12em; left: 11em; }
+.camera i:nth-child(2) { bottom: 12em; left: 11em; }
+.camera i:nth-child(3) { top: 45em; right: 9em; }
+.camera b { top: 14em; right: 25em; width: 23em; height: 23em; background: #eadfc7; }
+.left,.right,.base,.cap {
+  position: absolute;
+  top: 49em;
+  bottom: 49em;
+  width: 30em;
+  background: linear-gradient(90deg,#111821,#69717a 8%,#25313c 28%,#3f505e 80%,#9da6af 93%,#0c1018);
+}
+.left { left: -15em; transform: rotateY(-90deg); }
+.right { right: -15em; transform: rotateY(90deg); }
+.left::before,.right::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent,#cce0ff69 4%,#090d14 4.3% 5%,#606773 5.2%,transparent 15%,#161c29a6 74%,#080b12 94% 95%,#6d737a 95.3%,transparent);
+}
+.left i,.right i {
+  position: absolute;
+  left: 10em;
+  top: 95em;
+  border-radius: 6em;
+  box-shadow: 0 0 1em 2em #0a0a0b,inset 1em 1em 2em #d7e1f4;
+  width: 10em;
+  height: 42em;
+  background: linear-gradient(90deg,#2f3948,#8693a5);
+}
+.left i:nth-child(2) { top: 160em; }
+.left i:nth-child(3) { top: 213em; }
+.right i { height: 76em; top: 143em; }
+.base,.cap {
+  left: 49em;
+  right: 49em;
+  width: auto;
+  height: 30em;
+  background: linear-gradient(#cfd5d9,#3a4552 15%,#19202b 70%,#5e6972);
+}
+.base { top: auto; bottom: -15em; transform: rotateX(-90deg); }
+.cap { top: -15em; transform: rotateX(90deg); }
+.base span {
+  position: absolute;
+  top: 9em;
+  left: 85em;
+  width: 42em;
+  height: 12em;
+  background: #080b0f;
+  border-radius: 9em;
+  border: 1em solid #707983;
+}
+
+
+.display {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 42em;
+  background: #101720;
+  animation: reveal .36s ease-out;
+}
+.display img { width: 100%; height: 100%; }
+@keyframes reveal { from { opacity: .5; translate: 0 7em; } }
+.showcase { position:relative; }
+.controls {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  left: 5%;
+  width: 90%;
+  top: calc(50% - 44px);
+  pointer-events: none;
+}
+.controls button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--type) 24%, transparent);
+  background: color-mix(in srgb,var(--base) 45%, transparent);
+  backdrop-filter: blur(18px);
+  pointer-events: auto;
+}
+.controls button:hover { background: var(--panel); border-color: var(--accent); }
+.hint { color: var(--muted); font-size: 13px; display:flex; justify-content: center; align-items:center; position: relative; z-index: 1; gap: 18px; margin-top: 7px; }
+.hint span,.hint button { display: flex; gap: 8px; align-items:center; min-height: 44px; }
+.hint button { color: var(--type); }
+.hint button:hover { color: var(--accent); }
+.hint .caption {
+  color: var(--type);
+  font-weight: 580;
+  padding-right: 18px;
+  border-right: 1px solid var(--line);
+  min-height: 16px;
+  font-size: 14px;
+}
+@media (max-width: 920px) {
+  .showcase { max-width: 570px; }
+}
+@media (max-width: 560px) {
+  .showcase { width: calc(100% + 22px); }
+  .controls { width: 97%; left: 1.5%; }
+  .hint { font-size: 12px; gap: 12px; margin-top: 1px; }
+  .hint .caption { font-size: 12px; padding-right: 12px; }
+}
+@media (max-width: 375px) {
+  .hint { gap: 8px; }
+  .hint span,.hint button { gap: 4px; }
+  .hint .caption { padding-right: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .display { animation: none; }
+}
