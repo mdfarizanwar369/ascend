@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/ascendApi", () => mocks.api);
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/accountSession", () => ({
   getCachedAccountProfile: mocks.cachedProfile,
   cacheAccountProfile: mocks.cacheProfile,
@@ -41,7 +42,7 @@ vi.mock("@/lib/dataSync", () => ({
 vi.mock("@/lib/workoutSessionDraft", () => ({ readWorkoutSessionDraft: mocks.workoutDraft }));
 vi.mock("@/lib/dashboardPanelLaunch", () => ({ consumeDashboardPanelLaunch: () => null }));
 vi.mock("@/lib/todayEssentialsLaunch", () => ({ claimTodayEssentialsColdLaunch: () => false }));
-vi.mock("@/lib/appEdition", () => ({ isIosApp: mocks.isIosApp, isIosFreeEdition: () => false }));
+vi.mock("@/lib/appEdition", () => ({ isIosApp: mocks.isIosApp, useIosApp: mocks.isIosApp, isIosFreeEdition: () => false }));
 vi.mock("@/components/AccountBar", () => ({ AccountBar: () => <div>Account controls</div> }));
 vi.mock("@/components/BrandMark", () => ({ BrandMark: () => <span>Ascend mark</span> }));
 vi.mock("@/components/ThemeToggle", () => ({ ThemeToggle: () => <button>Change theme</button> }));
@@ -101,7 +102,11 @@ function holdSupportingRequests() {
 function expectCorrectEssentials() {
   expect(screen.getByRole("link", { name: "1,850 kcal left. Open food log." })).toHaveAttribute("href", "/food-log");
   expect(screen.getByText("650 of 2,500 kcal logged today")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Fuel: 1 meal/ })).toHaveAttribute("href", "/food-log");
+  if (mocks.isIosApp()) {
+    expect(screen.getByRole("button", { name: /Fuel: 1 meal.*Log Meal/ })).toHaveAttribute("aria-haspopup", "dialog");
+  } else {
+    expect(screen.getByRole("link", { name: /Fuel: 1 meal/ })).toHaveAttribute("href", "/food-log");
+  }
   expect(screen.getByRole("link", { name: /Move: 4,800 steps/ })).toHaveAttribute("href", "/burn-log");
 }
 
@@ -136,6 +141,19 @@ beforeEach(() => {
 
 describe("public dashboard essentials loading", () => {
   const client = { ...owner, id: "fictional-client", email: "client@example.test", full_name: "Test Client", is_platform_owner: false };
+
+  it("opens the same meal sheet from Fuel and the optional iPhone log menu", async () => {
+    mocks.isIosApp.mockReturnValue(true);
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    render(<ClientDashboard />);
+    fireEvent.click(await screen.findByRole("button", { name: /Fuel: 1 meal.*Log Meal/ }));
+    expect(screen.getByRole("dialog", { name: "Log meal" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Close meal options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log something else" }));
+    fireEvent.click(screen.getByRole("button", { name: "Meal" }));
+    expect(screen.getByRole("link", { name: "Manual entry" })).toHaveAttribute("href", "/food-log?entry=manual");
+  });
 
   it("starts supporting reads after the iPhone dashboard renders its essentials", async () => {
     vi.stubEnv("NEXT_PUBLIC_DASHBOARD_ESSENTIALS_PUBLIC", "true");

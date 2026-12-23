@@ -46,6 +46,8 @@ test("synced iOS project resolves portable plugin paths and includes its privacy
   const manifest = read("ios/App/CapApp-SPM/Package.swift");
   assert.ok(!manifest.includes("\\"), "Swift package paths must use forward slashes");
   assert.match(manifest, /CapacitorCamera/);
+  assert.ok(config({ CAPACITOR_PLATFORM: "ios" }).ios.includePlugins.includes("@capacitor/haptics"));
+  assert.match(manifest, /\.product\(name: "CapacitorHaptics", package: "CapacitorHaptics"\)/);
   assert.match(manifest, /FirebaseAuthentication/);
   assert.match(read("ios/App/App/App.entitlements"), /com.apple.developer.applesignin/);
   assert.match(read("ios/App/App/Info.plist"), /com.googleusercontent.apps.790770085471/);

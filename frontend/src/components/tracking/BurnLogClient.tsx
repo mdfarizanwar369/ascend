@@ -1,6 +1,10 @@
 "use client";
 
-import { isIosFreeEdition } from "@/lib/appEdition";
+import { useConfirmRemoval } from "@/components/tracking/useConfirmRemoval";
+
+import { BusyIcon, FeedbackRing } from "./ActionFeedback";
+import { iosFeedback } from "@/lib/iosFeedback";
+import { isIosFreeEdition, useIosApp } from "@/lib/appEdition";
 import { nudgeUuid } from "@ascend/shared";
 import { completeWorkoutSchedule } from "@/lib/ascendApi";
 
@@ -11,7 +15,7 @@ import { deleteBurnLog, estimateBurnFromText, getBurnLogs, getCurrentCoachHomewo
 import { Field, inputClass, selectClass } from "@/components/Field";
 import { localDateKey } from "@/lib/date";
 import { usablePlan } from "@/lib/subscriptionPlan";
-import { notifyDashboardRecordChanged, rememberDashboardRecord } from "@/lib/dataSync";
+import { forgetDashboardRecord, rememberDashboardRecord } from "@/lib/dataSync";
 import { trainerHomeworkEnabled } from "@/lib/trainerHomeworkFlag";
 import { workoutCaptureEnabled } from "@/lib/workoutCaptureFlag";
 import { WorkoutCapturePanel } from "@/components/tracking/WorkoutCapturePanel";
@@ -52,6 +56,7 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
   const canUseDetailedCapture = captureFeatureEnabled;
   const [loggingMode, setLoggingMode] = useState<"quick" | "detailed">("quick");
   const [detailedBusy, setDetailedBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [activityType, setActivityType] = useState("Strength training");
   const [durationMinutes, setDurationMinutes] = useState("");
   const [activityText, setActivityText] = useState("");
@@ -59,6 +64,9 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
   const [todayLogs, setTodayLogs] = useState<Awaited<ReturnType<typeof getBurnLogs>>["burnLogs"]>([]);
   const [aiCalories, setAiCalories] = useState<number | null>(null);
   const [estimateNotes, setEstimateNotes] = useState("");
+  const ios = useIosApp();
+  const [savedActivity, setSavedActivity] = useState<{ id: string; message: string } | null>(null);
+  const { confirmRemoval, removalDialog } = useConfirmRemoval();
   const [status, setStatus] = useState("Loading today's burn...");
   const [isSaving, setIsSaving] = useState(false);
   const [isEstimating, setIsEstimating] = useState(false);
@@ -69,6 +77,7 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
 
   const handleDetailedSaved = useCallback((burnLog: { id: string; metadata: Record<string, unknown>; created_at: string }, calories: number) => {
     rememberDashboardRecord("burn", burnLog);
+    void iosFeedback("success");
     setTodayLogs((current) => [burnLog as Awaited<ReturnType<typeof getBurnLogs>>["burnLogs"][number], ...current]);
     setTodayCalories((current) => current + calories);
     if (scheduleId && nudgeUuid.test(scheduleId)) void completeWorkoutSchedule(scheduleId, burnLog.id).catch(() => setStatus("Workout saved. Please mark the planned session done in your workout schedule."));
@@ -78,7 +87,18 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
     return aiCalories ?? Math.round((burnRates[activityType] ?? 6) * Number(durationMinutes || 0));
   }, [activityType, aiCalories, durationMinutes]);
 
+  const busy = loading || isSaving || !!deletingId || isEstimating || detailedBusy;
+  const canSave = !busy && Number.isSafeInteger(Number(durationMinutes)) && Number(durationMinutes) > 0;
+
+  function resetReceipt() {
+    if (!savedActivity) return;
+    setSavedActivity(null);
+    setStatus("");
+  }
+
   async function estimateFromText() {
+    if (busy) return;
+    resetReceipt();
     if (!canUseAiEstimate) {
       setStatus("Premium is required for AI burn estimates. You can still choose the activity and save it manually.");
       return;
@@ -126,6 +146,8 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
         if (isMounted) {
           setStatus(error instanceof Error ? error.message : "Please log in again if activity burn does not load.");
         }
+      } finally {
+        if (isMounted) setLoading(false);
       }
     }
 
@@ -178,7 +200,8 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saveLockRef.current) return;
+    if (saveLockRef.current || !canSave) return;
+    setSavedActivity(null);
     saveLockRef.current = true;
     setIsSaving(true);
     setStatus("Saving activity...");
@@ -191,11 +214,16 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
         scheduleId: scheduleId && nudgeUuid.test(scheduleId) ? scheduleId : undefined
       });
       rememberDashboardRecord("burn", saved.burnLog);
+      setStatus("");
+      void iosFeedback("success");
       setTodayLogs((current) => [saved.burnLog, ...current]);
       setTodayCalories((current) => current + estimatedCalories);
-      setStatus(saved.debrief?.enabled && saved.debrief.text
-        ? saved.debrief.text
-        : `${activityType} saved. About ${estimatedCalories} kcal added to today's movement.`);
+      setSavedActivity({
+        id: saved.burnLog.id,
+        message: saved.debrief?.enabled && saved.debrief.text
+          ? saved.debrief.text
+          : `${activityType} saved. About ${estimatedCalories} kcal added to today's movement.`
+      });
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not save activity. Please make sure you are logged in.");
     } finally {
@@ -204,16 +232,20 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
     }
   }
 
-  async function removeActivity(log: Awaited<ReturnType<typeof getBurnLogs>>["burnLogs"][number]) {
-    if (!window.confirm("Remove this activity from your history and today's progress?")) return;
+  const undoEntry = todayLogs.find((entry) => entry.id === savedActivity?.id);
+  async function removeActivity(log: typeof todayLogs[number], undo = false) {
+    if (busy || saveLockRef.current) return;
+    if (!undo && !await confirmRemoval("Remove this activity from your history and today's progress?")) return;
     setDeletingId(log.id);
     try {
       await deleteBurnLog(log.id);
       const calories = Number(log.metadata?.caloriesBurned ?? log.metadata?.estimatedCaloriesBurned ?? 0);
       setTodayLogs((current) => current.filter((entry) => entry.id !== log.id));
       setTodayCalories((current) => Math.max(0, current - calories));
-      notifyDashboardRecordChanged("burn");
-      setStatus("Activity entry removed.");
+      forgetDashboardRecord("burn", log.id);
+      setSavedActivity(null);
+      if (undo) void iosFeedback("light");
+      setStatus(undo ? "Activity undone." : "Activity entry removed.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not remove that activity.");
     } finally {
@@ -266,8 +298,8 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
               </button>
               <button
                 type="button"
-                onClick={() => setLoggingMode("detailed")}
-                disabled={isSaving}
+                onClick={() => { resetReceipt(); setLoggingMode("detailed"); }}
+                disabled={busy}
                 aria-pressed={loggingMode === "detailed"}
                 className={`ascend-pressable flex min-h-14 items-center justify-center gap-2 rounded-[0.65rem] px-2 text-xs font-semibold transition-colors disabled:opacity-50 sm:text-sm ${loggingMode === "detailed" ? "bg-lime text-ink" : "text-zinc-300"}`}
               >
@@ -279,12 +311,12 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
         ) : null}
 
         {!canUseDetailedCapture || loggingMode === "quick" ? (
-        <form onSubmit={onSubmit} className="ascend-surface mt-4 space-y-4 p-4">
+        <form onSubmit={onSubmit} onChange={resetReceipt} className="ascend-surface mt-4 space-y-4 p-4">
           <Field label="Tell Ascend what you did">
             <div className="space-y-2">
             <input
               className={selectClass}
-              value={activityText}
+              value={activityText} disabled={busy}
                 onChange={(event) => {
                   setActivityText(event.target.value);
                   setAiCalories(null);
@@ -294,7 +326,7 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
               />
               {!isIosFreeEdition() && <button
                 type="button"
-                disabled={isEstimating || !activityText.trim()}
+                disabled={busy || !activityText.trim()}
                 onClick={estimateFromText}
                 className="ascend-pressable h-11 w-full rounded-xl border border-lime/40 bg-lime/10 font-semibold text-lime disabled:opacity-60"
               >
@@ -312,7 +344,7 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
           <Field label="Activity">
             <select
               className={selectClass}
-              value={activityType}
+              value={activityType} disabled={busy}
               onChange={(event) => {
                 setActivityType(event.target.value);
                 setAiCalories(null);
@@ -330,7 +362,7 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
           <Field label="Minutes">
             <input
               className={inputClass}
-              value={durationMinutes}
+              value={durationMinutes} disabled={busy}
               onChange={(event) => {
                 setDurationMinutes(event.target.value);
                 setAiCalories(null);
@@ -347,14 +379,17 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
             {estimateNotes ? <p className="mt-2 text-sm leading-6 text-zinc-400">{estimateNotes}</p> : null}
           </div>
 
-          <TrackingStatus message={status} success={status.includes("saved")} actionHref="/dashboard" />
+          {ios && savedActivity && !status && <div className="flex items-center gap-3 font-semibold text-lime"><FeedbackRing tone="move" /> Move updated</div>}
+          <TrackingStatus message={status || savedActivity?.message || ""} success={Boolean(savedActivity) && !deletingId && !status} actionHref="/dashboard"
+            undo={ios && !scheduleId && undoEntry ? <button type="button" className="min-h-11 min-w-12 text-left font-semibold underline" disabled={!!deletingId}
+              onClick={() => removeActivity(undoEntry, true)}>{deletingId === undoEntry.id ? "Removing…" : "Undo"}</button> : null} />
 
           <button
             type="submit"
-            disabled={isSaving || !Number(durationMinutes)}
+            disabled={!canSave}
             className="ascend-pressable flex h-12 w-full items-center justify-center rounded-xl bg-lime font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Save className="mr-2" size={18} />
+            {ios && isSaving ? <span className="mr-2"><BusyIcon /></span> : <Save className="mr-2" size={18} />}
             {isSaving ? "Saving..." : "Save activity"}
           </button>
         </form>
@@ -374,7 +409,7 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
                       <p className="truncate font-semibold">{label}</p>
                       <p className="mt-0.5 text-xs text-zinc-400">{calories} kcal · {new Date(log.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
                     </div>
-                    <button type="button" onClick={() => removeActivity(log)} disabled={deletingId === log.id} className="ascend-pressable ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-red-400/30 text-red-300 disabled:opacity-50" aria-label={`Remove ${label}`}>
+                    <button type="button" onClick={() => removeActivity(log)} disabled={busy} className="ascend-pressable ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-red-400/30 text-red-300 disabled:opacity-50" aria-label={`Remove ${label}`}>
                       <Trash2 size={18} />
                     </button>
                   </div>
@@ -385,6 +420,7 @@ export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
         ) : null}
         {coachedSessionsEnabled ? <CoachedSessionsCard /> : null}
       </div>
+      {removalDialog}
     </main>
   );
 }

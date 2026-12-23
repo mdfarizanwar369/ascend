@@ -3,6 +3,7 @@
 import { ReactNode } from "react";
 import Link from "next/link";
 import { LucideIcon } from "lucide-react";
+import { FeedbackRing } from "./ActionFeedback";
 import { BackButton } from "@/components/BackButton";
 import { DelightProgressBar } from "@/components/Delight";
 
@@ -49,6 +50,7 @@ export function TrackingHero({
   detail,
   tone = "teal",
   progress,
+  waterRing = false,
   children
 }: {
   icon: LucideIcon;
@@ -57,6 +59,7 @@ export function TrackingHero({
   detail?: ReactNode;
   tone?: keyof typeof toneClasses;
   progress?: number;
+  waterRing?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -70,7 +73,9 @@ export function TrackingHero({
           <div className="mt-1 text-3xl font-semibold leading-tight text-white">{value}</div>
           {detail ? <div className="mt-1.5 text-sm leading-5 text-zinc-400">{detail}</div> : null}
         </div>
-        {typeof progress === "number" ? (
+        {waterRing && typeof progress === "number" ? (
+          <FeedbackRing tone="recover" percent={progress}>{progress}%</FeedbackRing>
+        ) : typeof progress === "number" ? (
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full border border-calm/30 bg-ink/70 text-sm font-semibold text-calm">
             {Math.max(0, Math.min(100, progress))}%
           </span>
@@ -86,12 +91,14 @@ export function TrackingStatus({
   message,
   success = false,
   actionHref,
-  actionLabel = "Back to Today"
+  actionLabel = "Back to Today",
+  undo
 }: {
   message: string;
   success?: boolean;
   actionHref?: string;
   actionLabel?: string;
+  undo?: ReactNode;
 }) {
   if (!message) return null;
   return (
@@ -102,7 +109,7 @@ export function TrackingStatus({
       }`}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 flex-1">{message}</p>
+        <div className="min-w-0 flex-1"><p>{message}</p>{undo}</div>
         {success && actionHref ? (
           <Link href={actionHref} className="ascend-pressable inline-flex min-h-11 shrink-0 items-center rounded-lg border border-lime/30 bg-ink/70 px-3 text-xs font-semibold text-lime">
             {actionLabel}

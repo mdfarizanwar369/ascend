@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { BusyIcon } from "@/components/tracking/ActionFeedback";
+import { iosFeedback } from "@/lib/iosFeedback";
+import { useIosApp } from "@/lib/appEdition";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight, CalendarCheck, CalendarClock, CalendarDays, CalendarMinus, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell
@@ -79,6 +82,9 @@ function BookingCalendar({ role, bookingClientId, notificationTarget }: BookingC
   const [gymId, setGymId] = useState<string>();
   const [selectedDay, setSelectedDay] = useState<string>();
   const [selectedTime, setSelectedTime] = useState<string>();
+  const iosClient = useIosApp() && role === "client";
+  const [requesting, setRequesting] = useState(false);
+  const [sentRequest, setSentRequest] = useState<{ id: string; startsAt: string }>();
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -140,13 +146,14 @@ function BookingCalendar({ role, bookingClientId, notificationTarget }: BookingC
     focusTarget.current = undefined;
   }, [loading, schedule]);
 
-  async function change(work: () => Promise<unknown>, success: string, onSuccess?: () => void) {
+  async function change<T>(work: () => Promise<T>, success: string, onSuccess?: (response: T) => void) {
     setBusy(true);
+    setSentRequest(undefined);
     setNotice("");
     setActionError("");
     try {
-      await work();
-      onSuccess?.();
+      const response = await work();
+      onSuccess?.(response);
       setNotice(success);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "This could not be saved. Try again.");
@@ -170,6 +177,8 @@ function BookingCalendar({ role, bookingClientId, notificationTarget }: BookingC
   const slots = schedule?.slots ?? [];
   const bookings = schedule?.bookings ?? [];
   const blocks = schedule?.blocks;
+  const sentBooking = sentRequest && bookings.find((booking) => booking.id === sentRequest.id);
+  const requestedTime = !sentBooking || sentBooking.status === "pending" ? sentRequest?.startsAt : undefined;
   const pending = bookings.filter((booking) => booking.status === "pending");
   const confirmed = bookings.filter((booking) => booking.status === "confirmed");
   const openedCancellation = role === "trainer" ? bookings.find((booking) =>
@@ -177,7 +186,7 @@ function BookingCalendar({ role, bookingClientId, notificationTarget }: BookingC
   const datesWithEntries = new Set((role === "client" ? slots : [...pending, ...confirmed]).map((item) => dateFor(item.startsAt)));
   const firstSlotDay = slots[0] && dateFor(slots[0].startsAt);
   const day = selectedDay ?? (role === "client" ? firstSlotDay ?? (days.includes(schedule?.today ?? "") ? schedule?.today : days[0]) : undefined);
-  const visibleSlots = slots.filter((slot) => day === dateFor(slot.startsAt));
+  const visibleSlots = slots.filter((slot) => day === dateFor(slot.startsAt) && slot.startsAt !== requestedTime);
   const selectedSlot = visibleSlots.find((slot) => slot.startsAt === selectedTime);
   const visiblePending = pending.filter((booking) => !day || dateFor(booking.startsAt) === day);
   const visibleConfirmed = confirmed.filter((booking) => !day || dateFor(booking.startsAt) === day);
@@ -186,6 +195,7 @@ function BookingCalendar({ role, bookingClientId, notificationTarget }: BookingC
   const thisWeek = !day && schedule?.week === activeWeek;
 
   function selectDay(nextDay?: string) {
+    setSentRequest(undefined);
     setSelectedDay(nextDay);
     setSelectedTime(undefined);
   }
@@ -271,9 +281,16 @@ function BookingCalendar({ role, bookingClientId, notificationTarget }: BookingC
   }
 
   const requestSlot = (slot: PtBookingSlot) => {
-    if (!schedule?.trainerId) return;
+    if (!schedule?.trainerId || disabled || requesting) return;
     const trainerId = schedule.trainerId;
-    void change(() => requestPtBooking(trainerId, slot.startsAt), "Request sent. Your trainer will confirm the time.", () => setSelectedTime(undefined));
+    setRequesting(true);
+    void change(() => requestPtBooking(trainerId, slot.startsAt),
+      iosClient ? "" : "Request sent. Your trainer will confirm the time.", ({ id }) => {
+        setSelectedTime(undefined);
+        setSelectedDay(dateFor(slot.startsAt));
+        if (iosClient) setSentRequest({ id, startsAt: slot.startsAt });
+        void iosFeedback("success");
+      }).finally(() => setRequesting(false));
   };
 
   return (
@@ -387,10 +404,32 @@ function BookingCalendar({ role, bookingClientId, notificationTarget }: BookingC
                 {visibleSlots.length ? <div className="mt-3 grid grid-cols-2 gap-2 min-[370px]:grid-cols-3 sm:grid-cols-4">
                   {visibleSlots.map((slot) => <button key={slot.startsAt} type="button" aria-pressed={slot.startsAt === selectedTime}
                     className={slot.startsAt === selectedTime ? selectedButton : secondary} disabled={disabled}
-                    onClick={() => setSelectedTime(slot.startsAt)}>{timeFor(slot.startsAt)}</button>)}
-                </div> : <p className="mt-3 text-sm text-zinc-400">No slots for this day. Try another date.</p>}
-                {visibleSlots.length > 0 && <button type="button" className={`${primary} mt-4 w-full`} disabled={disabled || !selectedSlot}
-                  onClick={() => { if (selectedSlot) requestSlot(selectedSlot); }}>Request session <ArrowRight size={16} aria-hidden="true" /></button>}
+                    onClick={() => {
+                      setSentRequest(undefined);
+                      setActionError("");
+                      setSelectedTime(slot.startsAt);
+                      void iosFeedback("light");
+                    }}>{timeFor(slot.startsAt)}</button>)}
+                </div> : !requestedTime && <p className="mt-3 text-sm text-zinc-400">No slots for this day. Try another date.</p>}
+                {iosClient && requestedTime ? (
+                  <div role="status" className="ascend-success-reveal mt-4 rounded-xl border border-calm/30 bg-calm/10 p-3 text-sm">
+                    <p className="flex items-center gap-2 font-semibold text-calm"><Check size={18} /> Request sent for {timeFor(requestedTime)}</p>
+                    <p className="mt-1 text-zinc-300">Waiting for your trainer to confirm.</p>
+                  </div>
+                ) : visibleSlots.length > 0 && <>
+                  {iosClient && <p id="request-hint" className="mt-3 text-sm text-zinc-300">
+                    {!schedule.trainerId ? "You need an assigned PT to request a session."
+                      : !selectedSlot ? "Choose a start time first." : "Your trainer will need to confirm this time."}
+                  </p>}
+                  <button type="button" className={`${primary} mt-4 w-full`} disabled={disabled || !selectedSlot || !schedule.trainerId}
+                    aria-busy={requesting} aria-describedby={iosClient ? "request-hint" : undefined}
+                    onClick={() => { if (selectedSlot) requestSlot(selectedSlot); }}>
+                    {iosClient && requesting ? <><BusyIcon /> Sending request…</> : <>
+                      {iosClient && selectedSlot ? "Request " + timeFor(selectedSlot.startsAt) : "Request session"}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </>}
+                  </button>
+                </>}
               </section>}
               <section className={panel} aria-labelledby="my-bookings-title">
                 <h2 id="my-bookings-title" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">My bookings</h2>

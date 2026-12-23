@@ -1740,6 +1740,40 @@ html[data-theme="light"] .ascend-workspace-action {
     0 1px 4px rgba(15, 23, 42, 0.03);
 }
 
+/* Feedback in the iPhone shell. Labels and values also work without motion. */
+.ascend-feedback-ring[data-tone="fuel"], .ascend-fuel-text { color: #b397ff; }
+.ascend-feedback-ring[data-tone="move"] { color: rgb(var(--ascend-accent-primary)); }
+.ascend-feedback-ring[data-tone="recover"] { color: #79b7ff; }
+html[data-theme="light"] .ascend-feedback-ring[data-tone="fuel"],
+html[data-theme="light"] .ascend-fuel-text { color: #6941c4; }
+html[data-theme="light"] .ascend-feedback-ring[data-tone="move"] { color: #007460; }
+html[data-theme="light"] .ascend-feedback-ring[data-tone="recover"] { color: #1965aa; }
+.ascend-hold-delete { -webkit-touch-callout: none; -webkit-user-select: none; }
+html[data-theme="light"] .ascend-hold-delete { color: #ab2929; }
+.ascend-hold-fill { transform-origin: left; animation: ascend-hold linear both; }
+@keyframes ascend-hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ascend-close-ring { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes ascend-feedback-pop {
+  from { opacity: 0.5; transform: scale(.82); }
+  60% { transform: scale(1.12); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes ascend-show-actions { from { opacity: 0; transform: translateY(18px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .ascend-feedback-ring[data-tone="recover"] .ascend-feedback-arc { transition: stroke-dashoffset 360ms ease-out; }
+  .ascend-feedback-ring:not([data-tone="recover"]) .ascend-feedback-arc { animation: ascend-close-ring 360ms ease-out both; }
+  .ascend-feedback-mark { animation: ascend-feedback-pop 300ms ease-out both; }
+  .ascend-meal-actions[open] { animation: ascend-show-actions 240ms ease-out both; }
+  .ascend-pressable.ascend-meal-submit { margin-inline: auto; transition: width 220ms ease-out, border-radius 220ms ease-out; }
+  .ascend-meal-submit[data-phase="saving"] { width: 3.5rem; border-radius: 50%; opacity: 1; }
+  .ascend-meal-submit[data-phase="saving"] .ascend-meal-label { position: absolute; clip-path: inset(50%); white-space: nowrap; }
+  .ascend-meal-submit[data-phase="saved"] { opacity: 1; }
+  .ascend-meal-submit[data-phase="saved"] .ascend-meal-label { animation: ascend-feedback-pop 220ms 120ms both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ascend-hold-fill { animation: none; }
+}
+
 .ascend-pressable {
   will-change: transform;
   touch-action: manipulation;

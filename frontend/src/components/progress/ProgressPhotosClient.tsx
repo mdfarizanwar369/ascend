@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmRemoval } from "@/components/tracking/useConfirmRemoval";
+
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Check, ChevronLeft, ChevronRight, Expand, ImagePlus, ShieldCheck, Trash2, X } from "lucide-react";
 import { deleteProgressPhoto, getProgressPhotos, saveProgressPhoto, uploadProgressPhotoDataUrl } from "@/lib/ascendApi";
@@ -63,6 +65,7 @@ export function ProgressPhotosClient() {
   const [comparisonType, setComparisonType] = useState<PhotoType>("front");
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
   const [fullscreenPhoto, setFullscreenPhoto] = useState<ProgressPhoto | null>(null);
+  const { confirmRemoval, removalDialog } = useConfirmRemoval();
   const [status, setStatus] = useState("Add a clear progress photo so your trainer can compare changes over time.");
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -144,7 +147,7 @@ export function ProgressPhotosClient() {
   }
 
   async function removePhoto(photo: ProgressPhoto) {
-    if (!window.confirm("Permanently remove this progress photo? This cannot be undone.")) return;
+    if (!await confirmRemoval("Permanently remove this progress photo? This cannot be undone.")) return;
     setDeletingId(photo.id);
     try {
       await deleteProgressPhoto(photo.id);
@@ -373,6 +376,7 @@ export function ProgressPhotosClient() {
           </div>
         </div>
       ) : null}
+      {removalDialog}
     </main>
   );
 }

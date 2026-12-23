@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   getMyNutritionTargets: vi.fn(),
   getWeightLogs: vi.fn(),
   saveFoodLog: vi.fn(),
+  deleteFoodLog: vi.fn(),
   uploadFoodPhotoDataUrl: vi.fn()
 }));
 
@@ -29,7 +30,7 @@ const foodShare = vi.hoisted(() => ({
 vi.mock("@/lib/ascendApi", () => ({
   estimateFoodFromDataUrl: api.estimateFoodFromDataUrl,
   estimateFoodFromText: api.estimateFoodFromText,
-  deleteFoodLog: vi.fn(),
+  deleteFoodLog: api.deleteFoodLog,
   getFoodAiAllowance: api.getFoodAiAllowance,
   getFoodLogs: api.getFoodLogs,
   getMe: api.getMe,
@@ -52,7 +53,7 @@ vi.mock("@/lib/mealSpeech", () => ({
 vi.mock("@/lib/nativeImagePicker", () => ({ pickNativeImage: vi.fn() }));
 vi.mock("@/lib/foodShareCard", () => ({ renderFoodShareCard: foodShare.renderFoodShareCard }));
 vi.mock("@/lib/ascendStoryShare", () => ({ shareAscendImage: foodShare.shareAscendImage }));
-vi.mock("@/lib/dataSync", () => ({ clearPendingFoodLog: vi.fn(), notifyDashboardRecordChanged: vi.fn(), rememberSavedFoodLog: vi.fn() }));
+vi.mock("@/lib/dataSync", () => ({ forgetDashboardRecord: vi.fn(), rememberSavedFoodLog: vi.fn() }));
 vi.mock("@/lib/installAscend", () => ({ markInstallEligible: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 
@@ -96,7 +97,49 @@ beforeEach(() => {
   speech.cancelMealSpeechRecognition.mockResolvedValue(undefined);
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe("iPhone meal actions", () => {
+  it("opens a description ready to edit without consuming AI allowance", async () => {
+    vi.stubGlobal("Capacitor", { getPlatform: () => "ios" });
+    render(<FoodLogClient initialEntry="describe" />);
+    expect(await screen.findByLabelText("What did you eat?")).toBeVisible();
+    expect(api.estimateFoodFromText).not.toHaveBeenCalled();
+  });
+
+  it("saves a fully manual meal, retains the draft across a failure, then undoes only the saved ID", async () => {
+    vi.stubGlobal("Capacitor", { getPlatform: () => "ios" });
+    api.saveFoodLog.mockRejectedValueOnce(new Error("Network unavailable"));
+    render(<FoodLogClient initialEntry="manual" />);
+    const name = await screen.findByLabelText("Food name");
+    expect(screen.getByRole("button", { name: "Save meal" })).toBeDisabled();
+    fireEvent.change(name, { target: { value: "Lunch" } });
+    fireEvent.change(screen.getByLabelText("Calories"), { target: { value: "325" } });
+    const save = screen.getByRole("button", { name: "Save meal" });
+    fireEvent.change(screen.getByLabelText("Protein"), { target: { value: "-1" } });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Protein"), { target: { value: "19.5" } });
+    fireEvent.click(save);
+    expect(name).toBeDisabled();
+    expect(save).toBeDisabled();
+    fireEvent.click(save);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Network unavailable");
+    expect(name).toHaveValue("Lunch");
+    expect(api.saveFoodLog).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Fuel updated")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
+    await screen.findByText("Fuel updated");
+    expect(api.estimateFoodFromText).not.toHaveBeenCalled();
+    expect(api.estimateFoodFromDataUrl).not.toHaveBeenCalled();
+    expect(api.saveFoodLog).toHaveBeenLastCalledWith(expect.objectContaining({
+      estimatedFoodName: "Lunch", calories: 325, proteinG: 19.5, wasEditedByUser: true, aiEstimateRaw: undefined
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText(/Meal undone/);
+    expect(api.deleteFoodLog).toHaveBeenCalledWith("meal-1");
+    expect(screen.queryByText("Fuel updated")).toBeNull();
+  });
+});
 
 describe("Food Log voice entry", () => {
   it("replaces the transcript across ten consecutive voice meal sessions", async () => {
