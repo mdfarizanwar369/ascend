@@ -1,4 +1,7 @@
 "use client";
+
+import { BusyIcon, FeedbackRing } from "@/components/tracking/ActionFeedback";
+import { iosFeedback } from "@/lib/iosFeedback";
 import { useIosFreeEdition, useIosApp } from "@/lib/appEdition";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -265,6 +268,7 @@ function WorkoutPlannerCard({
   onChangeSetup?: () => void;
   workout: GeneratedWorkout | null;
 }) {
+  const ios = useIosApp();
   const nextStep = !answers.location ? "location" : !answers.timeAvailable ? "time" : !answers.goal ? "goal" : !answers.equipment ? "equipment" : "done";
   const equipmentOptions = answers.location ? (workoutEngineV2Enabled ? equipmentByLocationV2 : equipmentByLocation)[answers.location] : [];
   const [expandedExerciseIndex, setExpandedExerciseIndex] = useState<number | null>(0);
@@ -331,16 +335,16 @@ function WorkoutPlannerCard({
     );
   }
 
-  if (workout) {
+  if (workout && !isGenerating) {
     return (
-      <section className="overflow-hidden rounded-2xl border border-lime/25 bg-surface shadow-soft">
+      <section className={`${ios ? "ascend-success-reveal" : ""} overflow-hidden rounded-2xl border border-lime/25 bg-surface shadow-soft`}>
         <div className="relative aspect-[16/9] overflow-hidden bg-ink">
           <Image src={workoutHeroImage(answers)} alt={`${answers.location ?? "Personalized"} workout setting`} fill sizes="(max-width: 480px) 100vw, 448px" className="object-cover" priority />
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-4">
             <div className="flex flex-wrap items-center gap-2 text-lime">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-lime text-ink"><Dumbbell size={17} /></span>
-              <p className="text-xs font-bold uppercase tracking-[0.24em]">Today&apos;s workout</p>
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-lime text-ink">{ios && workoutSaved ? <Check size={17} /> : <Dumbbell size={17} />}</span>
+              <p className="text-xs font-bold uppercase tracking-[0.24em]">{ios && !workoutSaved && checkedExercises.size === 0 ? "Workout ready" : "Today's workout"}</p>
               {answers.location ? (
                 <span className="rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/80 backdrop-blur-sm">
                   Built for {answers.location}
@@ -500,10 +504,10 @@ function WorkoutPlannerCard({
 
   if (isGenerating) {
     return (
-      <section className="rounded-2xl border border-lime/25 bg-surface p-4 shadow-soft">
+      <section role="status" className="rounded-2xl border border-lime/25 bg-surface p-4 shadow-soft">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-lime text-ink">
-            <Sparkles size={18} />
+            {ios ? <BusyIcon /> : <Sparkles size={18} />}
           </span>
           <div>
             <h2 className="text-lg font-semibold">Building today&apos;s workout...</h2>
@@ -832,6 +836,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
       const response = await sendCoachMessage(trimmed, "general");
       setMessages((current) => [...current, { role: "assistant", text: response.reply }]);
     } catch (error) {
+      setMessage((current) => current || trimmed);
       const nextStatus = error instanceof Error ? error.message : "AI coach is temporarily busy.";
       const limitReached = /free coaching sessions|ascend plus|10 Zoe replies/i.test(nextStatus);
       setMessages((current) => [
@@ -851,7 +856,6 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
 
   async function sendPresetPrompt(input: { label: string; prompt: string; mode: CoachChatMode }) {
     if (isSending) return;
-    setMessage("");
     setStatus("");
     setIsSending(true);
     setMessages((current) => [...current, { role: "user", text: input.label }]);
@@ -1033,6 +1037,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
     if (!nextAnswers.location || !nextAnswers.timeAvailable || !nextAnswers.goal || !nextAnswers.equipment || isGeneratingWorkout) return;
 
     workoutSessionTouchedRef.current = true;
+    void iosFeedback("light");
     setAnswers(nextAnswers);
     setStatus("");
     setIsGeneratingWorkout(true);
@@ -1046,6 +1051,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         equipment: nextAnswers.equipment,
         ...(programmePilotEnabled && programme !== null ? { programmeMode: mode } : {})
       });
+      if (!response.dailyWorkout?.dismissed && !response.dailyWorkout?.completed) void iosFeedback("success");
       if ((iosFree || programmePilotEnabled || response.dailyWorkout?.workout.beginnerProgramme) && response.dailyWorkout) {
         applyDailyWorkout(response.dailyWorkout);
         if (response.dailyWorkout.dismissed) return;
@@ -1172,6 +1178,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
       });
 
       rememberDashboardRecord("burn", response.burnLog);
+      void iosFeedback("success");
       const draftOwnerUid = workoutDraftOwnerUid ?? getFirebaseClientAuth().currentUser?.uid ?? null;
       if (draftOwnerUid) clearWorkoutSessionDraft(draftOwnerUid);
       setWorkoutRestored(false);
@@ -1354,7 +1361,10 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
               answers={answers}
               checkedExercises={checkedExercises}
               isGenerating={isGeneratingWorkout}
-              onAnswer={(next) => setAnswers((current) => ({ ...current, ...next }))}
+              onAnswer={(next) => {
+                void iosFeedback("light");
+                setAnswers((current) => ({ ...current, ...next }));
+              }}
               onCancel={closeWorkoutPlanner}
               onGenerate={generateWorkout}
               onDismiss={dismissCurrentWorkout}
@@ -1394,6 +1404,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
                 setWorkoutDraftExpiresAt(null);
               }}
               onToggleExercise={(index) => {
+                void iosFeedback("light");
                 workoutSessionTouchedRef.current = true;
                 setWorkoutRestored(false);
                 setCheckedExercises((current) => {
@@ -1445,11 +1456,13 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
                     <Image src={workoutHeroImage(answers)} alt="Completed workout" fill sizes="(max-width: 480px) 100vw, 416px" className="object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black via-black/25 to-transparent" />
                     <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-lime text-ink shadow-[0_0_32px_rgba(61,230,209,0.28)]">
-                        <Check size={20} />
-                      </span>
+                      {iosApp ? <FeedbackRing tone="move" /> : (
+                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-lime text-ink shadow-[0_0_32px_rgba(61,230,209,0.28)]">
+                          <Check size={20} />
+                        </span>
+                      )}
                       <div className="min-w-0">
-                        <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime">Workout saved</p>
+                        <p role="status" className="text-xs font-bold uppercase tracking-[0.16em] text-lime">Workout saved{iosApp && " · Move updated"}</p>
                         <h3 className="mt-1 truncate text-xl font-semibold text-white">{savedWorkoutSummary.workoutTitle}</h3>
                       </div>
                     </div>
@@ -1539,9 +1552,10 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
                 <button
                   type="button"
                   onClick={saveWorkoutCompletion}
-                  disabled={isSavingWorkout}
+                  disabled={isSavingWorkout} aria-busy={isSavingWorkout}
                   className="flex h-14 w-full items-center justify-center rounded-2xl bg-[linear-gradient(135deg,rgba(61,230,209,1),rgba(109,246,220,0.92))] text-base font-bold text-ink shadow-[0_18px_44px_rgba(61,230,209,0.24)] transition-transform duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-70"
                 >
+                  {iosApp && isSavingWorkout && <span className="mr-2"><BusyIcon /></span>}
                   {isSavingWorkout ? "Saving workout..." : allExercisesCompleted ? "Complete & Save Workout" : "Save what I did"}
                 </button>
                 </div>
@@ -1554,7 +1568,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
           ) : null}
         </div>
 
-        <section aria-label="Conversation" className="mt-2 flex-1 space-y-3 border-t border-line py-5">
+        <section aria-label="Conversation" aria-live="polite" className="mt-2 flex-1 space-y-3 border-t border-line py-5">
           {messages.map((item, index) => (
             <StaggerItem key={`${item.role}-${index}`} index={Math.min(index, 5)} className={item.role === "user" ? "ml-auto max-w-[86%]" : "max-w-[92%]"}>
               <div className={`flex items-start gap-2 ${item.role === "user" ? "justify-end" : ""}`}>
@@ -1563,7 +1577,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
               </div>
             </StaggerItem>
           ))}
-          {isSending ? <p className="rounded-lg bg-surface p-3 text-sm text-zinc-400">Coach is thinking...</p> : null}
+          {isSending ? <p className="flex items-center gap-2 rounded-lg bg-surface p-3 text-sm text-zinc-400">{iosApp && <BusyIcon />}Coach is thinking...</p> : null}
         </section>
 
         <form className="sticky bottom-0 flex gap-2 border-t border-line bg-ink/95 pb-4 pt-3 backdrop-blur" onSubmit={handleSubmit}>
@@ -1580,7 +1594,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
             className="ascend-pressable grid h-12 w-12 place-items-center rounded-xl bg-lime text-ink disabled:opacity-60"
             aria-label="Send message"
           >
-            <Send size={19} />
+            {iosApp && isSending ? <BusyIcon /> : <Send size={19} />}
           </button>
         </form>
       </div>

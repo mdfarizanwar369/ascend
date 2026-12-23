@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BeginnerProgrammeSummary, DailyWorkout } from "@/lib/ascendApi";
 import { writeWorkoutSessionDraft } from "@/lib/workoutSessionDraft";
 
-const mocks = vi.hoisted(() => ({ ios: true, visuals: false, workoutV2: false, pilot: false, programmeEnabled: false, programme: vi.fn(), updateProgramme: vi.fn(), today: vi.fn(), generate: vi.fn(), save: vi.fn(), swap: vi.fn(), dismiss: vi.fn(), persistence: vi.fn() }));
+const mocks = vi.hoisted(() => ({ send: vi.fn(), feedback: vi.fn(), ios: true, visuals: false, workoutV2: false, pilot: false, programmeEnabled: false, programme: vi.fn(), updateProgramme: vi.fn(), today: vi.fn(), generate: vi.fn(), save: vi.fn(), swap: vi.fn(), dismiss: vi.fn(), persistence: vi.fn() }));
 vi.mock("@/lib/appEdition", () => ({ useIosFreeEdition: () => mocks.ios, useIosApp: () => mocks.ios }));
 vi.mock("@/components/BackButton", () => ({ BackButton: () => null }));
 vi.mock("@/components/ExperienceVisuals", () => ({ ZoeAvatar: () => null, StaggerItem: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -15,8 +15,10 @@ vi.mock("@/lib/firebase", () => ({
   getFirebaseClientAuth: () => ({ currentUser: { uid: "member-one" } }),
   waitForFirebasePersistence: () => mocks.persistence()
 }));
+vi.mock("@/lib/iosFeedback", () => ({ iosFeedback: mocks.feedback }));
 vi.mock("@/lib/dataSync", () => ({ rememberDashboardRecord: vi.fn() }));
 vi.mock("@/lib/ascendApi", () => ({
+  sendCoachMessage: mocks.send,
   getTodayWorkout: mocks.today, generateTodayWorkout: mocks.generate, saveCompletedWorkout: mocks.save, swapTodayWorkoutExercise: mocks.swap, dismissTodayWorkout: mocks.dismiss,
   getWorkoutVisualAccess: async () => ({ enabled: mocks.visuals, workoutEngineV2Enabled: mocks.workoutV2, planLoggingPilotEnabled: mocks.pilot, beginnerProgrammePilotEnabled: mocks.programmeEnabled }),
   getBeginnerProgramme: mocks.programme, updateBeginnerProgramme: mocks.updateProgramme,
@@ -371,6 +373,8 @@ describe("iPhone daily workout builder", () => {
     await chooseWorkout();
     expect(await screen.findByRole("heading", { name: "Home mobility" })).toBeInTheDocument();
     expect(screen.getByText(/1 free workout per day/)).toBeInTheDocument();
+    expect(screen.getByText("Workout ready")).toBeVisible();
+    expect(mocks.feedback).toHaveBeenLastCalledWith("success");
     expect(mocks.generate).toHaveBeenCalledOnce();
     page.unmount();
     mocks.today.mockResolvedValue({ dailyWorkout: daily });
@@ -503,14 +507,25 @@ describe("iPhone daily workout builder", () => {
     expect(screen.getByRole("button", { name: "Mark incomplete: Gentle walk" })).toBeDisabled();
     expect(mocks.save).not.toHaveBeenCalled();
   });
+  it("keeps a failed Zoe prompt available for retry", async () => {
+    mocks.send.mockRejectedValueOnce(new Error("Offline"));
+    render(<CoachHubClient />);
+    const input = screen.getByPlaceholderText("Ask Coach Zoe");
+    fireEvent.change(input, { target: { value: "Suggest a recovery session" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await screen.findByText("Offline");
+    expect(input).toHaveValue("Suggest a recovery session");
+  });
   it("allows retry after a generation failure", async () => {
     mocks.generate.mockRejectedValueOnce(new Error("Zoe is busy. Please retry."));
     render(<CoachHubClient />);
     await chooseWorkout();
     expect(await screen.findByText("Zoe is busy. Please retry.")).toBeInTheDocument();
+    expect(mocks.feedback).not.toHaveBeenCalledWith("success");
     fireEvent.click(screen.getByRole("button", { name: "Bodyweight" }));
     expect(await screen.findByRole("heading", { name: "Home mobility" })).toBeInTheDocument();
     expect(mocks.generate).toHaveBeenCalledTimes(2);
+    expect(mocks.feedback).toHaveBeenCalledWith("success");
   });
   it("does not open a new planner if loading today's workout fails", async () => {
     mocks.today.mockRejectedValueOnce(new Error("Connection unavailable"));
@@ -710,6 +725,8 @@ describe("iPhone daily workout builder", () => {
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({
       observedExercises: [{ exerciseIndex: 0, durationSeconds: 12 }]
     })));
+    expect(await screen.findByText("Workout saved · Move updated")).toBeVisible();
+    expect(mocks.feedback).toHaveBeenLastCalledWith("success");
   });
 
   it("offers a real swap when a member cannot use the outdoor bar", async () => {

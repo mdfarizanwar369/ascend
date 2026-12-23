@@ -53,7 +53,9 @@ import { ZoeAvatar } from "@/components/ExperienceVisuals";
 import { AscendRiseMomentum } from "@/components/dashboard/AscendRiseMomentum";
 import { getAscendMorphV22Timing, useAscendLaunchMorphV22 } from "@/components/dashboard/AscendLaunchMorphV22";
 import { claimTodayEssentialsColdLaunch } from "@/lib/todayEssentialsLaunch";
-import { isIosApp, isIosFreeEdition } from "@/lib/appEdition";
+import { isIosApp, isIosFreeEdition, useIosApp } from "@/lib/appEdition";
+import { iosFeedback } from "@/lib/iosFeedback";
+import { MealActions } from "@/components/food/MealActions";
 import { AppleHealthInvitation,AppleHealthReminder,useAppleHealthInvitation } from "@/components/dashboard/AppleHealthInvitation";
 import type { AdaptiveProgrammeProgress } from "@ascend/shared";
 import { TodayWorkoutCard } from "@/components/dashboard/TodayWorkoutCard";
@@ -373,6 +375,19 @@ function CollapsibleSection({
   );
 }
 
+function TodayLogAction({ href, openMeals, className, children }: {
+  href: string;
+  openMeals?: () => void;
+  className: string;
+  children: ReactNode;
+}) {
+  if (openMeals && href === "/food-log") {
+    return <button type="button" aria-haspopup="dialog" aria-controls="meal-action-sheet"
+      onClick={openMeals} className={`${className} w-full`}>{children}</button>;
+  }
+  return <Link href={href} className={className}>{children}</Link>;
+}
+
 export function ClientDashboard() {
   const monthlyChallengesEnabled = useMonthlyChallengesAvailable();
   const launchMorphV22 = useAscendLaunchMorphV22();
@@ -404,6 +419,8 @@ export function ClientDashboard() {
   const [sleepQuality, setSleepQuality] = useState<"poor" | "okay" | "good" | null>(null);
   const [savingSleep, setSavingSleep] = useState(false);
   const [logMenuOpen, setLogMenuOpen] = useState(false);
+  const iosApp = useIosApp();
+  const [mealSheetOpen, setMealSheetOpen] = useState(false);
   const [recoverySheetOpen, setRecoverySheetOpen] = useState(false);
   const [momentumSignalOrder, setMomentumSignalOrder] = useState<MomentumSignalKey[] | null>(null);
   const [settlingMomentumSignal, setSettlingMomentumSignal] = useState<MomentumSignalKey | null>(null);
@@ -883,7 +900,8 @@ export function ClientDashboard() {
     setGoalCelebrationMessage(goalCelebrationMessages[Math.floor(Math.random() * goalCelebrationMessages.length)]);
     setIsCelebratingGoal(true);
     if (typeof window !== "undefined" && "navigator" in window) {
-      window.navigator.vibrate?.([18, 30, 18]);
+      if (isIosApp()) void iosFeedback("success");
+      else window.navigator.vibrate?.([18, 30, 18]);
     }
     try {
       await acknowledgeGoalMilestone(goalStatus.milestone_id);
@@ -1710,7 +1728,13 @@ export function ClientDashboard() {
     setOpenSections((current) => ({ ...current, [key]: isOpen }));
   }
 
+  function openMealSheet() {
+    void iosFeedback("light");
+    setMealSheetOpen(true);
+  }
+
   function openRecoverySheet() {
+    void iosFeedback("light");
     setLogMenuOpen(false);
     setRecoverySheetOpen(true);
   }
@@ -1719,6 +1743,7 @@ export function ClientDashboard() {
     setSavingSleep(true);
     try {
       await saveRecoveryCheckin(quality);
+      void iosFeedback("success");
       setSleepQuality(quality);
       setLogMenuOpen(false);
       setRecoverySheetOpen(false);
@@ -1923,7 +1948,8 @@ export function ClientDashboard() {
                   </span>
                 </>
               );
-              return item.href ? (
+              const mealAction = iosApp && item.key === "fuel";
+              return item.href && !mealAction ? (
                 <Link
                   key={item.key}
                   ref={(element) => { momentumSignalCardRefs.current[item.key] = element; }}
@@ -1944,17 +1970,18 @@ export function ClientDashboard() {
                   key={item.key}
                   ref={(element) => { momentumSignalCardRefs.current[item.key] = element; }}
                   type="button"
-                  onClick={openRecoverySheet}
+                  onClick={mealAction ? openMealSheet : openRecoverySheet}
                   data-ascend-opening-target={item.key}
                   data-state={item.done ? "done" : isPriority ? "priority" : "open"}
                   data-active={isPriority && essentialsInView && essentialsEntrancePhase === "settled" ? "true" : "false"}
                   data-handoff={settlingMomentumSignal === item.key ? "settling" : "idle"}
                   data-tone={item.key}
                   style={cardStyle}
-                  aria-expanded={recoverySheetOpen}
-                  aria-controls="recovery-action-sheet"
+                  aria-expanded={mealAction ? mealSheetOpen : recoverySheetOpen}
+                  aria-controls={mealAction ? "meal-action-sheet" : "recovery-action-sheet"}
+                  aria-haspopup="dialog"
                   className="ascend-pressable ascend-essential-card ascend-essential-enter w-full text-left"
-                  aria-label={`${item.label}: ${item.summary}. Open recovery options.`}
+                  aria-label={`${item.label}: ${item.summary}. ${mealAction ? "Log Meal" : "Open recovery options"}.`}
                 >
                   {content}
                 </button>
@@ -1990,9 +2017,9 @@ export function ClientDashboard() {
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-purple-200">Today&apos;s focus</p>
           <h2 className="mx-auto mt-2 max-w-[21rem] text-2xl font-semibold leading-8 text-white">{todayPriority.hero}</h2>
           <p className="mx-auto mt-2 max-w-[20rem] text-sm leading-6 text-zinc-400">{heroSupportingCopy}</p>
-          <Link href={primaryAction.href} className="ascend-pressable ascend-cta-pulse mx-auto mt-4 flex h-[3.25rem] max-w-[21rem] items-center justify-center gap-2 rounded-xl bg-lime text-base font-semibold text-ink shadow-[0_16px_36px_rgba(61,230,209,0.18)]">
+          <TodayLogAction href={primaryAction.href} openMeals={iosApp ? openMealSheet : undefined} className="ascend-pressable ascend-cta-pulse mx-auto mt-4 flex h-[3.25rem] max-w-[21rem] items-center justify-center gap-2 rounded-xl bg-lime text-base font-semibold text-ink shadow-[0_16px_36px_rgba(61,230,209,0.18)]">
             {primaryAction.label} <ArrowRight size={18} />
-          </Link>
+          </TodayLogAction>
         </section>}
 
         <TodayWorkoutCard
@@ -2036,10 +2063,10 @@ export function ClientDashboard() {
                   {optionalLogActions.map((action) => {
                     const Icon = action.icon;
                     return (
-                      <Link key={action.label} href={action.href} className="ascend-pressable ascend-today-log-option flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-1 text-center text-[10px] font-semibold text-zinc-300 hover:border-calm/40 hover:text-calm">
+                      <TodayLogAction key={action.label} href={action.href} openMeals={iosApp ? openMealSheet : undefined} className="ascend-pressable ascend-today-log-option flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-1 text-center text-[10px] font-semibold text-zinc-300 hover:border-calm/40 hover:text-calm">
                         <Icon size={16} />
                         <span className="w-full truncate">{action.label}</span>
-                      </Link>
+                      </TodayLogAction>
                     );
                   })}
                 </div>
@@ -2227,6 +2254,7 @@ export function ClientDashboard() {
             </section>
       </div>
 
+      {mealSheetOpen && <MealActions close={() => setMealSheetOpen(false)} />}
       {recoverySheetOpen ? (
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
           <button

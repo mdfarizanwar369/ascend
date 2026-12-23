@@ -37,7 +37,7 @@ export function rememberSavedFoodLog(foodLog: PendingFoodLog) {
   rememberDashboardRecord("food", foodLog);
 }
 
-export function rememberDashboardRecord<T>(type: DashboardRecordType, record: T) {
+export function rememberDashboardRecord<T extends { id: string }>(type: DashboardRecordType, record: T) {
   try {
     const stored: StoredDashboardRecord<T> = {
       record,
@@ -48,8 +48,8 @@ export function rememberDashboardRecord<T>(type: DashboardRecordType, record: T)
   } catch {
     // Storage can be unavailable in restrictive browser modes; the API refresh remains the fallback.
   }
+  rememberDashboardAction(type, record.id);
   notifyDashboardRecordChanged(type);
-  rememberDashboardAction(type);
 }
 
 export function notifyDashboardRecordChanged(type: DashboardRecordType) {
@@ -60,10 +60,11 @@ export function notifyDashboardRecordChanged(type: DashboardRecordType) {
   }
 }
 
-export function rememberDashboardAction(type: DashboardActionType) {
+export function rememberDashboardAction(type: DashboardActionType, recordId?: string) {
   try {
     const stored = {
       type,
+      recordId,
       savedAt: Date.now(),
       ownerUid: getFirebaseClientAuth().currentUser?.uid ?? null
     };
@@ -113,8 +114,20 @@ export function readDashboardRecord<T>(type: DashboardRecordType): T | null {
   }
 }
 
-export function clearPendingFoodLog(id: string) {
-  clearDashboardRecord("food", id);
+// Acknowledging a fetched record should keep the celebration. Deleting the
+// record or undoing its save should drop only that specific celebration.
+export function forgetDashboardRecord(type: DashboardRecordType, id: string) {
+  clearDashboardRecord(type, id);
+  try {
+    const recent = JSON.parse(window.localStorage.getItem(actionKey()) ?? "null");
+    const ownerUid = getFirebaseClientAuth().currentUser?.uid ?? null;
+    if (recent?.type === type && recent.recordId === id && recent.ownerUid === ownerUid) {
+      window.localStorage.removeItem(actionKey());
+    }
+  } catch {
+    // Notify the dashboard even if storage is unavailable.
+  }
+  notifyDashboardRecordChanged(type);
 }
 
 export function clearDashboardRecord<T extends { id: string }>(type: DashboardRecordType, id: string) {

@@ -1,5 +1,8 @@
 "use client";
 
+import { BusyIcon, FeedbackRing } from "./ActionFeedback";
+import { useIosApp } from "@/lib/appEdition";
+
 import { isIosFreeEdition } from "@/lib/appEdition";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -169,6 +172,7 @@ function newCompletionKey() {
 }
 
 export function WorkoutCapturePanel({ onBusyChange, onSaved }: WorkoutCapturePanelProps) {
+  const ios = useIosApp();
   const [workoutText, setWorkoutText] = useState("");
   const [draft, setDraft] = useState<WorkoutCaptureDraft | null>(null);
   const [completionKey, setCompletionKey] = useState<string | null>(null);
@@ -445,7 +449,7 @@ export function WorkoutCapturePanel({ onBusyChange, onSaved }: WorkoutCapturePan
           <Image src="/workouts/goal-general-fitness.jpg" alt="Workout equipment ready for a session" fill sizes="(max-width: 480px) 100vw, 448px" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-5">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-lime text-ink"><CheckCircle2 size={25} /></span>
+            {ios ? <FeedbackRing tone="move" /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-lime text-ink"><CheckCircle2 size={25} /></span>}
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-lime">Workout saved</p>
               <h2 className="mt-1 text-xl font-semibold text-white">{savedSummary.workoutTitle}</h2>
@@ -570,7 +574,7 @@ export function WorkoutCapturePanel({ onBusyChange, onSaved }: WorkoutCapturePan
           disabled={isAnalyzing || workoutText.trim().length < 2 || freeLimitReached}
           className="ascend-pressable flex h-12 w-full items-center justify-center rounded-xl bg-lime font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Sparkles className="mr-2" size={18} />
+          {ios && isAnalyzing ? <span className="mr-2"><BusyIcon /></span> : <Sparkles className="mr-2" size={18} />}
           {isAnalyzing ? "Reading workout..." : "Create Workout Receipt"}
         </button>
 
@@ -837,7 +841,7 @@ export function WorkoutCapturePanel({ onBusyChange, onSaved }: WorkoutCapturePan
         disabled={!canSave || busy}
         className="ascend-pressable flex h-12 w-full items-center justify-center rounded-xl bg-lime font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <CheckCircle2 className="mr-2" size={19} />
+        {ios && isSaving ? <span className="mr-2"><BusyIcon /></span> : <CheckCircle2 className="mr-2" size={19} />}
         {isSaving ? "Saving workout..." : "Confirm & Save Workout"}
       </button>
     </section>

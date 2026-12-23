@@ -18,7 +18,7 @@ const config: CapacitorConfig = {
   appendUserAgent: isIos ? " AscendIOS/6 AscendSubscriptions/1 AscendHealth/1 AscendPush/1 Capacitor" : " AscendAndroid/1 Capacitor",
   ios: {
     contentInset: "automatic",
-    includePlugins: ["@capacitor-firebase/authentication", "@capacitor/app", "@capacitor/camera", "@capacitor/filesystem", "@capacitor/push-notifications", "@capacitor/share", "@capacitor/splash-screen", "@capacitor/status-bar"]
+    includePlugins: ["@capacitor-firebase/authentication", "@capacitor/app", "@capacitor/camera", "@capacitor/filesystem", "@capacitor/haptics", "@capacitor/push-notifications", "@capacitor/share", "@capacitor/splash-screen", "@capacitor/status-bar"]
   },
   server: {
     url: iosRemoteUrl ? `${iosRemoteUrl.origin}/` : remoteUrl,

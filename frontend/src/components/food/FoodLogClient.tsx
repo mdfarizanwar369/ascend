@@ -1,5 +1,11 @@
 "use client";
 
+import { BusyIcon, FeedbackRing } from "@/components/tracking/ActionFeedback";
+import { useIosApp } from "@/lib/appEdition";
+import { iosFeedback } from "@/lib/iosFeedback";
+import { takeMealPhoto } from "@/lib/mealPhotoHandoff";
+import { useConfirmRemoval } from "@/components/tracking/useConfirmRemoval";
+
 import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Camera, Check, ChevronDown, ChevronUp, ImagePlus, Mic, Pencil, Save, Share2, SlidersHorizontal, Sparkles, Square, Trash2, Utensils } from "lucide-react";
@@ -26,7 +32,7 @@ import {
   uploadFoodPhotoDataUrl
 } from "@/lib/ascendApi";
 import { TrackingPageHeader } from "@/components/tracking/TrackingVisuals";
-import { clearPendingFoodLog, notifyDashboardRecordChanged, rememberSavedFoodLog } from "@/lib/dataSync";
+import { forgetDashboardRecord, rememberSavedFoodLog } from "@/lib/dataSync";
 import { markInstallEligible } from "@/lib/installAscend";
 import { Field, inputClass } from "@/components/Field";
 import { localDateKey } from "@/lib/date";
@@ -51,6 +57,7 @@ type ResolvedNutritionTargets = Awaited<ReturnType<typeof getMyNutritionTargets>
 type RangeFilter = "today" | "7d" | "30d" | "all";
 type OrderFilter = "newest" | "oldest";
 type SavedMealSummary = {
+  id: string;
   foodName: string;
   calories: number;
   proteinG: number;
@@ -475,7 +482,14 @@ function MacroProgress({ label, value, target, unit = "g" }: { label: string; va
   );
 }
 
-export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { initialView?: "log" | "history"; initialMeal?: "breakfast" | "lunch" | "dinner" }) {
+export function FoodLogClient({ initialView = "log", initialMeal = "lunch", initialEntry }: { initialEntry?: "photo" | "describe" | "manual"; initialView?: "log" | "history"; initialMeal?: "breakfast" | "lunch" | "dinner" }) {
+  const ios = useIosApp();
+  const [manualMode, setManualMode] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [removalMessage, setRemovalMessage] = useState("");
+  const entryHandled = useRef(false);
+  const { confirmRemoval, removalDialog } = useConfirmRemoval();
   const [mealType, setMealType] = useState<string>(initialMeal);
   useEffect(() => { setMealType(initialMeal); }, [initialMeal]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -512,6 +526,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
   const [isListeningForMeal, setIsListeningForMeal] = useState(false);
   const [mealSpeechMessage, setMealSpeechMessage] = useState("");
   const [view, setView] = useState<"log" | "history">(initialView);
+  const captureRef = useRef<HTMLElement>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const foodNameInputRef = useRef<HTMLInputElement | null>(null);
@@ -519,6 +534,12 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
   const saveLockRef = useRef(false);
   const mealSpeechRequestRef = useRef(0);
   const mealSpeechLockRef = useRef(false);
+
+  const mealPreview = previewUrl ?? savedMeal?.imagePreviewUrl;
+  useEffect(() => {
+    if (!mealPreview) return;
+    return () => URL.revokeObjectURL(mealPreview);
+  }, [mealPreview]);
 
   useEffect(() => {
     if (!shareCard) return;
@@ -577,16 +598,16 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
     setResolvedTargets(targets.targets);
   }
 
-  async function loadAllowance() {
+  const loadAllowance = useCallback(async () => {
     const response = await getFoodAiAllowance();
     setAllowance(response.allowance);
-  }
+  }, []);
 
   useEffect(() => {
     Promise.allSettled([loadFoodLogs(), loadAllowance(), loadUser()]).catch(() => {
       setStatus("Upload a food photo to estimate calories and macros.");
     });
-  }, []);
+  }, [loadAllowance]);
 
   useEffect(() => {
     let active = true;
@@ -661,13 +682,13 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
     (weightLogs[0]?.weight_kg ?? user?.starting_weight_kg)
   );
 
-  const canSaveEstimate = useMemo(() => {
-    if (!estimate) return false;
-    return estimate.foodName.trim().length > 0 && Number(estimate.calories) > 0;
-  }, [estimate]);
+  const validMacros = estimate && [estimate.proteinG, estimate.carbsG, estimate.fatG]
+    .every((value) => Number.isFinite(value) && value >= 0);
+  const canSaveEstimate = Boolean(estimate?.foodName.trim() && Number.isSafeInteger(estimate.calories)
+    && estimate.calories > 0 && validMacros);
   const foodShareEnabled = user?.is_platform_owner === true || process.env.NEXT_PUBLIC_FOOD_SHARE_PUBLIC === "true";
 
-  const currentMealInsight = estimate ? mealInsight(estimate, effectiveNutritionTargets) : null;
+  const currentMealInsight = estimate && !manualMode ? mealInsight(estimate, effectiveNutritionTargets) : null;
   const portionAwareEstimate = estimate?.analysisVersion === "portion_aware_v1" && estimate.items?.length
     ? estimate
     : null;
@@ -709,29 +730,29 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
     }
   }
 
-  async function handleDeleteFoodLog(log: FoodLog) {
-    if (deletingFoodLogId) return;
-    const confirmed = window.confirm(`Remove “${log.estimated_food_name}” from your meal history? This cannot be undone.`);
-    if (!confirmed) return;
+  async function handleDeleteFoodLog(log: Pick<FoodLog, "id" | "estimated_food_name">, undo = false) {
+    if (deletingFoodLogId || saveLockRef.current) return;
+    if (!undo && !await confirmRemoval(`Remove “${log.estimated_food_name}” from your meal history? This cannot be undone.`)) return;
+    setRemovalMessage("");
 
     setDeletingFoodLogId(log.id);
-    setStatus("Removing meal...");
     try {
       await deleteFoodLog(log.id);
       foodLogsRequestRef.current += 1;
       setFoodLogs((current) => current.filter((item) => item.id !== log.id));
       setHistoryLogs((current) => current.filter((item) => item.id !== log.id));
-      clearPendingFoodLog(log.id);
-      notifyDashboardRecordChanged("food");
-      setStatus("Meal removed. Your daily totals have been updated.");
+      forgetDashboardRecord("food", log.id);
+      setSavedMeal((current) => current?.id === log.id ? null : current);
+      if (undo) void iosFeedback("light");
+      setRemovalMessage(undo ? "Meal undone. Your totals have been updated." : "Meal removed. Your daily totals have been updated.");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not remove this meal. Please try again.");
+      setRemovalMessage(error instanceof Error ? error.message : "Could not remove this meal. Please try again.");
     } finally {
       setDeletingFoodLogId(null);
     }
   }
 
-  async function estimateFoodWithRetry(imageDataUrl: string, trace?: FrontendFoodAiTrace | null) {
+  const estimateFoodWithRetry = useCallback(async (imageDataUrl: string, trace?: FrontendFoodAiTrace | null) => {
     let lastError: unknown;
 
     for (let attempt = 0; attempt < 1; attempt += 1) {
@@ -755,11 +776,27 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
     }
 
     throw lastError instanceof Error ? lastError : new Error("AI estimate failed.");
+  }, []);
+
+  function startManualEntry() {
+    setManualMode(true);
+    setAiFailed(false);
+    setPreviewUrl(null);
+    setSelectedImageDataUrl(null);
+    setSelectedFile(null);
+    setManualMealText("");
+    setSaveError("");
+    setWasEdited(true);
+    setEstimate({ ...manualEstimate(), notes: "" });
+    setShowEstimateEditor(true);
+    window.requestAnimationFrame(() => foodNameInputRef.current?.focus());
   }
 
-  function beginSelectedFileFlow(file: File | null, traceSource = "image-selected-auto-analysis") {
+  const beginSelectedFileFlow = useCallback((file: File | null, traceSource = "image-selected-auto-analysis") => {
     const trace = createFrontendFoodAiTrace(traceSource, user);
     if (!file) return;
+    setSaveError("");
+    setManualMode(false);
     markFrontendStage(trace, "Image selected", { sizeBytes: file.size, type: file.type });
 
     mealSpeechRequestRef.current += 1;
@@ -815,7 +852,21 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
         }, 0);
       })
       .finally(() => setIsEstimating(false));
-  }
+  }, [user, estimateFoodWithRetry, loadAllowance]);
+
+  useEffect(() => {
+    if (!ios || !initialEntry || entryHandled.current || initialView !== "log") return;
+    entryHandled.current = true;
+    if (initialEntry === "manual") startManualEntry();
+    else if (initialEntry === "describe") {
+      setShowManualEntry(true);
+      window.requestAnimationFrame(() => document.getElementById("manual-meal-text")?.focus());
+    } else {
+      const photo = takeMealPhoto();
+      if (photo) beginSelectedFileFlow(photo);
+      captureRef.current?.scrollIntoView?.({ block: "center" });
+    }
+  }, [ios, initialEntry, initialView, beginSelectedFileFlow]);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
@@ -903,6 +954,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
 
   async function handleTextEstimate() {
     const description = manualMealText.trim();
+    setSaveError("");
     if (description.length < 2) {
       setStatus("Type what you ate first, for example chicken rice or 2 eggs and toast.");
       return;
@@ -1014,7 +1066,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
   }
 
   async function handleSave() {
-    if (saveLockRef.current) return;
+    if (saveLockRef.current || deletingFoodLogId || savedMeal) return;
     if (!estimate || !canSaveEstimate) {
       setStatus("Please add the food name and calories before saving.");
       return;
@@ -1022,7 +1074,8 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
 
     saveLockRef.current = true;
     setIsSaving(true);
-    setStatus(selectedImageDataUrl ? "Saving food log and photo..." : "Saving food log...");
+    setSaveError("");
+    setRemovalMessage("");
 
     const savedLog = {
       id: `food-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -1033,7 +1086,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
       proteinG: estimate.proteinG,
       carbsG: estimate.carbsG,
       fatG: estimate.fatG,
-      aiEstimateRaw: estimate,
+      aiEstimateRaw: manualMode ? undefined : estimate,
       wasEditedByUser: wasEdited,
       loggedAt: new Date().toISOString()
     };
@@ -1058,7 +1111,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
         proteinG: savedLog.proteinG,
         carbsG: savedLog.carbsG,
         fatG: savedLog.fatG,
-        aiEstimateRaw: estimate,
+        aiEstimateRaw: savedLog.aiEstimateRaw,
         portionAnalysis: estimate.analysisVersion === "portion_aware_v1" ? estimate : undefined,
         wasEditedByUser: wasEdited
       });
@@ -1082,7 +1135,15 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
         ...current.filter((log) => log.id !== response.foodLog.id)
       ]);
       loadFoodLogs().catch(() => {});
+      void iosFeedback("success");
+      if (ios && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        // The write is complete. Keep the same button in place for its checkmark.
+        setConfirmed(true);
+        await sleep(380);
+        setConfirmed(false);
+      }
       setSavedMeal({
+        id: response.foodLog.id,
         foodName: savedLog.estimatedFoodName,
         calories: savedLog.calories,
         proteinG: savedLog.proteinG,
@@ -1091,6 +1152,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
         imagePreviewUrl: previewUrl
       });
       setPreviewUrl(null);
+      setManualMode(false);
       setEstimate(null);
       setSelectedFile(null);
       setSelectedImageDataUrl(null);
@@ -1101,10 +1163,10 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
       setShowPortionDiagnostics(false);
       setManualMealText("");
       setMealSpeechMessage("");
-      setStatus(imageS3Key ? "Food log and photo saved to Ascend." : "Food log saved. Photo storage is temporarily unavailable.");
+      setStatus(selectedImageDataUrl && !imageS3Key ? "Meal saved without the photo. Photo storage is temporarily unavailable." : "");
       markInstallEligible("first_action");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not save food log. Please check your connection and try again.");
+      setSaveError(error instanceof Error ? error.message : "Could not save food log. Please check your connection and try again.");
     } finally {
       saveLockRef.current = false;
       setIsSaving(false);
@@ -1138,7 +1200,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
             <div>
               <p className="text-sm font-semibold">Today's meals</p>
               <p className="mt-1 text-sm text-zinc-400">
-                {todaysFoodLogs.length ? `${todaysFoodLogs.length} meals logged` : "Your first meal today will appear here."}
+                {todaysFoodLogs.length ? `${todaysFoodLogs.length} ${todaysFoodLogs.length === 1 ? "meal" : "meals"} logged` : "Your first meal today will appear here."}
               </p>
             </div>
             <div className="text-right">
@@ -1189,7 +1251,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent" />
                       <button
                         type="button"
-                        disabled={deletingFoodLogId === log.id}
+                        disabled={isSaving || !!deletingFoodLogId}
                         onClick={() => handleDeleteFoodLog(log)}
                         className="ascend-pressable absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-sm disabled:opacity-60"
                         aria-label={`Remove ${log.estimated_food_name}`}
@@ -1231,7 +1293,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                         <p className="text-sm font-semibold">{log.calories} kcal</p>
                         <button
                           type="button"
-                          disabled={deletingFoodLogId === log.id}
+                          disabled={isSaving || !!deletingFoodLogId}
                           onClick={() => handleDeleteFoodLog(log)}
                           className="ascend-pressable grid h-11 w-11 place-items-center rounded-xl border border-red-400/30 bg-red-500/10 text-red-300 disabled:opacity-60"
                           aria-label={`Remove ${log.estimated_food_name}`}
@@ -1248,6 +1310,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
           ) : null}
         </section>
 
+        {removalMessage && (!savedMeal || view === "history") && <p role="status" className="mt-3 text-sm text-zinc-200">{removalMessage}</p>}
         {view === "history" ? (
           <>
             <section className="ascend-surface mt-3 p-4">
@@ -1364,7 +1427,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                               ) : null}
                               <button
                                 type="button"
-                                disabled={deletingFoodLogId === log.id}
+                                disabled={isSaving || !!deletingFoodLogId}
                                 onClick={() => handleDeleteFoodLog(log)}
                                 className="ascend-pressable mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 text-sm font-semibold text-red-300 disabled:opacity-60"
                               >
@@ -1439,15 +1502,15 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                 <img src={savedMeal.imagePreviewUrl} alt={savedMeal.foodName} className="h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4 text-left">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-lime text-ink shadow-[0_0_32px_rgba(53,242,208,0.28)]"><Check size={24} strokeWidth={2.5} /></span>
+                  {ios ? <FeedbackRing tone="fuel" /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-lime text-ink shadow-[0_0_32px_rgba(53,242,208,0.28)]"><Check size={24} strokeWidth={2.5} /></span>}
                   <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-lime">Meal saved</p><h2 className="mt-1 text-xl font-semibold text-white">{savedMeal.foodName}</h2></div>
                 </div>
               </div>
             ) : (
               <div className="px-5 pt-5 text-center">
-                <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-[0_0_32px_rgba(53,242,208,0.28)]"><Check size={28} strokeWidth={2.5} /></div>
+                {ios ? <div className="flex justify-center"><FeedbackRing tone="fuel" /></div> : <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-[0_0_32px_rgba(53,242,208,0.28)]"><Check size={28} strokeWidth={2.5} /></div>}
                 <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-lime">Meal saved</p>
-                <h2 className="mt-2 text-xl font-semibold">{savedMeal.foodName}</h2>
+                <h2 className="mt-2 break-words text-xl font-semibold">{savedMeal.foodName}</h2>
               </div>
             )}
             <div className="p-5 text-center">
@@ -1455,7 +1518,19 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
               <div className="rounded-xl bg-ink p-3"><p className="text-xs uppercase tracking-[0.12em] text-zinc-500">Calories</p><p className="mt-1 font-semibold text-white">{Math.round(savedMeal.calories)} kcal</p></div>
               <div className="rounded-xl bg-ink p-3"><p className="text-xs uppercase tracking-[0.12em] text-zinc-500">Protein</p><p className="mt-1 font-semibold text-white">{Math.round(savedMeal.proteinG)}g</p></div>
             </div>
-            <p className="mt-4 text-sm leading-6 text-zinc-300">Your daily progress has been updated.</p>
+            {ios ? (
+              <div className="mt-3 flex items-center justify-between gap-2 text-left text-sm">
+                <div><p className="ascend-fuel-text font-semibold">Fuel updated</p>
+                  <p className="text-zinc-300">{Math.max(0, Math.round(effectiveNutritionTargets.proteinTargetG - todaysTotals.proteinG))} g protein left today</p>
+                </div>
+                <button type="button" className="ascend-pressable ascend-fuel-text min-h-11 min-w-14 font-semibold underline" disabled={Boolean(deletingFoodLogId)}
+                  onClick={() => handleDeleteFoodLog({ id: savedMeal.id, estimated_food_name: savedMeal.foodName }, true)}>
+                  {deletingFoodLogId === savedMeal.id ? "Removing…" : "Undo"}
+                </button>
+              </div>
+            ) : <p className="mt-4 text-sm leading-6 text-zinc-300">Your daily progress has been updated.</p>}
+            {removalMessage && <p role="status" className="mt-2 text-sm text-zinc-200">{removalMessage}</p>}
+            {status.startsWith("Meal saved without") && <p className="mt-2 text-sm text-amber">{status}</p>}
             {foodShareEnabled ? (
               <>
                 <button type="button" disabled={isPreparingShareCard} onClick={() => openFoodShareCard({ foodName: savedMeal.foodName, calories: savedMeal.calories, proteinG: savedMeal.proteinG, carbsG: savedMeal.carbsG, fatG: savedMeal.fatG, imageUrl: savedMeal.imagePreviewUrl })} className="ascend-pressable mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#7950c9] to-[#087f79] font-semibold text-white disabled:opacity-60">
@@ -1478,7 +1553,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
             </div>
           </section>
         ) : !estimate ? (
-          <section className="ascend-surface mt-3 overflow-hidden">
+          <section ref={captureRef} className="ascend-surface mt-3 overflow-hidden">
             <div className="relative aspect-[4/3] overflow-hidden bg-ink">
               {previewUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -1540,7 +1615,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                   className="ascend-pressable flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-zinc-300 disabled:opacity-50"
                 >
                   <Utensils size={17} />
-                  Type meal
+                  {ios ? "Describe meal" : "Type meal"}
                   {showManualEntry ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </button>
                 {mealSpeechAvailable ? (
@@ -1559,6 +1634,10 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                 ) : null}
               </div>
 
+              {ios && <button type="button" onClick={startManualEntry} disabled={isEstimating || isListeningForMeal || isSaving}
+                className="ascend-pressable flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line text-sm font-semibold">
+                <Pencil size={16} /> Manual entry
+              </button>}
               {showManualEntry ? (
                 <div className="ascend-inset ascend-soft-enter mt-2 p-3">
                   <label className="text-sm font-semibold text-zinc-100" htmlFor="manual-meal-text">What did you eat?</label>
@@ -1578,7 +1657,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                     </div>
                   ) : null}
                   <button type="button" disabled={isEstimating || isListeningForMeal || manualMealText.trim().length < 2} onClick={handleTextEstimate} className="ascend-pressable mt-3 flex h-12 w-full items-center justify-center rounded-xl bg-lime font-semibold text-ink disabled:opacity-50">
-                    <Sparkles className="mr-2" size={18} />
+                    {ios && isEstimating ? <span className="mr-2"><BusyIcon /></span> : <Sparkles className="mr-2" size={18} />}
                     {isEstimating ? "Analysing..." : "Analyse meal"}
                   </button>
                 </div>
@@ -1594,28 +1673,28 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
             </div>
           </section>
         ) : (
-          <form className="ascend-food-result ascend-surface mt-3 overflow-hidden">
+          <form onSubmit={(event) => event.preventDefault()} className="ascend-food-result ascend-surface mt-3 overflow-hidden">
             {previewUrl ? (
               <div className="relative aspect-[16/9] overflow-hidden bg-ink">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={previewUrl} alt={estimate.foodName || "Analysed meal"} className="h-full w-full object-cover" />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-4 pb-4 pt-12">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{aiFailed ? "Meal details needed" : "Meal identified"}</p>
-                  <h2 className="mt-1 text-xl font-semibold text-white">{estimate.foodName || (aiFailed ? "Add meal details" : "Review this meal")}</h2>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{manualMode ? "Manual entry" : aiFailed ? "Meal details needed" : "Meal identified"}</p>
+                  <h2 className="mt-1 text-xl font-semibold text-white">{estimate.foodName || (aiFailed || manualMode ? "Add meal details" : "Review this meal")}</h2>
                 </div>
               </div>
             ) : (
               <div className="flex items-center gap-3 border-b border-line p-4">
                 <div className="grid h-11 w-11 place-items-center rounded-lg bg-lime/10 text-lime"><Utensils size={21} /></div>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{aiFailed ? "Meal details needed" : "Meal identified"}</p>
-                  <h2 className="mt-1 text-lg font-semibold">{estimate.foodName || (aiFailed ? "Add meal details" : "Review this meal")}</h2>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{manualMode ? "Manual entry" : aiFailed ? "Meal details needed" : "Meal identified"}</p>
+                  <h2 className="mt-1 break-words text-lg font-semibold">{manualMode ? "Add meal details" : estimate.foodName || (aiFailed ? "Add meal details" : "Review this meal")}</h2>
                 </div>
               </div>
             )}
 
-            <div className="p-4">
-              {!aiFailed || canSaveEstimate ? <div className="flex items-center gap-5">
+            <fieldset disabled={isSaving} className="min-w-0 p-4">
+              {!manualMode && (!aiFailed || canSaveEstimate) ? <div className="flex items-center gap-5">
                 <div
                   className="grid h-28 w-28 shrink-0 place-items-center rounded-full p-[7px] shadow-[0_0_34px_rgba(53,242,208,0.13)]"
                   style={{ background: `conic-gradient(rgb(53 242 208) ${progressPercent(estimate.calories, effectiveNutritionTargets.calorieTarget) * 3.6}deg, rgba(113,113,122,0.2) 0deg)` }}
@@ -1628,17 +1707,17 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">{aiFailed ? "Manually entered nutrition" : "Estimated nutrition"}</p>
-                  <p className="mt-2 text-sm leading-6 text-zinc-300">{aiFailed ? "Review your entries, then save them to today." : "Review the estimate, then save it to today."}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">{aiFailed || manualMode ? "Manually entered nutrition" : "Estimated nutrition"}</p>
+                  <p className="mt-2 text-sm leading-6 text-zinc-300">{aiFailed || manualMode ? "Review your entries, then save them to today." : "Review the estimate, then save it to today."}</p>
                   {portionAwareEstimate ? (
                     <p className="mt-2 text-xs leading-5 text-zinc-500">{portionAwareEstimate.notes.startsWith("Identified from the package") ? "Identified from the package; check the nutrition label." : "Estimated from your photo, not measured."}</p>
-                  ) : !aiFailed ? (
+                  ) : !aiFailed && !manualMode ? (
                     <p className="mt-2 text-xs text-zinc-500">{Math.round(estimate.confidence * 100)}% AI confidence</p>
                   ) : null}
                 </div>
               </div> : null}
 
-              {!aiFailed || canSaveEstimate ? <div className="ascend-inset mt-5 space-y-4 p-4">
+              {!manualMode && (!aiFailed || canSaveEstimate) ? <div className="ascend-inset mt-5 space-y-4 p-4">
                 <MacroProgress label="Protein" value={estimate.proteinG} target={effectiveNutritionTargets.proteinTargetG} />
                 <MacroProgress label="Carbohydrates" value={estimate.carbsG} target={effectiveNutritionTargets.carbsTargetG} />
                 <MacroProgress label="Fat" value={estimate.fatG} target={effectiveNutritionTargets.fatTargetG} />
@@ -1788,18 +1867,18 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                 }}
                 className="ascend-pressable mt-4 flex h-11 w-full items-center justify-between rounded-xl border border-line bg-ink px-4 text-sm font-semibold text-zinc-200"
               >
-                <span className="flex items-center gap-2"><Pencil size={17} /> Edit estimate</span>
+                <span className="flex items-center gap-2"><Pencil size={17} /> {manualMode ? "Meal details" : "Edit estimate"}</span>
                 {showEstimateEditor ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
               </button>
 
               {showEstimateEditor ? (
                 <div className="ascend-inset ascend-soft-enter mt-3 space-y-4 p-4">
-                  <Field label="Detected foods"><input ref={foodNameInputRef} className={inputClass} value={estimate.foodName} onChange={(event) => updateEstimate("foodName", event.target.value)} /></Field>
+                  <Field label={manualMode ? "Food name" : "Detected foods"}><input ref={foodNameInputRef} className={inputClass} value={estimate.foodName} onChange={(event) => updateEstimate("foodName", event.target.value)} /></Field>
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Calories"><input className={inputClass} inputMode="numeric" value={estimate.calories} onChange={(event) => updateEstimate("calories", Number(event.target.value))} /></Field>
-                    <Field label="Protein"><input className={inputClass} inputMode="decimal" value={estimate.proteinG} onChange={(event) => updateEstimate("proteinG", Number(event.target.value))} /></Field>
-                    <Field label="Carbs"><input className={inputClass} inputMode="decimal" value={estimate.carbsG} onChange={(event) => updateEstimate("carbsG", Number(event.target.value))} /></Field>
-                    <Field label="Fat"><input className={inputClass} inputMode="decimal" value={estimate.fatG} onChange={(event) => updateEstimate("fatG", Number(event.target.value))} /></Field>
+                    <Field label="Calories"><input className={inputClass} type="number" min="1" step="1" inputMode="numeric" onFocus={(e) => e.currentTarget.select()} value={estimate.calories} onChange={(event) => updateEstimate("calories", Number(event.target.value))} /></Field>
+                    <Field label="Protein"><input className={inputClass} type="number" min="0" step="any" inputMode="decimal" onFocus={(e) => e.currentTarget.select()} value={estimate.proteinG} onChange={(event) => updateEstimate("proteinG", Number(event.target.value))} /></Field>
+                    <Field label="Carbs"><input className={inputClass} type="number" min="0" step="any" inputMode="decimal" onFocus={(e) => e.currentTarget.select()} value={estimate.carbsG} onChange={(event) => updateEstimate("carbsG", Number(event.target.value))} /></Field>
+                    <Field label="Fat"><input className={inputClass} type="number" min="0" step="any" inputMode="decimal" onFocus={(e) => e.currentTarget.select()} value={estimate.fatG} onChange={(event) => updateEstimate("fatG", Number(event.target.value))} /></Field>
                   </div>
                   <p className="text-xs leading-5 text-zinc-500">Macro calories: {macroTotal} kcal. {estimate.notes}</p>
                 </div>
@@ -1810,9 +1889,16 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                   <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snack</option>
                 </select>
               </label>
-              <button type="button" disabled={isSaving || !canSaveEstimate} onClick={handleSave} className="ascend-pressable mt-4 flex h-14 w-full items-center justify-center rounded-xl bg-lime text-base font-semibold text-ink shadow-[0_12px_30px_rgba(53,242,208,0.16)] disabled:cursor-not-allowed disabled:opacity-60">
-                {wasEdited ? <Save className="mr-2" size={19} /> : <Check className="mr-2" size={19} />}
-                {isSaving ? "Saving meal..." : "Save meal"}
+              {saveError && <p role="alert" className="mt-3 text-sm text-red-300">{saveError} Your entries are still here.</p>}
+              {!canSaveEstimate && <p className="mt-3 text-sm text-zinc-300" role="status">
+                {!validMacros ? "Enter zero or more grams for each nutrient." : "Enter a food name and a positive whole number of calories."}
+              </p>}
+              <button type="button" aria-busy={isSaving && !confirmed} aria-live="polite"
+                data-phase={confirmed ? "saved" : isSaving ? "saving" : "idle"}
+                disabled={isSaving || !!deletingFoodLogId || !canSaveEstimate} onClick={handleSave}
+                className={`${ios ? "ascend-meal-submit" : ""} ascend-pressable mt-4 flex h-14 w-full items-center justify-center rounded-xl bg-lime text-base font-semibold text-ink shadow-[0_12px_30px_rgba(53,242,208,0.16)] disabled:cursor-not-allowed disabled:opacity-60`}>
+                {confirmed ? <Check size={21} /> : ios && isSaving ? <BusyIcon /> : <Save size={19} />}
+                <span className="ascend-meal-label ml-2">{confirmed ? "Meal saved" : isSaving ? "Saving meal..." : saveError ? "Retry save" : "Save meal"}</span>
               </button>
               {foodShareEnabled ? (
                 <>
@@ -1822,17 +1908,18 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch" }: { 
                   {shareError ? <p className="mt-2 text-sm text-amber" role="alert">{shareError}</p> : null}
                 </>
               ) : null}
-              <button type="button" onClick={previewUrl ? openCameraPicker : () => { setEstimate(null); setShowManualEntry(true); }} disabled={isSaving} className="ascend-pressable mt-2 h-11 w-full rounded-xl text-sm font-semibold text-zinc-400 disabled:opacity-60">
-                {previewUrl ? "Retake photo" : "Change description"}
+              <button type="button" onClick={previewUrl ? openCameraPicker : () => { setEstimate(null); setSaveError(""); setShowManualEntry(!manualMode); setManualMode(false); }} disabled={isSaving} className="ascend-pressable mt-2 h-11 w-full rounded-xl text-sm font-semibold text-zinc-400 disabled:opacity-60">
+                {previewUrl ? "Retake photo" : manualMode ? "Other entry methods" : "Change description"}
               </button>
               {!aiFailed && status.startsWith("Could not") ? <p className="mt-3 text-center text-sm text-red-300">{status}</p> : null}
-            </div>
+            </fieldset>
           </form>
         )}
           </>
         )}
       </div>
       {shareCard ? <FoodSharePreview blob={shareCard.blob} previewUrl={shareCard.previewUrl} foodName={shareCard.data.foodName} format={shareCard.format} hasPhoto={Boolean(shareCard.data.imageUrl)} isPreparing={isPreparingShareCard} renderError={shareError} onFormatChange={changeFoodShareFormat} onClose={() => setShareCard(null)} /> : null}
+      {removalDialog}
     </main>
   );
 }

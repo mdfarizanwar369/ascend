@@ -1,11 +1,16 @@
 "use client";
 
+import { useConfirmRemoval } from "@/components/tracking/useConfirmRemoval";
+
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Save, Scale, Trash2 } from "lucide-react";
 import { deleteWeightLog, getMe, getWeightLogs, saveWeightLog } from "@/lib/ascendApi";
 import { Field, inputClass } from "@/components/Field";
 import { DelightBadge } from "@/components/Delight";
-import { rememberDashboardRecord } from "@/lib/dataSync";
+import { forgetDashboardRecord, rememberDashboardRecord } from "@/lib/dataSync";
+import { useIosApp } from "@/lib/appEdition";
+import { iosFeedback } from "@/lib/iosFeedback";
+import { BusyIcon } from "./ActionFeedback";
 import { markInstallEligible } from "@/lib/installAscend";
 import { MetricPulse, ProgressAchievementVisual } from "@/components/ExperienceVisuals";
 import { TrackingHero, TrackingPageHeader, TrackingStatus } from "@/components/tracking/TrackingVisuals";
@@ -17,9 +22,14 @@ function asNumber(value: string | number | null | undefined) {
 
 export function WeightLogClient() {
   const [weightKg, setWeightKg] = useState("");
+  const [loading, setLoading] = useState(true);
+  const startingWeight = useRef<number | null>(null);
   const [targetWeightKg, setTargetWeightKg] = useState<number | null>(null);
   const [latestWeightKg, setLatestWeightKg] = useState<number | null>(null);
   const [weightHistory, setWeightHistory] = useState<Array<{ id: string; weight_kg: string | number; logged_at: string }>>([]);
+  const ios = useIosApp();
+  const [lastAdded, setLastAdded] = useState<string | null>(null);
+  const { confirmRemoval, removalDialog } = useConfirmRemoval();
   const [status, setStatus] = useState("Loading your latest weight...");
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -34,7 +44,8 @@ export function WeightLogClient() {
         const [me, logs] = await Promise.all([getMe(), getWeightLogs()]);
         if (!isMounted) return;
 
-        const latest = logs.weightLogs[0]?.weight_kg ?? me.user.starting_weight_kg;
+        startingWeight.current = asNumber(me.user.starting_weight_kg) || null;
+        const latest = logs.weightLogs[0]?.weight_kg ?? startingWeight.current;
         const latestNumber = asNumber(latest);
         const targetNumber = asNumber(me.user.target_weight_kg);
 
@@ -45,6 +56,8 @@ export function WeightLogClient() {
         setStatus("");
       } catch {
         if (isMounted) setStatus("Please log in again if your weight does not load.");
+      } finally {
+        if (isMounted) setLoading(false);
       }
     }
 
@@ -54,9 +67,13 @@ export function WeightLogClient() {
     };
   }, []);
 
+  const busy = loading || isSaving || !!deletingId;
+  const canSave = !busy && Number.isFinite(Number(weightKg)) && Number(weightKg) > 0;
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saveLockRef.current) return;
+    if (saveLockRef.current || !canSave) return;
+    setLastAdded(null);
     saveLockRef.current = true;
     setIsSaving(true);
     setStatus("Saving weight...");
@@ -64,35 +81,41 @@ export function WeightLogClient() {
     try {
       const saved = await saveWeightLog({ weightKg: Number(weightKg) });
       rememberDashboardRecord("weight", saved.weightLog);
+      setLastAdded(saved.weightLog.id);
+      void iosFeedback("success");
       const nextWeight = asNumber(saved.weightLog.weight_kg);
       setLatestWeightKg(nextWeight);
-      setWeightHistory((current) => [{ ...saved.weightLog, weight_kg: nextWeight }, ...current.filter((entry) => entry.logged_at !== saved.weightLog.logged_at)]);
+      setWeightHistory((current) => [{ ...saved.weightLog, weight_kg: nextWeight }, ...current.filter((entry) => entry.id !== saved.weightLog.id)]);
       setWeightKg(nextWeight.toFixed(1));
       setMilestone(saved.milestone ?? null);
-      setStatus(saved.milestone ? "Goal achieved. This weigh-in marks a new milestone!" : "Weight saved to Ascend.");
+      setStatus("");
       markInstallEligible("first_action");
     } catch {
-      setStatus("Could not save weight. Please make sure you are logged in.");
+      setStatus("Could not save weight. Check your connection and try again. Your entry is still here.");
     } finally {
       saveLockRef.current = false;
       setIsSaving(false);
     }
   }
 
-  async function removeWeight(id: string) {
-    if (!window.confirm("Remove this weight entry? Your remaining history will stay unchanged.")) return;
+  async function removeWeight(id: string, undo = false) {
+    if (deletingId || saveLockRef.current) return;
+    if (!undo && !await confirmRemoval("Remove this weight entry? Your remaining history will stay unchanged.")) return;
     setDeletingId(id);
     try {
       await deleteWeightLog(id);
-      setWeightHistory((current) => {
-        const next = current.filter((entry) => entry.id !== id);
-        const latest = next[0] ? asNumber(next[0].weight_kg) : null;
-        setLatestWeightKg(latest || null);
-        if (latest) setWeightKg(latest.toFixed(1));
-        return next;
-      });
-      setMilestone(null);
-      setStatus("Weight entry removed.");
+      const next = weightHistory.filter((entry) => entry.id !== id);
+      const latest = next[0] ? asNumber(next[0].weight_kg) : startingWeight.current;
+      setWeightHistory(next);
+      setLatestWeightKg(latest);
+      if (weightHistory[0]?.id === id && weightKg === latestWeightKg?.toFixed(1)) {
+        setWeightKg(latest?.toFixed(1) ?? "");
+      }
+      if (id === lastAdded) setMilestone(null);
+      if (undo) void iosFeedback("light");
+      forgetDashboardRecord("weight", id);
+      if (id === lastAdded) setLastAdded(null);
+      setStatus(undo ? "Weigh-in undone." : "Weight entry removed.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not remove that weight entry.");
     } finally {
@@ -100,6 +123,7 @@ export function WeightLogClient() {
     }
   }
 
+  const receipt = milestone ? "Goal achieved. This weigh-in marks a new milestone!" : "Weight saved to Ascend.";
   const trend = useMemo(() => {
     const points = weightHistory.slice(0, 12).reverse().map((entry) => asNumber(entry.weight_kg)).filter(Boolean);
     if (points.length < 2) return null;
@@ -151,6 +175,7 @@ export function WeightLogClient() {
               <input
                 className={`${inputClass} pr-12`}
                 value={weightKg}
+                disabled={busy}
                 onChange={(event) => setWeightKg(event.target.value)}
                 inputMode="decimal"
                 aria-describedby="weight-unit"
@@ -160,14 +185,16 @@ export function WeightLogClient() {
             </div>
           </Field>
 
-          <TrackingStatus message={status} success={status.includes("saved") || status.includes("achieved")} actionHref="/dashboard" />
+          <TrackingStatus message={status || (lastAdded ? receipt : "")} success={!!lastAdded && !deletingId && !status} actionHref="/dashboard"
+            undo={ios && lastAdded ? <button type="button" className="min-h-11 min-w-12 text-left font-semibold underline" disabled={!!deletingId}
+              onClick={() => removeWeight(lastAdded, true)}>{deletingId === lastAdded ? "Removing…" : "Undo"}</button> : null} />
 
           <button
             type="submit"
-            disabled={isSaving || !Number(weightKg)}
+            disabled={!canSave}
             className="ascend-pressable flex h-12 w-full items-center justify-center rounded-xl bg-lime font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Save className="mr-2" size={18} />
+            {ios && isSaving ? <span className="mr-2"><BusyIcon /></span> : <Save className="mr-2" size={18} />}
             {isSaving ? "Saving..." : "Save weight"}
           </button>
         </form>
@@ -182,7 +209,7 @@ export function WeightLogClient() {
                     <p className="font-semibold">{asNumber(entry.weight_kg).toFixed(1)}kg</p>
                     <p className="mt-0.5 text-xs text-zinc-400">{new Date(entry.logged_at).toLocaleString()}</p>
                   </div>
-                  <button type="button" onClick={() => removeWeight(entry.id)} disabled={deletingId === entry.id} className="ascend-pressable ml-auto grid h-11 w-11 place-items-center rounded-xl border border-red-400/30 text-red-300 disabled:opacity-50" aria-label="Remove weight entry">
+                  <button type="button" onClick={() => removeWeight(entry.id)} disabled={!!deletingId || isSaving} className="ascend-pressable ml-auto grid h-11 w-11 place-items-center rounded-xl border border-red-400/30 text-red-300 disabled:opacity-50" aria-label="Remove weight entry">
                     <Trash2 size={18} />
                   </button>
                 </div>
@@ -191,6 +218,7 @@ export function WeightLogClient() {
           </section>
         ) : null}
       </div>
+      {removalDialog}
     </main>
   );
 }
