@@ -46,6 +46,8 @@ test("synced iOS project resolves portable plugin paths and includes its privacy
   const manifest = read("ios/App/CapApp-SPM/Package.swift");
   assert.ok(!manifest.includes("\\"), "Swift package paths must use forward slashes");
   assert.match(manifest, /CapacitorCamera/);
+  assert.ok(config({ CAPACITOR_PLATFORM: "ios" }).ios.includePlugins.includes("@capacitor/haptics"));
+  assert.match(manifest, /\.product\(name: "CapacitorHaptics", package: "CapacitorHaptics"\)/);
   assert.match(manifest, /FirebaseAuthentication/);
   assert.match(read("ios/App/App/App.entitlements"), /com.apple.developer.applesignin/);
   assert.match(read("ios/App/App/Info.plist"), /com.googleusercontent.apps.790770085471/);
@@ -86,9 +88,9 @@ test("Siri intents are packaged in the iPhone app with private, device-authentic
   assert.match(service, /endpoint\("siri\/ask"/);
 });
 
-test("iOS 1.8 Zoe reminders and trainer links use the matching production app identity", () => {
+test("iOS 1.8.1 Zoe reminders and trainer links use the matching production app identity", () => {
   const project = read("ios/App/App.xcodeproj/project.pbxproj");
-  assert.equal((project.match(/MARKETING_VERSION = 1\.8;/g) ?? []).length, 4);
+  assert.equal((project.match(/MARKETING_VERSION = 1\.8\.1;/g) ?? []).length, 4);
   assert.doesNotMatch(read("ios/App/App/App.entitlements"), /com\.apple\.developer\.associated-domains/);
   const association = JSON.parse(read("frontend/public/.well-known/apple-app-site-association"));
   assert.deepEqual(association.applinks.details[0].appIDs, ["76N75VT6A7.fit.getascend.app"]);

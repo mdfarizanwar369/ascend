@@ -151,7 +151,7 @@ jobs:
 
   simulator:
     if: github.event_name == 'pull_request' || (!inputs.check_testflight && !inputs.check_health_release && inputs.app_store_action == 'none') || inputs.upload_testflight
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -195,7 +195,7 @@ jobs:
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/ios-subscriptions-1-1' || github.ref == 'refs/heads/codex/ios-1.2-public-trainer-pro')
     needs: simulator
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 40
     environment: apple-testflight
     env:
