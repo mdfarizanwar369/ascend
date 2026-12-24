@@ -317,6 +317,11 @@ function suitableForSetting(item: CatalogExercise, kit: Set<Kit>, location: stri
   return true;
 }
 
+export function programmeExerciseOptions(equipment: string) {
+  const kit = availableKit(equipment, "gym");
+  return V2_WORKOUT_CATALOG.filter(item => !item.advanced && !item.swapOnly && suitableForSetting(item, kit, "gym"));
+}
+
 function hash(value: string) {
   let result = 0;
   for (const character of value) result = (result * 31 + character.charCodeAt(0)) | 0;

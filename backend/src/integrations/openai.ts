@@ -1999,6 +1999,34 @@ function normalizeWorkoutPlan(raw: unknown, input: WorkoutPlannerInput): CoachWo
   };
 }
 
+export async function createZoeProgrammeReply(context: unknown) {
+  if (env.AI_PROVIDER !== "gemini" || !providerConfigured()) throw new Error("Zoe programme provider is unavailable.");
+  const response = await callGeminiWithOptions([{ text: [
+    "You are Coach Zoe preparing the repeating week of a four-week gym programme.",
+    "For every supplied session, select exercises in the order of its slots. Use only names from the corresponding slot, with no duplicate movement in a session.",
+    "Match the member's goal, confidence and time. Prefer simple movements for new lifters.",
+    "Vary the emphasis across sessions while keeping a few movements consistent for practice. Use up to the provided maxSets working sets per exercise. If two slots have the same pattern, choose distinct movements.",
+    "Return only the requested exercise names and working set counts. Ascend sets the rep range, rest and progression. Do not prescribe weights.",
+    JSON.stringify(context)
+  ].join("\\n") }], 2048, {
+    models: [env.GEMINI_MODEL],
+    attemptsPerModel: 1,
+    timeoutMs: 18_000,
+    responseMimeType: "application/json",
+    responseSchema: {
+      type: "OBJECT",
+      required: ["sessions"],
+      properties: { sessions: { type: "ARRAY", items: {
+        type: "OBJECT", required: ["exercises"], properties: { exercises: {
+          type: "ARRAY", items: { type: "OBJECT", required: ["name", "sets"],
+            properties: { name: { type: "STRING" }, sets: { type: "INTEGER" } } }
+        } }
+      } } }
+    }
+  });
+  return parseJsonObject(response.text);
+}
+
 export async function createCoachWorkoutPlan(input: WorkoutPlannerInput, options: { requireAiSuccess?: boolean; preferReviewedVisualNames?: boolean; blueprint?: import("../services/workoutPlanQualityService").WorkoutBlueprint } = {}): Promise<CoachWorkoutPlan> {
   if (!providerConfigured() && !options.requireAiSuccess) {
     const fallback = fallbackWorkoutPlan(input);

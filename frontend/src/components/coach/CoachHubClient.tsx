@@ -52,6 +52,9 @@ import {
   type WorkoutSessionExerciseDetails
 } from "@/lib/workoutSessionDraft";
 
+import type { AdaptiveProgrammeSetup } from "@ascend/shared";
+import { AdaptiveProgrammeDetails, AdaptiveProgrammeSetupForm } from "./AdaptiveProgrammePanel";
+
 type ChatMessage = {
   role: "assistant" | "user";
   text: string;
@@ -450,7 +453,8 @@ function WorkoutPlannerCard({
                     <span className="min-w-0">
                     <span className="block text-sm font-semibold text-zinc-100">{exercise.name}</span>
                     <span className="mt-1 block text-xs leading-5 text-zinc-400">
-                      {[exercise.sets ? `${exercise.sets} sets` : null, exercise.reps, exercise.duration, exercise.rest ? `${exercise.rest} rest` : null]
+                      {workout.beginnerProgramme?.adaptive ? "Target · " : null}
+                      {[exercise.sets ? `${exercise.sets} sets` : null, exercise.reps && workout.beginnerProgramme?.adaptive ? exercise.reps + " reps" : exercise.reps, exercise.duration, exercise.rest ? `${exercise.rest} rest` : null]
                         .filter(Boolean)
                         .join(" / ")}
                     </span>
@@ -459,6 +463,13 @@ function WorkoutPlannerCard({
                   </button>
                   </div>
                   {showVisual && expanded && visual.status === "resolved" ? <div className="ml-[52px]"><ExerciseVisualCard key={visual.exercise.id} exercise={visual.exercise} variationOf={workout.experienceVersion === 2 ? exercise.name : undefined} reportingEnabled={exerciseVisualsEnabled} /></div> : null}
+                  {workout.beginnerProgramme?.adaptive?.targets.filter(target => target.exercise === exercise.name).map(target => (
+                    <div key={target.exercise} className="ml-[52px] mt-2 space-y-1 text-xs leading-5 text-zinc-300">
+                      <p>Last time · {target.lastLogged}</p>
+                      {target.loadTarget ? <p className="font-medium text-calm">{target.loadTarget}</p> : null}
+                      <p className="text-zinc-400">{target.reason}</p>
+                    </div>
+                  ))}
                   {expanded && exercise.note ? <p className="ascend-soft-enter ml-[52px] mt-2 text-xs leading-5 text-zinc-400">{exercise.note}</p> : null}
                   {workout.experienceVersion === 2 && !workoutSaved && !complete && hasValidSwap ? (
                     <button type="button" onClick={() => onSwapExercise(index)} className="ml-[52px] mt-2 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-purple-200 hover:border-violet/60">
@@ -572,6 +583,8 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   const [workoutEngineV2Enabled, setWorkoutEngineV2Enabled] = useState(false);
   const [planLoggingPilotEnabled, setPlanLoggingPilotEnabled] = useState(false);
   const [programmePilotEnabled, setProgrammePilotEnabled] = useState(false);
+  const [programmeReadable, setProgrammeReadable] = useState(false);
+  const [adaptiveProgrammeAvailable, setAdaptiveProgrammeAvailable] = useState(false);
   const [programme, setProgramme] = useState<BeginnerProgrammeSummary | null>(null);
   const [programmeMode, setProgrammeMode] = useState<"routine" | "one_off">("routine");
   const [programmeInviteDismissed, setProgrammeInviteDismissed] = useState(false);
@@ -594,9 +607,10 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   useEffect(() => {
     let active = true;
     void getWorkoutVisualAccess()
-      .then(async ({ enabled, workoutEngineV2Enabled, planLoggingPilotEnabled, beginnerProgrammePilotEnabled }) => {
+      .then(async ({ enabled, workoutEngineV2Enabled, planLoggingPilotEnabled, beginnerProgrammePilotEnabled, canReadAdaptiveProgramme }) => {
         if (active) {
           setExerciseVisualsEnabled(enabled === true);
+          setProgrammeReadable(canReadAdaptiveProgramme === true);
           setWorkoutEngineV2Enabled(workoutEngineV2Enabled === true);
           setPlanLoggingPilotEnabled(planLoggingPilotEnabled === true);
         }
@@ -604,6 +618,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
           const response = await getBeginnerProgramme().catch(() => null);
           if (active && response?.available) {
             setProgrammePilotEnabled(true);
+            setAdaptiveProgrammeAvailable(response.adaptiveAvailable === true);
             setProgramme(response.programme);
             setProgrammeMode(response.programme?.status === "active" ? "routine" : "one_off");
           }
@@ -897,18 +912,19 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
     setReuseProgrammeSetup(false);
   }
 
-  async function changeProgramme(action: "start" | "pause" | "resume" | "leave") {
+  async function changeProgramme(action: "start" | "pause" | "resume" | "leave", setup?: AdaptiveProgrammeSetup) {
     if (!programmePilotEnabled || isUpdatingProgramme) return;
     setIsUpdatingProgramme(true);
     setStatus("");
     try {
-      const response = await updateBeginnerProgramme(action);
+      const response = setup ? await updateBeginnerProgramme(action, setup) : await updateBeginnerProgramme(action);
       if (!response.available) return;
       setProgramme(response.programme);
       setProgrammeOptionsOpen(false);
       setProgrammeMode(action === "pause" || action === "leave" ? "one_off" : "routine");
       setProgrammeInviteDismissed(false);
-      if (action === "start") setStatus(workout && !savedWorkoutSummary && !dailyWorkoutCompleted
+      if (action === "start" && setup) setStatus("Your four-week programme is ready.");
+      else if (action === "start") setStatus(workout && !savedWorkoutSummary && !dailyWorkoutCompleted
         ? "Your routine is on. Keep or finish the current workout; Zoe will build your next session from there."
         : "Your routine is on. Open today's workout when you're ready.");
       if (action === "pause") setStatus("Your routine is paused. Your workout and history are still saved.");
@@ -932,8 +948,12 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
     setPlannerOpen(true);
   }
 
-  async function startWorkoutPlanner() {
+  async function startWorkoutPlanner(mode = programmeMode) {
     if (isLoadingWorkout || isGeneratingWorkout) return;
+    if (programme?.adaptive?.finished && mode === "routine") {
+      document.getElementById("my-programme")?.scrollIntoView({ block: "start" });
+      return;
+    }
     workoutSessionTouchedRef.current = true;
     setStatus("");
     // Joining a routine must not replace a legacy web plan or one-off session.
@@ -943,10 +963,10 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
       setPlannerOpen(true);
       return;
     }
-    if (iosFree || programmePilotEnabled && programme !== null) {
+    if (iosFree || programmeReadable || programmePilotEnabled && programme !== null) {
       setIsLoadingWorkout(true);
       try {
-        const { dailyWorkout } = await getTodayWorkout(programmePilotEnabled ? { timezoneOffsetMinutes: new Date().getTimezoneOffset() } : undefined);
+        const { dailyWorkout } = await getTodayWorkout(programmePilotEnabled || programmeReadable ? { timezoneOffsetMinutes: new Date().getTimezoneOffset() } : undefined);
         if (programmePilotEnabled && programme?.status === "active" && dailyWorkout &&
           (dailyWorkout.workout.beginnerProgramme || iosFree) && (dailyWorkout.completed || dailyWorkout.dismissed)) {
           applyDailyWorkout(dailyWorkout);
@@ -954,7 +974,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
           setStatus(`${dailyWorkout.dismissed ? "You dismissed today's workout." : "Today's workout is saved."} Your next routine session is available tomorrow; your progress is saved.`);
           return;
         }
-        if (dailyWorkout && (!(dailyWorkout.completed || dailyWorkout.dismissed) || programme?.status !== "active" || programmeMode === "one_off")) {
+        if (dailyWorkout && (!(dailyWorkout.completed || dailyWorkout.dismissed) || programme?.status !== "active" || mode === "one_off")) {
           applyDailyWorkout(dailyWorkout);
           if (dailyWorkout.dismissed && !programmePilotEnabled) setStatus("You dismissed today's workout. A new free workout is available after today's reset.");
           return;
@@ -969,11 +989,12 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         setWorkoutDebrief(null);
         setDailyWorkoutCompleted(false);
         setCheckedExercises(new Set());
-        const savedSetup = programme?.status === "active" && programmeMode === "routine" ? programme.lastSetup : null;
+        const savedSetup = programme?.status === "active" && mode === "routine" ? programme.lastSetup : null;
         setAnswers(savedSetup ?? {});
         setReuseProgrammeSetup(Boolean(savedSetup));
         setShowExistingChoice(false);
         setPlannerOpen(true);
+        if (savedSetup && programme?.adaptive) await generateWorkout(savedSetup.equipment, savedSetup, mode);
       } catch (error) {
         setStatus(error instanceof Error ? error.message : "Could not load today's workout. Please try again.");
       } finally { setIsLoadingWorkout(false); }
@@ -996,14 +1017,19 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openWorkout, plannerOpen, workoutDraftHydrated, workoutAccessLoaded]);
 
+  useEffect(() => {
+    if (!adaptiveProgrammeAvailable || window.location.hash !== "#my-programme") return;
+    document.getElementById("my-programme")?.scrollIntoView({ block: "start" });
+  }, [adaptiveProgrammeAvailable, programme?.id]);
+
   function closeWorkoutPlanner() {
     setShowExistingChoice(false);
     if (!workout) setAnswers({});
     setPlannerOpen(Boolean(workout));
   }
 
-  async function generateWorkout(finalEquipment: string) {
-    const nextAnswers = { ...answers, equipment: finalEquipment };
+  async function generateWorkout(finalEquipment: string, preset = answers, mode = programmeMode) {
+    const nextAnswers = { ...preset, equipment: finalEquipment };
     if (!nextAnswers.location || !nextAnswers.timeAvailable || !nextAnswers.goal || !nextAnswers.equipment || isGeneratingWorkout) return;
 
     workoutSessionTouchedRef.current = true;
@@ -1018,7 +1044,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         timeAvailable: nextAnswers.timeAvailable,
         goal: nextAnswers.goal,
         equipment: nextAnswers.equipment,
-        ...(programmePilotEnabled && programme !== null ? { programmeMode } : {})
+        ...(programmePilotEnabled && programme !== null ? { programmeMode: mode } : {})
       });
       if ((iosFree || programmePilotEnabled || response.dailyWorkout?.workout.beginnerProgramme) && response.dailyWorkout) {
         applyDailyWorkout(response.dailyWorkout);
@@ -1142,7 +1168,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         ...(workout.experienceVersion === 2 && effortRating ? { effortRating } : {}),
         ...(workout.experienceVersion === 2 ? { completedExerciseIndexes,
           ...(actualDurationMinutes !== undefined ? { actualDurationMinutes } : {}) } : {}),
-        ...(planLoggingPilotEnabled && workout.experienceVersion === 2 && (iosFree || workout.planCompletionKey || workout.beginnerProgramme) && observed.length ? { observedExercises: observed } : {})
+        ...((planLoggingPilotEnabled || workout.beginnerProgramme?.adaptive) && workout.experienceVersion === 2 && (iosFree || workout.planCompletionKey || workout.beginnerProgramme) && observed.length ? { observedExercises: observed } : {})
       });
 
       rememberDashboardRecord("burn", response.burnLog);
@@ -1282,7 +1308,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
                     <Icon size={17} />
                   </span>
                   <span className="text-sm font-semibold text-zinc-100">{action.action === "workout" && programmePilotEnabled && programme?.status === "active"
-                    ? isLoadingWorkout ? "Opening workout..." : routineClosedToday ? "Today's workout" : workout && !savedWorkoutSummary && !dailyWorkoutCompleted ? "Continue workout" : "My next workout"
+                    ? programme.adaptive?.finished && programmeMode === "routine" ? "Review programme" : isLoadingWorkout ? "Opening workout..." : routineClosedToday ? "Today's workout" : workout && !savedWorkoutSummary && !dailyWorkoutCompleted ? "Continue workout" : "My next workout"
                     : action.action === "workout" && iosFree ? isLoadingWorkout ? "Opening workout..." : dailyWorkoutDismissed ? "Workout dismissed today" : workout ? "Open Today's Workout" : action.label : action.label}</span>
                 </button>
               );
@@ -1291,7 +1317,10 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         </section>
 
         <div className="space-y-3 py-4">
-          {programmePilotEnabled && (!programme || programme.status === "ended") && !programmeInviteDismissed ? <section className="rounded-2xl border border-lime/25 bg-surface p-4">
+          {adaptiveProgrammeAvailable && (!programme || programme.status === "ended") ? (
+            <AdaptiveProgrammeSetupForm busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
+          ) : null}
+          {programmePilotEnabled && !adaptiveProgrammeAvailable && (!programme || programme.status === "ended") && !programmeInviteDismissed ? <section className="rounded-2xl border border-lime/25 bg-surface p-4">
             <p className="text-sm font-semibold text-zinc-100">Keep building with Zoe</p>
             <p className="mt-1 text-sm leading-6 text-zinc-400">A simple beginner routine that builds from what you finish. Your current workout stays as it is.</p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -1302,12 +1331,16 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
           {programmePilotEnabled && programme && programme.status !== "ended" ? <section className="rounded-2xl border border-line bg-surface p-4" aria-label="Your Zoe routine">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-zinc-100">{programme.status === "paused" ? "Routine paused · Your place is saved" : "Your routine with Zoe"}</p>
-                <p className="mt-1 text-xs text-zinc-400">{workout?.beginnerProgramme && !dailyWorkoutCompleted && !savedWorkoutSummary ? `Session ${workout.beginnerProgramme.sessionNumber} · ${workout.beginnerProgramme.stageLabel}` : `Next: session ${programme.nextSessionNumber} · ${programme.stageLabel}`}</p>
+                <p className="text-sm font-semibold text-zinc-100">{programme.status === "paused" ? "Routine paused · Your place is saved" : programme.adaptive ? "My Programme" : "Your routine with Zoe"}</p>
+                <p className="mt-1 text-xs text-zinc-400">{programme.adaptive ? programme.adaptive.finished ? "Programme complete" : "Week " + programme.adaptive.week + " of " + programme.adaptive.totalWeeks + " · Next: " + programme.adaptive.nextSession : workout?.beginnerProgramme && !dailyWorkoutCompleted && !savedWorkoutSummary ? `Session ${workout.beginnerProgramme.sessionNumber} · ${workout.beginnerProgramme.stageLabel}` : `Next: session ${programme.nextSessionNumber} · ${programme.stageLabel}`}</p>
               </div>
               {!showExistingChoice ? <button type="button" aria-expanded={programmeOptionsOpen} onClick={() => setProgrammeOptionsOpen(value => !value)} className="text-xs font-semibold text-purple-300">Routine options</button> : null}
             </div>
-            {routineClosedToday ? <p className="mt-2 text-xs leading-5 text-zinc-400">Next routine session available tomorrow. Your routine keeps its place.</p> : !workout?.beginnerProgramme && workout && !dailyWorkoutCompleted && !savedWorkoutSummary ? <p className="mt-2 text-xs leading-5 text-zinc-400">Finish or dismiss your current workout. Your routine starts with the next new session.</p> : <p className="mt-2 text-xs leading-5 text-zinc-400">{programme.note}</p>}
+            {programme.adaptive ? <AdaptiveProgrammeDetails programme={programme} /> : null}
+            {programme.adaptive && !programme.adaptive.finished && programme.status === "active" && !routineClosedToday ? (
+              <button type="button" disabled={isGeneratingWorkout || isLoadingWorkout} onClick={() => { setProgrammeMode("routine"); void startWorkoutPlanner("routine"); }} className="mt-3 min-h-11 rounded-xl bg-lime px-4 text-sm font-semibold text-ink disabled:opacity-60">Start next workout</button>
+            ) : null}
+            {routineClosedToday && !programme.adaptive?.finished ? <p className="mt-2 text-xs leading-5 text-zinc-400">Next routine session available tomorrow. Your routine keeps its place.</p> : !workout?.beginnerProgramme && workout && !dailyWorkoutCompleted && !savedWorkoutSummary ? <p className="mt-2 text-xs leading-5 text-zinc-400">Finish or dismiss your current workout. Your routine starts with the next new session.</p> : <p className="mt-2 text-xs leading-5 text-zinc-400">{programme.note}</p>}
             {programmeOptionsOpen || showExistingChoice ? <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" disabled={isUpdatingProgramme} onClick={() => void changeProgramme(programme.status === "paused" ? "resume" : "pause")} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-zinc-200 disabled:opacity-60">{programme.status === "paused" ? "Resume routine" : "Pause routine"}</button>
               {!routineClosedToday ? <button type="button" disabled={isUpdatingProgramme} onClick={() => changeProgrammeSetup()} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-zinc-200">Change today&apos;s setup</button> : null}
@@ -1456,14 +1489,14 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
               ) : canSaveWorkout ? (
                 <div className="mt-4 space-y-3">
                 {workout.experienceVersion === 2 && !allExercisesCompleted ? <p className="text-sm leading-5 text-zinc-300">You can stop here. Zoe will remember only the exercises you checked.</p> : null}
-                {planLoggingPilotEnabled && workout.experienceVersion === 2 && (iosFree || workout.planCompletionKey || workout.beginnerProgramme) ? <div className="rounded-xl border border-line bg-ink/55 p-3">
+                {(planLoggingPilotEnabled || workout.beginnerProgramme?.adaptive) && workout.experienceVersion === 2 && (iosFree || workout.planCompletionKey || workout.beginnerProgramme) ? <div className="rounded-xl border border-line bg-ink/55 p-3">
                   <button type="button" onClick={() => setShowWorkoutDetails(value => !value)} aria-expanded={showWorkoutDetails}
                     className="flex w-full items-center justify-between text-left text-sm font-semibold text-zinc-200">
                     <span>Add your actual reps or weight <span className="font-normal text-zinc-500">Optional</span></span>
                     {showWorkoutDetails ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                   </button>
                   {showWorkoutDetails ? <div className="mt-3 space-y-3">
-                    <p className="text-xs leading-5 text-zinc-400">Only enter what you actually did. Leave an exercise blank to save it as completed without performance details.</p>
+                    <p className="text-xs leading-5 text-zinc-400">Only enter what you actually did. If sets differ, list each set’s reps. Leave an exercise blank to save it without performance details.</p>
                     {workout.exercises.map((exercise, index) => {
                       if (!checkedExercises.has(index)) return null;
                       const draft = observedExercises[index] ?? emptyObservedExercise();
@@ -1475,7 +1508,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
                         <p className="mt-1 text-xs text-zinc-500">Plan: {exercise.sets ? `${exercise.sets} sets` : exercise.duration ?? ""}{exercise.reps ? ` · ${exercise.reps} reps` : ""}</p>
                         <div className="mt-2 grid grid-cols-2 gap-2">
                           <label className="text-xs text-zinc-300">Sets done<input aria-label={`${exercise.name} sets done`} inputMode="numeric" value={draft.sets} onChange={event => update({ sets: event.target.value })} placeholder="Optional" className="ascend-field mt-1 w-full rounded-lg px-2 py-2 text-base" /></label>
-                          <label className="text-xs text-zinc-300">Reps done<input aria-label={`${exercise.name} reps done`} inputMode="text" value={draft.reps} onChange={event => update({ reps: event.target.value })} placeholder="10 or 10, 9, 8" className="ascend-field mt-1 w-full rounded-lg px-2 py-2 text-base" /></label>
+                          <label className="text-xs text-zinc-300">Reps done<input aria-label={`${exercise.name} reps done`} inputMode="text" value={draft.reps} onChange={event => update({ reps: event.target.value })} placeholder={workout.beginnerProgramme?.adaptive ? "e.g. 10, 9" : "10 or 10, 9, 8"} className="ascend-field mt-1 w-full rounded-lg px-2 py-2 text-base" /></label>
                           <label className="text-xs text-zinc-300">Weight<input aria-label={`${exercise.name} weight`} inputMode="decimal" value={draft.load} onChange={event => update({ load: event.target.value })} placeholder="Optional" className="ascend-field mt-1 w-full rounded-lg px-2 py-2 text-base" /></label>
                           <label className="text-xs text-zinc-300">Unit<select aria-label={`${exercise.name} weight unit`} value={draft.loadUnit} onChange={event => update({ loadUnit: event.target.value as "kg" | "lb" })} className="ascend-field mt-1 w-full rounded-lg px-2 py-2 text-base"><option value="kg">kg</option><option value="lb">lb</option></select></label>
                           {exercise.duration && /\bsec(?:ond)?s?\b/i.test(exercise.duration)

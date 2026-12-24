@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Check, Dumbbell } from "lucide-react";
+import type { AdaptiveProgrammeProgress } from "@ascend/shared";
 import type { DailyWorkout } from "@/lib/ascendApi";
 import type { WorkoutSessionDraft } from "@/lib/workoutSessionDraft";
 
@@ -110,6 +111,7 @@ export function buildTodayWorkoutCardView({
 
 export function TodayWorkoutCard({
   dailyWorkout,
+  adaptiveProgramme,
   draft,
   completedWorkout,
   loading = false,
@@ -117,6 +119,7 @@ export function TodayWorkoutCard({
   onRetry
 }: {
   dailyWorkout: DailyWorkout | null;
+  adaptiveProgramme?: AdaptiveProgrammeProgress | null;
   draft: WorkoutSessionDraft | null;
   completedWorkout: CompletedWorkout | null;
   loading?: boolean;
@@ -137,7 +140,7 @@ export function TodayWorkoutCard({
   if (errorState === "initial") {
     return (
       <section aria-label="Today’s workout unavailable" className="mt-3 rounded-2xl border border-zinc-500/25 bg-ink p-4 text-left">
-        <span className="block text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">Today&apos;s workout</span>
+        <span className="block text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">{adaptiveProgramme ? "My Programme" : "Today’s workout"}</span>
         <h2 className="mt-2 text-xl font-semibold text-white">Couldn&apos;t check your workout</h2>
         <p className="mt-1 text-sm leading-6 text-zinc-400">Your saved workout status is unavailable right now.</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -148,7 +151,14 @@ export function TodayWorkoutCard({
     );
   }
 
-  const view = buildTodayWorkoutCardView({ dailyWorkout, draft, completedWorkout });
+  const workout = buildTodayWorkoutCardView({ dailyWorkout, draft, completedWorkout });
+  const review = adaptiveProgramme?.finished === true;
+  const view: TodayWorkoutCardView = review
+    ? { ...workout, state: "ready", title: "Programme complete", detail: "See how your lifts changed over four weeks.", actionLabel: "Review programme" }
+    : workout.state === "empty" && adaptiveProgramme
+      ? { ...workout, title: adaptiveProgramme.nextSession, detail: "Week " + adaptiveProgramme.week + " of " + adaptiveProgramme.totalWeeks, actionLabel: "Start next workout" }
+      : workout;
+
   const progress = view.exerciseCount > 0 ? Math.round((view.completedCount / view.exerciseCount) * 100) : 0;
   const content = (
     <>
@@ -189,12 +199,13 @@ export function TodayWorkoutCard({
 
   const card = view.state === "completed" || view.state === "dismissed"
     ? <section aria-label={view.state === "completed" ? "Today’s workout completed" : "Today’s workout dismissed"} className={className}>{content}</section>
-    : <Link href="/coach?workout=1" aria-label={`${view.actionLabel}: ${view.detail}`} className={`ascend-pressable ${className}`}>
+    : <Link href={review ? "/coach#my-programme" : "/coach?workout=1"} aria-label={`${view.actionLabel}: ${view.detail}`} className={`ascend-pressable ${className}`}>
         {content}
       </Link>;
   return (
     <>
       {card}
+      {adaptiveProgramme === null ? <Link href="/coach#my-programme" className="mt-2 inline-flex rounded-xl border border-calm/25 px-4 py-3 text-sm font-semibold text-calm">Build a four-week programme</Link> : null}
       {errorState === "refresh" ? (
         <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-500/25 bg-ink px-3 py-2 text-xs text-zinc-300">
           <span>Couldn&apos;t refresh. Showing the last checked workout.</span>
