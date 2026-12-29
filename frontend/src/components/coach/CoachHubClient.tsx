@@ -485,7 +485,7 @@ function WorkoutPlannerCard({
                     <div className={exercise3D ? "sm:ml-[52px]" : "ml-[52px]"}>
                       <ExerciseVisualCard key={visual.exercise.id} exercise={visual.exercise}
                         variationOf={workout.experienceVersion === 2 && !ownerVisual ? exercise.name : undefined}
-                        reportingEnabled={reportVisual} exercise3D={exercise3D} talktofitPoster={Boolean(ownerVisual)} />
+                        reportingEnabled={reportVisual} exercise3D={exercise3D} />
                     </div>
                   ) : null}
                   {workout.beginnerProgramme?.adaptive?.targets.filter(target => target.exercise === exercise.name).map(target => (

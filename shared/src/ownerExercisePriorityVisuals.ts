@@ -1,12 +1,5 @@
 import type { ExerciseVisual } from "./exerciseVisuals";
 
-export const talkToFitPoster = (clip: string) => ({
-  kind: "single" as const,
-  main: `/exercise-visuals/talktofit-v2.2.4/posters/${clip}.webp`
-});
-
-const poster = talkToFitPoster;
-
 export const ownerExercisePriorityVisuals = [
   {
     id: "belt-squat",
@@ -15,7 +8,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Belt squat station and belt",
     movementPattern: "Knee-dominant squat",
     targetMuscles: "Quads and glutes",
-    images: poster("belt-squat"),
     instructions: "Fasten the belt around your hips and step into position. Hold the rails lightly, sit between your feet, then stand tall.",
     cue: "Keep even pressure through both feet."
   },
@@ -26,7 +18,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Pendulum squat machine",
     movementPattern: "Knee-dominant squat",
     targetMuscles: "Quads and glutes",
-    images: poster("pendulum-squat-v-squat"),
     instructions: "Set the machine stops and stand against the pads. Bend your knees and hips together, then push through your feet to stand.",
     cue: "Keep your back supported and use a depth you control."
   },
@@ -37,7 +28,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "45-degree leg press with safeties",
     movementPattern: "Single-leg strength",
     targetMuscles: "Quads and glutes",
-    images: poster("machine-45-degree-single-leg-press"),
     instructions: "Start light with one foot centered slightly to its side of the platform. Lower the sled while keeping your hips square, then press it away and switch sides.",
     cue: "Keep your pelvis against the pad."
   },
@@ -48,7 +38,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Two dumbbells and a stable low step",
     movementPattern: "Single-leg strength",
     targetMuscles: "Quads and glutes",
-    images: poster("dumbbell-step-up-low"),
     instructions: "Hold the dumbbells at your sides and place one whole foot on the step. Stand up through that foot, then lower slowly and switch sides.",
     cue: "Let the foot on the step do the work."
   },
@@ -59,7 +48,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Two dumbbells and a clear walking lane",
     movementPattern: "Single-leg strength",
     targetMuscles: "Quads and glutes",
-    images: poster("dumbbell-walking-lunges"),
     instructions: "Hold the dumbbells at your sides. Step forward and lower both knees under control, then drive up and step through with the other leg.",
     cue: "Use a stride you can land and leave quietly."
   },
@@ -70,7 +58,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "One dumbbell and clear floor space",
     movementPattern: "Single-leg strength",
     targetMuscles: "Glutes, quads and inner thighs",
-    images: poster("dumbbell-lateral-lunge"),
     instructions: "Hold a dumbbell at your chest and take one step to the side. Sit into the stepping hip and push through that foot to return, then switch sides.",
     cue: "Keep the stepping foot flat and the knee in line with it."
   },
@@ -81,7 +68,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Clear floor space",
     movementPattern: "Single-leg strength",
     targetMuscles: "Glutes, quads and inner thighs",
-    images: poster("bodyweight-alternating-lateral-lunge"),
     instructions: "Step to one side and sit back into that hip as the other leg stays long. Push back to center and repeat on the other side.",
     cue: "Start with a short step and a shallow bend."
   },
@@ -92,7 +78,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Stable low step",
     movementPattern: "Single-leg strength",
     targetMuscles: "Quads and glutes",
-    images: poster("single-leg-step-down"),
     instructions: "Stand on a low step with one foot near the edge. Bend the standing knee to tap your other heel on the floor, then stand and switch sides.",
     cue: "Keep the standing knee tracking over your foot."
   },
@@ -103,7 +88,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "45-degree back extension bench",
     movementPattern: "Hip hinge",
     targetMuscles: "Glutes, hamstrings and lower back",
-    images: poster("machine-45-degree-back-extension"),
     instructions: "Set the pad below your hip crease. Fold at the hips with a long spine, then lift until your torso lines up with your legs.",
     cue: "Stop when your body forms a straight line."
   },
@@ -114,7 +98,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Two dumbbells",
     movementPattern: "Hip hinge",
     targetMuscles: "Hamstrings and glutes",
-    images: poster("single-leg-dumbbell-romanian-deadlift"),
     instructions: "Hold the dumbbells in front of your thighs. Soften one knee and hinge from that hip as your other leg reaches behind you. Return to standing and switch legs.",
     cue: "Keep your hips square and shorten the hinge if balance shifts."
   },
@@ -125,7 +108,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Secure Nordic curl anchor and knee pad",
     movementPattern: "Accessory strength",
     targetMuscles: "Hamstrings",
-    images: poster("nordic-hamstring-curl"),
     instructions: "Kneel with your ankles secured and a clear space in front. Lower forward from your knees and use your hands to catch and assist the return.",
     cue: "Control a short lowering range before going deeper."
   },
@@ -136,7 +118,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Two towels or sliders on a smooth floor",
     movementPattern: "Accessory strength",
     targetMuscles: "Hamstrings and glutes",
-    images: poster("towel-slide-leg-curl"),
     instructions: "Lie on your back with your heels on towels and lift your hips slightly. Slide your heels away and pull them back toward you.",
     cue: "Use a short slide and steady hips."
   },
@@ -147,7 +128,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Stability ball and clear floor space",
     movementPattern: "Accessory strength",
     targetMuscles: "Hamstrings and glutes",
-    images: poster("stability-ball-leg-curl"),
     instructions: "Lie on your back with your heels on the ball. Lift your hips and pull the ball toward you, then roll it back out smoothly.",
     cue: "Keep the ball centered as you move."
   },
@@ -158,7 +138,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Low cable pulley and ankle cuff",
     movementPattern: "Accessory strength",
     targetMuscles: "Glutes and hamstrings",
-    images: poster("cable-kickback"),
     instructions: "Attach the cuff and hold the cable frame for balance. Move the cuffed leg back from your hip, then return slowly and switch sides.",
     cue: "Keep your hips square and your torso steady."
   },
@@ -169,7 +148,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Mini loop band and mat",
     movementPattern: "Accessory strength",
     targetMuscles: "Side glutes",
-    images: poster("banded-clamshell"),
     instructions: "Lie on your side with bent knees and the loop above them. Keep your feet together and open the top knee, then lower and switch sides.",
     cue: "Stack your hips and keep the movement small."
   },
@@ -180,7 +158,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Mat or comfortable floor",
     movementPattern: "Accessory strength",
     targetMuscles: "Side glutes",
-    images: poster("fire-hydrants"),
     instructions: "Start on hands and knees. Lift one bent knee to the side, pause briefly, then lower it and switch sides.",
     cue: "Keep your hips facing the floor."
   },
@@ -191,7 +168,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Stable upright support",
     movementPattern: "Accessory strength",
     targetMuscles: "Calves",
-    images: poster("single-leg-standing-calf-raise"),
     instructions: "Hold a stable support lightly and stand on one leg. Rise onto the ball of your foot, lower slowly and switch sides.",
     cue: "Keep pressure across the ball of the foot."
   },
@@ -202,7 +178,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Clear wall and level floor",
     movementPattern: "Accessory strength",
     targetMuscles: "Front of lower leg",
-    images: poster("tibialis-raise"),
     instructions: "Lean your back against a wall with feet slightly forward. Keep your heels down as you lift your toes, then lower slowly.",
     cue: "Keep your heels planted throughout."
   },
@@ -213,7 +188,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "45-degree leg press suited to calf work",
     movementPattern: "Accessory strength",
     targetMuscles: "Calves",
-    images: poster("calf-press"),
     instructions: "Use a light load and set the safety stops. Place the balls of your feet securely on the platform and move it through your ankles.",
     cue: "Keep a slight knee bend and avoid losing contact with the platform."
   },
@@ -224,7 +198,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Barbell, incline bench and rack with safeties",
     movementPattern: "Upper-body press",
     targetMuscles: "Upper chest, front shoulders and triceps",
-    images: poster("barbell-incline-bench-press"),
     instructions: "Set the bench to a low incline and position the safety arms. Lower the bar toward your upper chest, then press it back up.",
     cue: "Keep your upper back supported and the bar path controlled."
   },
@@ -235,7 +208,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Barbell, flat bench and rack with safeties",
     movementPattern: "Upper-body press",
     targetMuscles: "Triceps, chest and front shoulders",
-    images: poster("barbell-close-grip-bench-press"),
     instructions: "Set the safety arms and lie with your feet planted. Take a grip near shoulder width, lower the bar with your elbows close to your sides, then press.",
     cue: "Keep your wrists stacked over your forearms."
   },
@@ -246,7 +218,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Two dumbbells and a flat bench",
     movementPattern: "Upper-body press",
     targetMuscles: "Chest, triceps and front shoulders",
-    images: poster("neutral-grip-dumbbell-bench-press"),
     instructions: "Lie on a flat bench with your palms facing each other. Lower the dumbbells beside your chest, then press them back over your chest.",
     cue: "Keep your feet planted and your wrists steady."
   },
@@ -257,7 +228,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Smith machine and flat bench",
     movementPattern: "Upper-body press",
     targetMuscles: "Chest, triceps and front shoulders",
-    images: poster("smith-machine-bench-press"),
     instructions: "Center the bench under the bar and set the safety stops. Lower the bar to a comfortable spot over your chest, then press it up.",
     cue: "Check the bar path with a light load first."
   },
@@ -268,7 +238,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Incline chest press machine",
     movementPattern: "Upper-body press",
     targetMuscles: "Upper chest, front shoulders and triceps",
-    images: poster("incline-machine-chest-press"),
     instructions: "Adjust the seat so the handles start near the upper chest. Keep your back on the pad and press forward and up, then return slowly.",
     cue: "Keep your shoulders supported as the handles return."
   },
@@ -279,7 +248,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Two dumbbells and a back-supported bench",
     movementPattern: "Upper-body press",
     targetMuscles: "Shoulders and triceps",
-    images: poster("dumbbell-seated-overhead-press"),
     instructions: "Sit with your back supported and start the dumbbells near shoulder height. Press them overhead, then lower to a comfortable depth.",
     cue: "Keep your ribs over your hips as you press."
   },
@@ -290,7 +258,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Two light dumbbells",
     movementPattern: "Accessory strength",
     targetMuscles: "Rear shoulders and upper back",
-    images: poster("dumbbell-rear-delt-fly"),
     instructions: "Hinge forward with your knees soft and the dumbbells beneath you. Sweep your arms to the sides with a small elbow bend, then lower slowly.",
     cue: "Lead with your elbows and keep your torso steady."
   },
@@ -301,7 +268,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Lateral raise machine",
     movementPattern: "Accessory strength",
     targetMuscles: "Side shoulders",
-    images: poster("machine-lateral-raise"),
     instructions: "Set the seat so your shoulders line up with the pivots. Raise the pads to a comfortable height, then lower them under control.",
     cue: "Keep your neck relaxed and move smoothly."
   },
@@ -312,7 +278,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Two dumbbells",
     movementPattern: "Accessory strength",
     targetMuscles: "Upper traps",
-    images: poster("dumbbell-shrug"),
     instructions: "Stand tall with the dumbbells at your sides. Lift your shoulders straight up, pause briefly, then lower them slowly.",
     cue: "Keep your head still and lift straight up."
   },
@@ -323,7 +288,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Two dumbbells and an incline bench",
     movementPattern: "Upper-body pull",
     targetMuscles: "Upper back, lats and biceps",
-    images: poster("chest-supported-dumbbell-row"),
     instructions: "Lie chest-down on an incline bench. Let the dumbbells hang, then pull your elbows toward your hips and lower slowly.",
     cue: "Keep your chest in contact with the pad."
   },
@@ -334,7 +298,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Seated cable row station and single handle",
     movementPattern: "Upper-body pull",
     targetMuscles: "Upper back, lats and biceps",
-    images: poster("cable-seated-single-arm-row"),
     instructions: "Sit with your feet braced. Pull one handle toward your lower ribs, then extend your arm under control and switch sides.",
     cue: "Keep your chest facing the machine."
   },
@@ -345,7 +308,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Lat pulldown station and neutral-grip handle",
     movementPattern: "Upper-body pull",
     targetMuscles: "Lats, upper back and biceps",
-    images: poster("neutral-grip-lat-pulldown"),
     instructions: "Secure your thighs and grip the handle with palms facing each other. Pull toward the top of your chest, then let your arms rise slowly.",
     cue: "Drive your elbows down without rocking back."
   },
@@ -356,7 +318,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "High cable pulley and straight-bar attachment",
     movementPattern: "Accessory strength",
     targetMuscles: "Lats and upper back",
-    images: poster("straight-arm-lat-pulldown"),
     instructions: "Face the high pulley with a soft elbow bend. Sweep the bar down toward your thighs and return it slowly.",
     cue: "Keep the elbow angle steady as your shoulders move."
   },
@@ -367,7 +328,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Pull-up bar and secured assistance band",
     movementPattern: "Upper-body pull",
     targetMuscles: "Lats, upper back and biceps",
-    images: poster("band-assisted-pull-up"),
     instructions: "Secure the band to the bar and use a stable step to get set. Pull your elbows down until your chin approaches the bar, then lower slowly.",
     cue: "Use a band that lets you avoid swinging."
   },
@@ -378,7 +338,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "EZ bar and plates",
     movementPattern: "Accessory strength",
     targetMuscles: "Biceps and forearms",
-    images: poster("ez-bar-curl"),
     instructions: "Hold the angled grips and stand tall. Curl the bar toward your chest, then lower it slowly and fully.",
     cue: "Keep your elbows close to your sides."
   },
@@ -389,7 +348,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "One dumbbell and a back-supported bench",
     movementPattern: "Accessory strength",
     targetMuscles: "Triceps",
-    images: poster("dumbbell-seated-overhead-tricep-extension"),
     instructions: "Sit with your back supported and hold one dumbbell overhead with both hands. Bend your elbows to lower it behind your head, then extend them.",
     cue: "Use a load you can lower smoothly."
   },
@@ -400,7 +358,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Low cable pulley and rope attachment",
     movementPattern: "Accessory strength",
     targetMuscles: "Biceps and forearms",
-    images: poster("cable-rope-hammer-curl"),
     instructions: "Stand facing a low pulley with palms facing each other. Curl the ends of the rope upward, then lower with control.",
     cue: "Keep your upper arms beside your body."
   },
@@ -411,7 +368,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "High cable pulley and V-bar attachment",
     movementPattern: "Accessory strength",
     targetMuscles: "Triceps",
-    images: poster("machine-cable-v-bar-push-downs"),
     instructions: "Grip the V-bar with elbows by your sides. Extend your elbows to press it down, then let your forearms rise slowly.",
     cue: "Keep your shoulders still."
   },
@@ -422,7 +378,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Mat or comfortable floor",
     movementPattern: "Trunk control",
     targetMuscles: "Abdominals and obliques",
-    images: poster("bicycle-crunches"),
     instructions: "Lie on your back with legs raised. Turn one shoulder toward the opposite knee as the other leg reaches away, then switch sides slowly.",
     cue: "Rotate through your ribs and keep your hands light."
   },
@@ -433,7 +388,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Mat or comfortable floor",
     movementPattern: "Trunk control",
     targetMuscles: "Abdominals and hip flexors",
-    images: poster("hollow-body-hold"),
     instructions: "Lie on your back and lift your shoulders and legs slightly. Hold while breathing steadily and keeping your lower back in contact with the floor.",
     cue: "Bend your knees if your back starts to lift."
   },
@@ -444,7 +398,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Abdominal crunch machine",
     movementPattern: "Trunk control",
     targetMuscles: "Abdominals",
-    images: poster("machine-crunch"),
     instructions: "Adjust the pads, then bring your ribs toward your pelvis against the resistance. Return under control.",
     cue: "Use your trunk to move the pads."
   },
@@ -455,7 +408,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Captain’s chair with forearm and back pads",
     movementPattern: "Trunk control",
     targetMuscles: "Abdominals and hip flexors",
-    images: poster("captains-chair-knee-raise"),
     instructions: "Support yourself on the forearm pads and settle against the back pad. Lift your bent knees without swinging and lower them slowly.",
     cue: "Pause with your legs still between reps."
   },
@@ -466,7 +418,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Treadmill with adjustable incline",
     movementPattern: "Cardio and conditioning",
     targetMuscles: "Glutes, quads and calves",
-    images: poster("incline-treadmill-walk"),
     instructions: "Start at an easy walking pace. Add a small amount of incline once you are steady and keep walking comfortably.",
     cue: "Choose a grade that lets you walk upright."
   },
@@ -477,7 +428,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Treadmill with safety clip",
     movementPattern: "Cardio and conditioning",
     targetMuscles: "Quads, hamstrings, glutes and calves",
-    images: poster("treadmill-run"),
     instructions: "Attach the safety clip and begin by walking. Move to an easy running pace you already use comfortably, then slow to a walk before stopping.",
     cue: "Use a familiar pace and stay centered on the belt."
   },
@@ -488,7 +438,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Jump rope and clear overhead and floor space",
     movementPattern: "Cardio and conditioning",
     targetMuscles: "Calves, quads and forearms",
-    images: poster("jump-rope"),
     instructions: "Use short, easy bouts and pause whenever your rhythm fades. Turn the rope with your wrists and make small jumps with soft landings.",
     cue: "Keep the jumps low and take walking breaks as needed."
   },
@@ -499,7 +448,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Air bike with moving handles",
     movementPattern: "Cardio and conditioning",
     targetMuscles: "Quads, glutes and upper back",
-    images: poster("assault-bike"),
     instructions: "Set the saddle so your knee stays slightly bent at the bottom of the pedal stroke. Pedal steadily and guide the handles smoothly.",
     cue: "Keep the effort steady and let your arms support the rhythm."
   },
@@ -510,7 +458,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Indoor spin bike",
     movementPattern: "Cardio and conditioning",
     targetMuscles: "Quads, glutes and calves",
-    images: poster("indoor-cycling-spin-bike"),
     instructions: "Adjust the saddle and handlebars before you start. Ride seated with light resistance and increase it gradually while keeping a smooth cadence.",
     cue: "Use enough resistance to keep the pedals controlled."
   },
@@ -521,7 +468,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Mat or comfortable floor",
     movementPattern: "Mobility",
     targetMuscles: "Upper back and chest",
-    images: poster("open-book-rotation"),
     instructions: "Lie on your side with knees together and arms reaching forward. Sweep your upper arm open as your chest rotates, then return and switch sides.",
     cue: "Keep your knees stacked and rotate within a comfortable range."
   },
@@ -532,7 +478,6 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Mat or comfortable floor",
     movementPattern: "Mobility",
     targetMuscles: "Hips and glutes",
-    images: poster("90-90-hip-switches"),
     instructions: "Sit with both knees bent and feet slightly wider than your hips. Rotate your legs from side to side, using your hands for support if helpful.",
     cue: "Keep the movement slow and within a comfortable range."
   },
@@ -543,8 +488,7 @@ export const ownerExercisePriorityVisuals = [
     equipment: "Stable rail or upright support and clear space",
     movementPattern: "Mobility",
     targetMuscles: "Hip flexors, hamstrings and glutes",
-    images: poster("leg-swings-front-to-back"),
     instructions: "Hold a stable support and keep a soft standing knee. Swing the other leg gently forward and back, then switch sides.",
     cue: "Start small and keep your torso steady."
   }
-] as const satisfies readonly ExerciseVisual[];
+] as const satisfies readonly Omit<ExerciseVisual, "images">[];
