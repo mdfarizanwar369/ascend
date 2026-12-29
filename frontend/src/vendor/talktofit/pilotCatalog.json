@@ -5155,5 +5155,1965 @@
         ]
       }
     }
+  },
+  "cable-rope-hammer-curl": {
+    "muscleWeights": [
+      0.9,
+      0.8
+    ],
+    "mistakes": [
+      {
+        "id": "swing",
+        "label": "Body swings to help",
+        "region": "back"
+      },
+      {
+        "id": "drift",
+        "label": "Elbows drift forward",
+        "region": "elbows"
+      },
+      {
+        "id": "wrists",
+        "label": "Wrists bend back",
+        "region": "wrists"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-495a2fdcc4c7",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-0eea1938a545",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      }
+    }
+  },
+  "dumbbell-seated-overhead-tricep-extension": {
+    "muscleWeights": [
+      1.0
+    ],
+    "mistakes": [
+      {
+        "id": "wide",
+        "label": "Elbows flare out",
+        "region": "elbows"
+      },
+      {
+        "id": "arch",
+        "label": "Lower back arches",
+        "region": "back"
+      },
+      {
+        "id": "half",
+        "label": "Arms do not straighten",
+        "region": "elbows"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-overhead-male",
+        "equipment": [
+          "goblet-dumbbell",
+          "gym-bench-75"
+        ]
+      },
+      "female": {
+        "rig": "body-overhead-female",
+        "equipment": [
+          "goblet-dumbbell",
+          "gym-bench-75"
+        ]
+      }
+    }
+  },
+  "ez-bar-curl": {
+    "muscleWeights": [
+      1.0,
+      0.5
+    ],
+    "mistakes": [
+      {
+        "id": "swing",
+        "label": "Body swings to help",
+        "region": "back"
+      },
+      {
+        "id": "drift",
+        "label": "Elbows drift forward",
+        "region": "elbows"
+      },
+      {
+        "id": "wrists",
+        "label": "Wrists bend back",
+        "region": "wrists"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "ez"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "ez"
+        ]
+      }
+    }
+  },
+  "machine-cable-v-bar-push-downs": {
+    "muscleWeights": [
+      1.0,
+      0.25
+    ],
+    "mistakes": [
+      {
+        "id": "drift",
+        "label": "Elbows drift forward",
+        "region": "elbows"
+      },
+      {
+        "id": "lean",
+        "label": "Leaning on the weight",
+        "region": "torso"
+      },
+      {
+        "id": "half",
+        "label": "Arms do not straighten",
+        "region": "elbows"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-36408a0849f2",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-362f4bd58655",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      }
+    }
+  },
+  "barbell-close-grip-bench-press": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.5
+    ],
+    "mistakes": [
+      {
+        "id": "flare",
+        "label": "Elbows flare out",
+        "region": "elbows"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way down",
+        "region": "chest"
+      },
+      {
+        "id": "hips",
+        "label": "Hips come off the bench",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "bar-heavy",
+          "gym-olympic-flat-bench"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "bar-heavy",
+          "gym-olympic-flat-bench"
+        ]
+      }
+    }
+  },
+  "barbell-incline-bench-press": {
+    "muscleWeights": [
+      0.9,
+      0.8,
+      0.6
+    ],
+    "mistakes": [
+      {
+        "id": "flare",
+        "label": "Elbows flare out",
+        "region": "elbows"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way down",
+        "region": "chest"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "bar-heavy",
+          "gym-olympic-incline-bench"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "bar-heavy",
+          "gym-olympic-incline-bench"
+        ]
+      }
+    }
+  },
+  "neutral-grip-dumbbell-bench-press": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.6
+    ],
+    "mistakes": [
+      {
+        "id": "flare",
+        "label": "Elbows flare out",
+        "region": "elbows"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way down",
+        "region": "chest"
+      },
+      {
+        "id": "hips",
+        "label": "Hips come off the bench",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-0"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-0"
+        ]
+      }
+    }
+  },
+  "smith-machine-bench-press": {
+    "muscleWeights": [
+      1.0,
+      0.6,
+      0.6
+    ],
+    "mistakes": [
+      {
+        "id": "flare",
+        "label": "Elbows flare out",
+        "region": "elbows"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way down",
+        "region": "chest"
+      },
+      {
+        "id": "hips",
+        "label": "Hips come off the bench",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-3b43f3d54bb9",
+          "gym-bench-0",
+          "gym-smith-machine",
+          "gym-smith-machine-1",
+          "gym-smith-machine-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-de5d92d78758",
+          "gym-bench-0",
+          "gym-smith-machine",
+          "gym-smith-machine-1",
+          "gym-smith-machine-2"
+        ]
+      }
+    }
+  },
+  "assault-bike": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.6,
+      0.6,
+      0.6,
+      0.5,
+      0.4,
+      0.5
+    ],
+    "mistakes": [
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "knees",
+        "label": "Knees point outwards",
+        "region": "knees"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "gym-air-bike",
+          "gym-air-bike-1",
+          "gym-air-bike-2",
+          "gym-air-bike-3",
+          "gym-air-bike-4",
+          "gym-air-bike-5",
+          "gym-air-bike-6",
+          "gym-air-bike-7"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "gym-air-bike",
+          "gym-air-bike-1",
+          "gym-air-bike-2",
+          "gym-air-bike-3",
+          "gym-air-bike-4",
+          "gym-air-bike-5",
+          "gym-air-bike-6",
+          "gym-air-bike-7"
+        ]
+      }
+    }
+  },
+  "incline-treadmill-walk": {
+    "muscleWeights": [
+      0.8,
+      0.8,
+      0.7,
+      0.9
+    ],
+    "mistakes": [
+      {
+        "id": "stride",
+        "label": "Foot lands too far in front",
+        "region": "feet"
+      },
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "gym-treadmill",
+          "gym-treadmill-1",
+          "gym-treadmill-3",
+          "gym-treadmill-4"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "gym-treadmill",
+          "gym-treadmill-1",
+          "gym-treadmill-3",
+          "gym-treadmill-4"
+        ]
+      }
+    }
+  },
+  "indoor-cycling-spin-bike": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.7,
+      0.7,
+      0.5
+    ],
+    "mistakes": [
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "knees",
+        "label": "Knees point outwards",
+        "region": "knees"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-7c13acdbac89"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-18a1849ec91e"
+        ]
+      }
+    }
+  },
+  "treadmill-run": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.8,
+      0.9,
+      0.5
+    ],
+    "mistakes": [
+      {
+        "id": "stride",
+        "label": "Foot lands too far in front",
+        "region": "feet"
+      },
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "bounce",
+        "label": "Too much up and down",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "gym-treadmill",
+          "gym-treadmill-1",
+          "gym-treadmill-3",
+          "gym-treadmill-4"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "gym-treadmill",
+          "gym-treadmill-1",
+          "gym-treadmill-3",
+          "gym-treadmill-4"
+        ]
+      }
+    }
+  },
+  "bicycle-crunches": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.5
+    ],
+    "mistakes": [
+      {
+        "id": "arch",
+        "label": "Lower back lifts off the floor",
+        "region": "back"
+      },
+      {
+        "id": "neck",
+        "label": "Chin is pulled to the chest",
+        "region": "neck"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-c6fca26b2d93"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-74340b76f154"
+        ]
+      }
+    }
+  },
+  "captains-chair-knee-raise": {
+    "muscleWeights": [
+      1.0,
+      0.8
+    ],
+    "mistakes": [
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      },
+      {
+        "id": "half",
+        "label": "Legs lift only a little",
+        "region": "hips"
+      },
+      {
+        "id": "swing",
+        "label": "Back leaves the pad",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-f9aa0ea89a4f"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-d8163e76f325"
+        ]
+      }
+    }
+  },
+  "hollow-body-hold": {
+    "muscleWeights": [
+      1.0,
+      0.4,
+      0.4,
+      0.6
+    ],
+    "mistakes": [
+      {
+        "id": "arch",
+        "label": "Lower back lifts off the floor",
+        "region": "back"
+      },
+      {
+        "id": "neck",
+        "label": "Chin is pulled to the chest",
+        "region": "neck"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-9dd90c935523"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-48d4342f862f"
+        ]
+      }
+    }
+  },
+  "machine-crunch": {
+    "muscleWeights": [
+      1.0,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "neck",
+        "label": "Pulling on the neck",
+        "region": "neck"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way",
+        "region": "torso"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-71f5db9d1246",
+          "gym-ab-crunch",
+          "gym-ab-crunch-1",
+          "gym-ab-crunch-2",
+          "gym-ab-crunch-3"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-65c9ed65f742",
+          "gym-ab-crunch",
+          "gym-ab-crunch-1",
+          "gym-ab-crunch-2",
+          "gym-ab-crunch-3"
+        ]
+      }
+    }
+  },
+  "banded-clamshell": {
+    "muscleWeights": [
+      1.0,
+      0.9
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Legs open only halfway",
+        "region": "knees"
+      },
+      {
+        "id": "roll",
+        "label": "Hips roll back",
+        "region": "hips"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-95f1b64c7196"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-7cd85f7661d7"
+        ]
+      }
+    }
+  },
+  "cable-kickback": {
+    "muscleWeights": [
+      1.0,
+      0.6
+    ],
+    "mistakes": [
+      {
+        "id": "arch",
+        "label": "Lower back arches",
+        "region": "back"
+      },
+      {
+        "id": "open",
+        "label": "Hips roll open",
+        "region": "hips"
+      },
+      {
+        "id": "half",
+        "label": "Leg stops halfway",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-203bf420d8dc",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-08ee13dfae69",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      }
+    }
+  },
+  "fire-hydrants": {
+    "muscleWeights": [
+      1.0,
+      0.9
+    ],
+    "mistakes": [
+      {
+        "id": "arch",
+        "label": "Lower back arches",
+        "region": "back"
+      },
+      {
+        "id": "open",
+        "label": "Hips roll open",
+        "region": "hips"
+      },
+      {
+        "id": "half",
+        "label": "Leg stops halfway",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-6b92d05aefd4"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-c83c8d1ff5c5"
+        ]
+      }
+    }
+  },
+  "machine-45-degree-back-extension": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.8
+    ],
+    "mistakes": [
+      {
+        "id": "over",
+        "label": "Going up too far",
+        "region": "back"
+      },
+      {
+        "id": "neck",
+        "label": "Head is thrown back",
+        "region": "neck"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-bed82b6a9b4c"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-2acf5ed525e3"
+        ]
+      }
+    }
+  },
+  "single-leg-standing-calf-raise": {
+    "muscleWeights": [
+      1.0
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Heels rise only half of the way",
+        "region": "feet"
+      },
+      {
+        "id": "soft",
+        "label": "Body rocks forward",
+        "region": "torso"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-30237e5e794d"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-c4537fe0364f"
+        ]
+      }
+    }
+  },
+  "tibialis-raise": {
+    "muscleWeights": [
+      1.0
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Toes lift only half of the way",
+        "region": "feet"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-ed6a3d95af25"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-b3ba909b504a"
+        ]
+      }
+    }
+  },
+  "single-leg-dumbbell-romanian-deadlift": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.65,
+      0.4,
+      0.35,
+      0.3,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      },
+      {
+        "id": "squat",
+        "label": "Squatting instead of hinging",
+        "region": "knees"
+      },
+      {
+        "id": "over",
+        "label": "Leaning back at the top",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell"
+        ]
+      }
+    }
+  },
+  "stability-ball-leg-curl": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.4,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Hips stop too low",
+        "region": "hips"
+      },
+      {
+        "id": "arch",
+        "label": "Lower back arches",
+        "region": "back"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-d552b97a1006"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-db4884be5870"
+        ]
+      }
+    }
+  },
+  "calf-press": {
+    "muscleWeights": [
+      1.0
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Only half of the way",
+        "region": "feet"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-130f061201a0",
+          "gym-leg-press-45",
+          "gym-leg-press-45-1"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-985c059dc4ea",
+          "gym-leg-press-45",
+          "gym-leg-press-45-1"
+        ]
+      }
+    }
+  },
+  "machine-45-degree-single-leg-press": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.4,
+      0.35
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way down",
+        "region": "knees"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-36f658ab1b80",
+          "gym-leg-press-45",
+          "gym-leg-press-45-1"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-77c36826cf62",
+          "gym-leg-press-45",
+          "gym-leg-press-45-1"
+        ]
+      }
+    }
+  },
+  "nordic-hamstring-curl": {
+    "muscleWeights": [
+      1.0,
+      0.4,
+      0.3,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "hips",
+        "label": "Hips bend",
+        "region": "hips"
+      },
+      {
+        "id": "half",
+        "label": "Stopping too early",
+        "region": "knees"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-29b1d7df5c73"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-adbc8209ba1f"
+        ]
+      }
+    }
+  },
+  "pendulum-squat-v-squat": {
+    "muscleWeights": [
+      1.0,
+      0.75,
+      0.35
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "half",
+        "label": "Not deep enough",
+        "region": "hips"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "gym-pendulum-squat",
+          "gym-pendulum-squat-1"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "gym-pendulum-squat",
+          "gym-pendulum-squat-1"
+        ]
+      }
+    }
+  },
+  "towel-slide-leg-curl": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.3,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "drop",
+        "label": "Hips drop",
+        "region": "hips"
+      },
+      {
+        "id": "half",
+        "label": "Feet stay too far out",
+        "region": "knees"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-d92712c46c4c"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-50b73ff92286"
+        ]
+      }
+    }
+  },
+  "bodyweight-alternating-lateral-lunge": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.9,
+      0.35
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      },
+      {
+        "id": "half",
+        "label": "Not deep enough",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "dumbbell-lateral-lunge": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.9,
+      0.35
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      },
+      {
+        "id": "half",
+        "label": "Not deep enough",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "goblet-dumbbell"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "goblet-dumbbell"
+        ]
+      }
+    }
+  },
+  "dumbbell-step-up-low": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.45,
+      0.4,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "lean",
+        "label": "Leaning over to push off",
+        "region": "torso"
+      },
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell",
+          "set-a4aae00faa10"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell",
+          "set-af92f978b6d8"
+        ]
+      }
+    }
+  },
+  "dumbbell-walking-lunges": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.45,
+      0.4,
+      0.3,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "lean",
+        "label": "Torso tips over the front leg",
+        "region": "torso"
+      },
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell"
+        ]
+      }
+    }
+  },
+  "single-leg-step-down": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.5,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knee caves in",
+        "region": "knees"
+      },
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      },
+      {
+        "id": "half",
+        "label": "Not deep enough",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-d4f43e5296d2"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-fe878eeb1a06"
+        ]
+      }
+    }
+  },
+  "90-90-hip-switches": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.7,
+      0.5
+    ],
+    "mistakes": [
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "half",
+        "label": "Not far enough",
+        "region": "hips"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-b136e9865a22"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-b136e9865a22"
+        ]
+      }
+    }
+  },
+  "leg-swings-front-to-back": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.6
+    ],
+    "mistakes": [
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-a9c7db06d9d2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-b54c9852a570"
+        ]
+      }
+    }
+  },
+  "open-book-rotation": {
+    "muscleWeights": [
+      1.0,
+      0.6,
+      0.5
+    ],
+    "mistakes": [
+      {
+        "id": "hips",
+        "label": "Hips roll back with the chest",
+        "region": "hips"
+      },
+      {
+        "id": "half",
+        "label": "Not far enough",
+        "region": "torso"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-53f4b62fd295"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-8700ee5506e4"
+        ]
+      }
+    }
+  },
+  "dumbbell-seated-overhead-press": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.7,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "arch",
+        "label": "Lower back arches",
+        "region": "back"
+      },
+      {
+        "id": "half",
+        "label": "Arms stop short",
+        "region": "elbows"
+      },
+      {
+        "id": "front",
+        "label": "Weight drifts forward",
+        "region": "arms"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-overhead-male",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-75"
+        ]
+      },
+      "female": {
+        "rig": "body-overhead-female",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-75"
+        ]
+      }
+    }
+  },
+  "incline-machine-chest-press": {
+    "muscleWeights": [
+      0.9,
+      0.8,
+      0.6
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Only half of the way",
+        "region": "elbows"
+      },
+      {
+        "id": "off",
+        "label": "Back leaves the pad",
+        "region": "back"
+      },
+      {
+        "id": "neck",
+        "label": "Head drops forward",
+        "region": "neck"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "gym-iso-incline-press",
+          "gym-iso-incline-press-1",
+          "gym-iso-incline-press-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "gym-iso-incline-press",
+          "gym-iso-incline-press-1",
+          "gym-iso-incline-press-2"
+        ]
+      }
+    }
+  },
+  "jump-rope": {
+    "muscleWeights": [
+      1.0,
+      0.5,
+      0.5,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      },
+      {
+        "id": "lean",
+        "label": "Chest falls forward",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": []
+      }
+    }
+  },
+  "cable-seated-single-arm-row": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.6,
+      0.6,
+      0.5,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "swing",
+        "label": "Leaning far back",
+        "region": "back"
+      },
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-3bced97ab04a",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-65334e58e5a7",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      }
+    }
+  },
+  "chest-supported-dumbbell-row": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.6,
+      0.6,
+      0.5,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Elbows stop too early",
+        "region": "elbows"
+      },
+      {
+        "id": "neck",
+        "label": "Head is thrown back",
+        "region": "neck"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell",
+          "set-1f719358588c"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell",
+          "set-bf494e48bb58"
+        ]
+      }
+    }
+  },
+  "dumbbell-rear-delt-fly": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.4,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "bent",
+        "label": "Elbows bend into a row",
+        "region": "elbows"
+      },
+      {
+        "id": "swing",
+        "label": "Chest swings up",
+        "region": "back"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell"
+        ]
+      }
+    }
+  },
+  "dumbbell-shrug": {
+    "muscleWeights": [
+      1.0,
+      0.4,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "roll",
+        "label": "Shoulders roll forward",
+        "region": "shoulders"
+      },
+      {
+        "id": "half",
+        "label": "Shoulders rise only a little",
+        "region": "shoulders"
+      },
+      {
+        "id": "neck",
+        "label": "Head pushes forward",
+        "region": "neck"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell"
+        ]
+      }
+    }
+  },
+  "machine-lateral-raise": {
+    "muscleWeights": [
+      1.0,
+      0.3,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      },
+      {
+        "id": "high",
+        "label": "Arms go too high",
+        "region": "shoulders"
+      },
+      {
+        "id": "bent",
+        "label": "Elbows bend too much",
+        "region": "elbows"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-0087e5a2a544",
+          "gym-cable-column",
+          "gym-cable-column-1"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-a61394b83786",
+          "gym-cable-column",
+          "gym-cable-column-1"
+        ]
+      }
+    }
+  },
+  "belt-squat": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.5,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "heels",
+        "label": "Heels come off the floor",
+        "region": "feet"
+      },
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-598ce112ddcd"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-09a79370c3b3"
+        ]
+      }
+    }
+  },
+  "band-assisted-pull-up": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.7,
+      0.4,
+      0.5,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Chin stays below the bar",
+        "region": "elbows"
+      },
+      {
+        "id": "neck",
+        "label": "Chin reaches for the bar",
+        "region": "neck"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-f331f18d1313"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-1c046ab3abea"
+        ]
+      }
+    }
+  },
+  "neutral-grip-lat-pulldown": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.8,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "swing",
+        "label": "Leaning far back",
+        "region": "back"
+      },
+      {
+        "id": "half",
+        "label": "Hands stop too high",
+        "region": "elbows"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-5374c0a6544b",
+          "gym-lat-pulldown",
+          "gym-lat-pulldown-1"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-6a87468de1a6",
+          "gym-lat-pulldown",
+          "gym-lat-pulldown-1"
+        ]
+      }
+    }
+  },
+  "straight-arm-lat-pulldown": {
+    "muscleWeights": [
+      1.0,
+      0.4,
+      0.3,
+      0.3,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "bent",
+        "label": "Elbows bend, it becomes a pushdown",
+        "region": "elbows"
+      },
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "swing",
+        "label": "Body swings to help",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-41f31f28a609",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-e2d2c6ff5c04",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      }
+    }
   }
 }

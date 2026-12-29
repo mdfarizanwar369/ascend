@@ -13,19 +13,37 @@ const plan: CoachWorkoutPlan = {
 };
 
 describe("Zoe workout engine V2", () => {
-  it("admits all 28 pilot exercises with the right kit and lifting experience", () => {
+  it("admits all 77 pilot exercises with the right kit and lifting experience", () => {
     const equipment = ownerExerciseEquipment.map(([id]) => id);
     const pilot = { equipment, experience: "comfortable" } as const;
     const all = ownerExerciseOptions("Full Gym", "gym", pilot);
+    expect(all).toHaveLength(77);
     expect(all.map(move => move.name)).toEqual(exercise3DOwnerVisuals.map(visual => visual.canonicalName));
     expect(ownerExerciseOptions("Full Gym", "gym")).toEqual([]);
     expect(ownerExerciseOptions("Full Gym", "gym", { experience: "comfortable", equipment: [] })
-      .map(move => move.name)).toEqual(["Reverse Crunch"]);
+      .map(move => move.name)).toEqual([
+        "Reverse Crunch", "Alternating Bodyweight Lateral Lunge", "Single-Leg Dumbbell Romanian Deadlift",
+        "Fire Hydrant", "Dumbbell Rear Delt Fly", "Dumbbell Shrug", "Bicycle Crunch", "Hollow Body Hold", "Open-Book Rotation", "90/90 Hip Switch"
+      ]);
     const beginner = ownerExerciseOptions("Full Gym", "gym", { ...pilot, experience: "new" });
     expect(beginner.length).toBeLessThan(all.length);
     expect(beginner.some(move => move.advanced)).toBe(false);
     const dumbbells = ownerExerciseOptions("Dumbbells at Gym", "gym", pilot);
     expect(dumbbells).toEqual(all.filter(move => move.kit.includes("dumbbells") || move.kit.includes("bodyweight")));
+  });
+
+  it("offers the new mobility exercises in easy owner sessions and gates cardio by equipment and skill", () => {
+    const ownerExercisePilot = { equipment: ["incline_treadmill", "treadmill", "jump_rope"], experience: "new" } as const;
+    const preview = { ...ownerExercisePilot, equipment: [...ownerExercisePilot.equipment] };
+    const choices = ownerExerciseOptions("Full Gym", "gym", preview).map(move => move.name);
+    expect(choices).toContain("Incline Treadmill Walk");
+    expect(choices).not.toContain("Treadmill Run");
+    expect(choices).not.toContain("Jump Rope");
+    expect(ownerExerciseOptions("Bodyweight", "hotel", { ...preview, experience: "comfortable" }).map(move => move.name))
+      .not.toContain("Jump Rope");
+    const workout = buildWorkoutBlueprint({ ...base, goal: "mobility", recentWorkouts: [], ownerExercisePilot: preview });
+    const candidates = workout.exercises.flatMap(move => [move, ...(move.alternatives ?? [])]).map(move => move.name);
+    expect(candidates).toContain("Open-Book Rotation");
   });
 
   it("uses eligible pilot movements in a workout without exceeding the selected time", () => {

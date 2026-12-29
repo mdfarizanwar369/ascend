@@ -6,7 +6,7 @@ import { OWNER_EXERCISE_PILOT_CATALOG } from "./ownerExercisePilotCatalog";
 type Pattern = "squat" | "hinge" | "push" | "pull" | "single_leg" | "accessory" | "core" | "cardio" | "mobility" | "balance";
 type Kit = "bodyweight" | "chair" | "low_step" | "dumbbells" | "bands" | "gym" | "route" | "park_bench" | "low_bar" | "pullup_bar" | "mat";
 type Goal = "fat_loss" | "muscle_gain" | "strength" | "general_fitness" | "recovery" | "mobility";
-type AccessoryTarget = "quads" | "hamstrings" | "glutes" | "chest" | "shoulders" | "rear_delts" | "biceps" | "triceps" | "calves" | "adductors";
+type AccessoryTarget = "quads" | "hamstrings" | "glutes" | "chest" | "shoulders" | "rear_delts" | "biceps" | "triceps" | "calves" | "adductors" | "tibialis" | "traps" | "lats";
 export type CatalogExercise = { name: string; pattern: Pattern; kit: Kit[]; reps?: string; duration?: string; note: string; advanced?: boolean; swapOnly?: boolean; requiresFloor?: boolean; requiresWall?: boolean; requiresSupport?: boolean; requiresRoomToTravel?: boolean; target?: AccessoryTarget };
 export type WorkoutHistoryRow = { metadata?: Record<string, unknown> | null; created_at?: string | Date | null };
 export type WorkoutBlueprint = {
@@ -491,7 +491,7 @@ export function buildWorkoutBlueprint(input: {
   const eligibleChoices = (pattern: Pattern) => catalog.filter(item => item.pattern === pattern
     && suitableForSetting(item, kit, input.location)
     && (!(conservative || gentle) || !item.advanced)
-    && (!gentle || !ownerNames.has(item.name))
+    && (!gentle || !ownerNames.has(item.name) || item.pattern === "mobility")
     && (!gentle || item.pattern !== "cardio" || !["Brisk Walk", "Walk Intervals", "Walk-Jog Intervals", "Rowing Machine"].includes(item.name)));
   const swapEligible = (item: CatalogExercise) =>
     !(["Pull-Up", "Hanging Knee Raise", "Barbell Back Squat", "Barbell Romanian Deadlift", "Barbell Bench Press"].includes(item.name) && !completedNames.has(key(item.name)))
@@ -648,12 +648,16 @@ export function buildWorkoutBlueprint(input: {
     }
     const longCardioEligible = (item: CatalogExercise) => primaryEligible(item)
       && (!gentle || !["Brisk Walk", "Walk Intervals", "Walk-Jog Intervals", "Rowing Machine"].includes(item.name));
-    const cardioLimit = (name: string) => name === "Stair Climber" ? 8 : input.location === "hotel" ? minutes === 20 ? 10 : minutes === 30 ? 16
+    const cardioLimit = (name: string) => {
+      const pilotMax = ownerNames.has(name) ? findExercise(name)?.duration?.match(/(\d+) min$/)?.[1] : undefined;
+      if (pilotMax) return Number(pilotMax);
+      return input.location === "hotel" ? minutes === 20 ? 10 : minutes === 30 ? 16
       : minutes === 60 && !gentle ? 18 : 15
       : ["March in Place", "Side Step Touch"].includes(name) ? minutes === 20 ? 10 : minutes === 30 ? 16 : 15
       : ["Walk-Jog Intervals", "Walk Intervals", "Rowing Machine"].includes(name)
         ? minutes === 20 ? 10 : minutes === 30 ? 15 : 20
         : minutes === 20 ? 10 : minutes === 30 ? 16 : minutes === 45 ? 25 : 35;
+    };
     const setCardioMinutes = (exercise: CoachWorkoutExercise, durationMinutes: number) => {
       exercise.duration = `${durationMinutes} min`;
       exercise.alternatives = exercise.alternatives?.filter(candidate => {

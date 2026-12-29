@@ -50,9 +50,10 @@ export function AdaptiveProgrammeSetupForm({ onStart, busy, ownerPilot = false }
             <option>Full Gym</option><option>Dumbbells at Gym</option>
           </select>
         </label>
-        <label className="text-sm text-zinc-300">Lifting experience
+        <label className="text-sm text-zinc-300">{setup.ownerExerciseEquipment === undefined ? "Lifting experience" : "Training experience"}
           <select className={field} value={setup.experience} onChange={event => update("experience", event.target.value as AdaptiveProgrammeSetup["experience"])}>
-            <option value="new">New to lifting</option><option value="comfortable">Comfortable with the basics</option>
+            <option value="new">{setup.ownerExerciseEquipment === undefined ? "New to lifting" : "New to these exercises"}</option>
+            <option value="comfortable">{setup.ownerExerciseEquipment === undefined ? "Comfortable with the basics" : "Comfortable with these exercises"}</option>
           </select>
         </label>
       </div>
