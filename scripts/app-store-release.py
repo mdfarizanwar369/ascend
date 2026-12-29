@@ -17,11 +17,22 @@ import jwt
 
 BUNDLE_ID = "fit.getascend.app"
 DEFAULT_VERSION = "1.8"
-RELEASE_BUILD = "237.1"
+APPROVED_BUILDS = {"1.8": "237.1", "1.9": "262.1"}
 ALLOWED_ACTIONS = {"inspect", "prepare", "submit"}
 RELEASABLE_STATES = {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}
 ACTIVE_REVIEW_STATES = {"READY_FOR_REVIEW", "WAITING_FOR_REVIEW", "IN_REVIEW"}
 PT_REVIEW_HEADER = "Ascend 1.8 cycle tracker and personal training"
+ZOE_REVIEW_HEADER = "Ascend 1.9 Coach Zoe exercise library"
+ZOE_RELEASE_NOTES = (
+    "Explore 206 exercises in Coach Zoe with Ascend illustrations and optional 3D demonstrations. "
+    "Use the expanded library in daily workouts and four-week programmes that fit your equipment and experience."
+)
+ZOE_REVIEW_NOTES = f"""{ZOE_REVIEW_HEADER}
+
+1. Sign in using the demo account in App Review Information.
+2. Open Coach Zoe, tap Exercise library and select Belt Squat. Tap Watch in 3D to preview the movement.
+3. In Coach Zoe, tap Generate Today's Workout or My Programme for a four-week programme. When setting up the workout or programme, choose your equipment and experience and turn on Include exercises from the expanded library. Plan generation uses the existing AI sharing consent prompt.
+"""
 
 
 def apple_error(method, path, error):
@@ -162,11 +173,11 @@ def create_version(client, app_id, source, version_string):
     return version
 
 
-def update_release_notes(client, version_id):
+def update_release_notes(client, version_id, version_string):
     localizations = client.get(f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations", limit=200)["data"]
     if not localizations:
         raise RuntimeError("The new App Store version did not inherit any localizations")
-    whats_new = os.environ.get("ASC_WHATS_NEW", "").strip()
+    whats_new = ZOE_RELEASE_NOTES if version_string == "1.9" else os.environ.get("ASC_WHATS_NEW", "").strip()
     if not whats_new:
         raise RuntimeError("ASC_WHATS_NEW is required for the new App Store version")
     for localization in localizations:
@@ -191,12 +202,15 @@ def attach_build(client, version_id, build_id):
     print("BUILD_ATTACHMENT", json.dumps({"buildId": build_id, "verified": True}))
 
 
-def update_review_notes(client, version_id):
+def update_review_notes(client, version_id, version_string):
     accounts = json.loads(os.environ["ASC_PT_REVIEW_ACCOUNTS"])
     if not all(accounts[role].get(field) for role in ("client", "trainer") for field in ("email", "password")):
         raise RuntimeError("Both protected App Review accounts are required")
     detail = client.get(f"/v1/appStoreVersions/{version_id}/appStoreReviewDetail")["data"]
-    previous = (detail.get("attributes", {}).get("notes") or "").split(PT_REVIEW_HEADER, 1)[0].rstrip()
+    previous = detail.get("attributes", {}).get("notes") or ""
+    if version_string == "1.9":
+        previous = previous.removeprefix(ZOE_REVIEW_NOTES.rstrip()).lstrip()
+    previous = previous.split(PT_REVIEW_HEADER, 1)[0].rstrip()
     extra = f"""{PT_REVIEW_HEADER}
 
 Additional demo client email: {accounts['client']['email']}
@@ -211,19 +225,33 @@ These demo accounts are paired within an isolated Ascend review gym. No purchase
 4. Apple Health, the cycle log, and the PT check-in are separate features. The cycle tracker does not read or write Apple Health.
 """
     notes = f"{previous}\n\n{extra}" if previous else extra
+    attributes = {"notes": notes}
+    if version_string == "1.9":
+        attributes.update({
+            "notes": f"{ZOE_REVIEW_NOTES.rstrip()}\n\n{notes}",
+            "demoAccountRequired": True,
+            "demoAccountName": accounts["client"]["email"],
+            "demoAccountPassword": accounts["client"]["password"],
+        })
     try:
         client.patch(f"/v1/appStoreReviewDetails/{detail['id']}", {
             "data": {
                 "type": "appStoreReviewDetails", "id": detail["id"],
-                "attributes": {"notes": notes},
+                "attributes": attributes,
             }
         })
     except RuntimeError:
         raise RuntimeError("App Store Connect rejected the protected review notes") from None
     confirmed = client.get(f"/v1/appStoreReviewDetails/{detail['id']}")["data"]
-    if PT_REVIEW_HEADER not in (confirmed.get("attributes", {}).get("notes") or ""):
+    confirmed_attributes = confirmed.get("attributes", {})
+    confirmed_notes = confirmed_attributes.get("notes") or ""
+    if PT_REVIEW_HEADER not in confirmed_notes:
         raise RuntimeError("Could not verify the App Review notes")
     print("PT_REVIEW_NOTES_VERIFIED")
+    if version_string == "1.9":
+        if ZOE_REVIEW_HEADER not in confirmed_notes or not confirmed_attributes.get("demoAccountRequired"):
+            raise RuntimeError("Could not verify the Coach Zoe App Review information")
+        print("ZOE_REVIEW_NOTES_VERIFIED")
 
 
 def inspect_version_readiness(client, version):
@@ -334,10 +362,11 @@ def main():
         raise RuntimeError(f"Unsupported App Store action: {action}")
     version_string = os.environ.get("ASC_VERSION_STRING", DEFAULT_VERSION).strip()
     build_number = os.environ["ASC_BUILD_NUMBER"].strip()
-    if version_string != DEFAULT_VERSION:
-        raise RuntimeError(f"This release automation is restricted to Ascend iOS {DEFAULT_VERSION}")
-    if build_number != RELEASE_BUILD:
-        raise RuntimeError(f"This release is restricted to the approved build {RELEASE_BUILD}")
+    approved_build = APPROVED_BUILDS.get(version_string)
+    if approved_build is None:
+        raise RuntimeError("No approved App Store build is configured for this iOS version")
+    if build_number != approved_build:
+        raise RuntimeError(f"Ascend iOS {version_string} is restricted to the approved build {approved_build}")
 
     client = AppStoreConnect()
     app = get_app(client)
@@ -345,10 +374,10 @@ def main():
     versions = list_versions(client, app["id"])
     targets = [item for item in versions if item.get("attributes", {}).get("versionString") == version_string]
     if len(targets) > 1:
-        raise RuntimeError(f"More than one iOS {DEFAULT_VERSION} App Store version exists")
+        raise RuntimeError(f"More than one iOS {version_string} App Store version exists")
 
     target = targets[0] if targets else None
-    if action in {"prepare", "submit"} and not target:
+    if action == "prepare" and not target:
         sources = [item for item in versions if version_summary(item)["state"] in {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}]
         if not sources:
             raise RuntimeError("No live App Store version is available to transfer metadata from")
@@ -356,6 +385,8 @@ def main():
         target = create_version(client, app["id"], source, version_string)
 
     if not target:
+        if action == "submit":
+            raise RuntimeError(f"Prepare iOS {version_string} before submitting it")
         print("TARGET_VERSION", json.dumps({"version": version_string, "exists": False}))
         return
 
@@ -368,16 +399,16 @@ def main():
             client.patch(f"/v1/appStoreVersions/{target['id']}", {"data": {
                 "type": "appStoreVersions", "id": target["id"], "attributes": {"releaseType": "MANUAL"},
             }})
-        update_release_notes(client, target["id"])
+        update_release_notes(client, target["id"], version_string)
         attach_build(client, target["id"], build["id"])
-        update_review_notes(client, target["id"])
+        update_review_notes(client, target["id"], version_string)
         target = client.get(f"/v1/appStoreVersions/{target['id']}")["data"]
         print("PREPARED_VERSION", json.dumps(version_summary(target), sort_keys=True))
 
     readiness = inspect_version_readiness(client, target)
     if readiness["attachedBuildId"] != build["id"]:
         if action == "submit":
-            raise RuntimeError(f"The exact requested build is not attached to iOS {DEFAULT_VERSION}")
+            raise RuntimeError(f"The exact requested build is not attached to iOS {version_string}")
     if action == "submit":
         if version_summary(target)["releaseType"] != "MANUAL":
             raise RuntimeError("The App Store version is not configured for manual release")

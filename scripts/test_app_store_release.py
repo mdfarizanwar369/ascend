@@ -4,6 +4,7 @@ import contextlib
 import copy
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import unittest
@@ -165,7 +166,8 @@ class BuildSelectionTests(ReleaseTestCase):
 class MainActionBoundaryTests(ReleaseTestCase):
     def test_unapproved_version_or_build_fails_before_client_construction(self):
         for override in ({"ASC_VERSION_STRING": "1.5"}, {"ASC_BUILD_NUMBER": "214.1"},
-                         {"ASC_VERSION_STRING": "1.7"}, {"ASC_BUILD_NUMBER": "237.2"}):
+                         {"ASC_VERSION_STRING": "1.7"}, {"ASC_BUILD_NUMBER": "237.2"},
+                         {"ASC_VERSION_STRING": "1.9"}, {"ASC_BUILD_NUMBER": "262.1"}):
             with self.subTest(override=override):
                 with patch.dict(os.environ, {
                     "ASC_KEY_ID": "key", "ASC_ISSUER_ID": "issuer", "ASC_PRIVATE_KEY_BASE64": "not-a-key",
@@ -184,6 +186,20 @@ class MainActionBoundaryTests(ReleaseTestCase):
     def test_inspect_existing_version_is_read_only_even_with_other_attached_build(self):
         client = release_client(attached="another-build")
         self.invoke_main(client)
+        self.assertEqual(client.mutations, [])
+
+    def test_inspect_accepts_approved_zoe_build(self):
+        client = release_client(target=version(number="1.9"))
+        client.reads["/v1/builds"]["data"][0]["attributes"]["version"] = "262.1"
+        client.reads[f"/v1/builds/{BUILD}/preReleaseVersion"]["data"]["attributes"]["version"] = "1.9"
+        self.invoke_main(client, ASC_VERSION_STRING="1.9", ASC_BUILD_NUMBER="262.1")
+        self.assertIn('"buildNumber": "262.1"', self.output.getvalue())
+        self.assertEqual(client.mutations, [])
+
+    def test_submit_missing_version_never_creates_it(self):
+        client = release_client(target=False)
+        with self.assertRaisesRegex(RuntimeError, "before submitting"):
+            self.invoke_main(client, ASC_APP_STORE_ACTION="submit")
         self.assertEqual(client.mutations, [])
 
     def test_submit_wrong_or_missing_attached_build_never_mutates(self):
@@ -216,6 +232,35 @@ class MainActionBoundaryTests(ReleaseTestCase):
             self.invoke_main(client, ASC_APP_STORE_ACTION="submit")
         self.assertNotIn("ALREADY_SUBMITTED", self.output.getvalue())
         self.assertEqual(client.mutations, [])
+
+
+class ReviewInformationTests(ReleaseTestCase):
+    def test_zoe_review_information_keeps_existing_notes_and_is_safe_to_retry(self):
+        detail_path = "/v1/appStoreReviewDetails/review-detail"
+        version_path = f"/v1/appStoreVersions/{VERSION}/appStoreReviewDetail"
+        details = {
+            "data": {"id": "review-detail", "attributes": {"notes": "Existing review details."}},
+        }
+        accounts = {
+            "client": {"email": "client@example.invalid", "password": "fictional-client-password"},
+            "trainer": {"email": "trainer@example.invalid", "password": "fictional-trainer-password"},
+        }
+        client = FakeClient({version_path: details, detail_path: details})
+
+        def save_details(path, payload):
+            self.assertEqual(path, detail_path)
+            details["data"]["attributes"] = payload["data"]["attributes"]
+
+        with patch.dict(os.environ, {"ASC_PT_REVIEW_ACCOUNTS": json.dumps(accounts)}), patch.object(client, "patch", side_effect=save_details):
+            release.update_review_notes(client, VERSION, "1.9")
+            release.update_review_notes(client, VERSION, "1.9")
+
+        attributes = details["data"]["attributes"]
+        self.assertEqual(attributes["notes"].count(release.ZOE_REVIEW_HEADER), 1)
+        self.assertIn("Existing review details.", attributes["notes"])
+        self.assertTrue(attributes["demoAccountRequired"])
+        self.assertEqual(attributes["demoAccountName"], accounts["client"]["email"])
+        self.assertNotIn(accounts["client"]["password"], self.output.getvalue())
 
 
 class ReviewSubmissionTests(ReleaseTestCase):
