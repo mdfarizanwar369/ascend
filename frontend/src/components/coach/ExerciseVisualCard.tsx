@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import type { ExerciseVisual } from "@ascend/shared";
 import { recordWorkoutVisualEvent } from "@/lib/ascendApi";
-import { Exercise3DPlayer, type Exercise3DId, type Exercise3DState } from "./Exercise3DPlayer";
+import { prepareExercise3D, type Exercise3DId } from "@/lib/exercise3DAssets";
+import { Exercise3DPlayer, type Exercise3DState } from "./Exercise3DPlayer";
 
 type Props = { exercise: ExerciseVisual; variationOf?: string; reportingEnabled?: boolean; exercise3D?: Exercise3DId };
 
@@ -13,8 +14,20 @@ export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = t
   const [reported, setReported] = useState(false);
   const [state3D, setState3D] = useState<Exercise3DState>("closed");
   const failureReported = useRef(false);
+  const watchButton = useRef<HTMLButtonElement>(null);
   const show3D = Boolean(exercise3D) && state3D === "ready";
   const loading3D = Boolean(exercise3D) && state3D === "loading";
+
+  useEffect(() => {
+    if (!exercise3D || !watchButton.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      void prepareExercise3D(exercise3D).catch(() => undefined);
+    }, { rootMargin: "160px" });
+    observer.observe(watchButton.current);
+    return () => observer.disconnect();
+  }, [exercise3D]);
 
   function handleError() {
     setFailed(true);
@@ -47,7 +60,7 @@ export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = t
       {exercise3D ? <div className="mt-2">
         {loading3D ? <p role="status" className="text-xs text-zinc-400">Loading 3D demo…</p> : null}
         {state3D === "unavailable" ? <p role="status" className="text-xs text-zinc-400">3D demo unavailable. {failed ? "Follow the instructions below." : "Showing the illustrations."}</p> : null}
-        <button type="button" className="min-h-11 rounded-lg border border-line px-3 text-xs font-semibold text-zinc-100" onClick={() => setState3D(show3D || loading3D ? "closed" : "loading")}>
+        <button ref={watchButton} type="button" className="min-h-11 rounded-lg border border-line px-3 text-xs font-semibold text-zinc-100" onClick={() => setState3D(show3D || loading3D ? "closed" : "loading")}>
           {show3D ? "Show illustrations" : loading3D ? "Cancel 3D" : state3D === "unavailable" ? "Retry 3D" : "Watch in 3D"}
         </button>
       </div> : null}

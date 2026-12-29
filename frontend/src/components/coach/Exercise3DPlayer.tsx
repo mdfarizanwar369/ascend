@@ -3,11 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ExercisePlayer, Sex } from "@/vendor/talktofit";
 import pilotCatalog from "@/vendor/talktofit/pilotCatalog.json";
+import { exercise3DAssetRoot, exercise3DLibrary, prepareExercise3D, type Exercise3DId } from "@/lib/exercise3DAssets";
 
-export type Exercise3DId = keyof typeof pilotCatalog;
 export type Exercise3DState = "closed" | "loading" | "ready" | "unavailable";
 
-const assets = "/exercise-visuals/talktofit-v2.2.4";
 const button = "min-h-11 rounded-lg border border-line px-3 text-xs font-semibold text-zinc-100";
 const select = "min-h-11 w-full min-w-0 rounded-lg border border-line bg-ink px-2 text-sm text-zinc-100";
 
@@ -37,9 +36,9 @@ export function Exercise3DPlayer({ id, name, ready, onStateChange }: {
 
     const load = async () => {
       try {
-        const { ExercisePlayer } = await import("@/vendor/talktofit");
+        const { ExercisePlayer } = await prepareExercise3D(id, body);
         if (!active) return;
-        player = new ExercisePlayer(canvas, { data: assets, background: 0xe8edf2 });
+        player = new ExercisePlayer(canvas, { library: exercise3DLibrary, background: 0xe8edf2 });
         playerRef.current = player;
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (reduceMotion || document.hidden) player.pause();
@@ -113,9 +112,9 @@ export function Exercise3DPlayer({ id, name, ready, onStateChange }: {
         </select>
       </label>
       <p className="flex flex-wrap gap-x-2 text-xs text-zinc-400">
-        <a className="underline" href={`${assets}/TALKTOFIT-LICENSE.txt`} target="_blank" rel="noreferrer">TalktoFit MIT license</a>
-        <a className="underline" href={`${assets}/GYM3D-LICENSE.txt`} target="_blank" rel="noreferrer">gym3d MIT license</a>
-        <a className="underline" href={`${assets}/THREE-LICENSE.txt`} target="_blank" rel="noreferrer">Three.js MIT license</a>
+        <a className="underline" href={`${exercise3DAssetRoot}/TALKTOFIT-LICENSE.txt`} target="_blank" rel="noreferrer">TalktoFit MIT license</a>
+        <a className="underline" href={`${exercise3DAssetRoot}/GYM3D-LICENSE.txt`} target="_blank" rel="noreferrer">gym3d MIT license</a>
+        <a className="underline" href={`${exercise3DAssetRoot}/THREE-LICENSE.txt`} target="_blank" rel="noreferrer">Three.js MIT license</a>
       </p>
     </div>
   );
