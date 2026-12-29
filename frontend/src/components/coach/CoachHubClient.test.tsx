@@ -99,6 +99,21 @@ describe("3D exercise owner pilot", () => {
     expect(screen.queryByRole("button", { name: "Watch in 3D" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Test 3D exercises" })).not.toBeInTheDocument();
   });
+
+  it("adds a matched machine demo to an older workout without replacing illustrations for broader labels", async () => {
+    mocks.profile.mockResolvedValue({ user: { is_platform_owner: true } });
+    mocks.today.mockResolvedValue({ dailyWorkout: {
+      ...daily,
+      workout: { ...daily.workout, exercises: [{ name: "Leg Extension", sets: 2, reps: "8" }, { name: "Leg Press", sets: 2, reps: "10" }] }
+    } });
+    render(<CoachHubClient openWorkout />);
+
+    await screen.findByRole("button", { name: "Test 3D exercises" });
+    expect(await screen.findByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
+    const legPress = screen.getAllByRole("button", { name: /Leg Press/ }).find(button => button.hasAttribute("aria-expanded"))!;
+    fireEvent.click(legPress);
+    expect(screen.queryByRole("button", { name: "Watch in 3D" })).not.toBeInTheDocument();
+  });
 });
 
 describe("adaptive Zoe member pilot", () => {
