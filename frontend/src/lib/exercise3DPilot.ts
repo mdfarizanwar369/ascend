@@ -1,5 +1,6 @@
 import { normalizeExerciseVisualName, PILOT_EXERCISE_VISUALS } from "@ascend/shared";
 import type { Exercise3DId } from "@/lib/exercise3DAssets";
+import { exercise3DOwnerVisuals } from "./exercise3DOwnerVisuals";
 
 // Match Ascend's reviewed movement and equipment to TalktoFit's pinned clip IDs.
 const clipsByVisualId: Partial<Record<string, Exercise3DId>> = {
@@ -134,11 +135,25 @@ const clipsByVisualId: Partial<Record<string, Exercise3DId>> = {
   "kneeling-push-up-hold": "ascend-v1-kneeling-push-up-hold",
   "standing-band-hammer-curl": "ascend-v1-standing-band-hammer-curl",
   "standing-band-triceps-kickback": "ascend-v1-standing-band-triceps-kickback",
+  "dumbbell-incline-bench-press": "dumbbell-incline-bench-press",
+  "dumbbell-bulgarian-split-squat": "dumbbell-bulgarian-split-squat",
+  "conventional-barbell-deadlift": "barbell-deadlift",
+  "barbell-hip-thrust": "barbell-hip-thrust",
+  "chin-up": "chin-ups",
+  "cable-rope-triceps-pushdown": "cable-rope-pushdown",
 };
 
-const visualsById = new Map(PILOT_EXERCISE_VISUALS.map(visual => [visual.id, visual]));
+export const exercise3DPilotVisuals = [...PILOT_EXERCISE_VISUALS, ...exercise3DOwnerVisuals].filter(visual => clipsByVisualId[visual.id]);
+const visualsById = new Map(exercise3DPilotVisuals.map(visual => [visual.id, visual]));
 
-export const exercise3DPilotVisuals = PILOT_EXERCISE_VISUALS.filter(visual => clipsByVisualId[visual.id]);
+function matchesExerciseName(name: string, visual: (typeof exercise3DPilotVisuals)[number]) {
+  const key = normalizeExerciseVisualName(name);
+  return [visual.canonicalName, ...visual.aliases].some(label => normalizeExerciseVisualName(label) === key);
+}
+
+export function resolveOwnerExercise3DVisual(name: string) {
+  return exercise3DOwnerVisuals.find(visual => matchesExerciseName(name, visual));
+}
 
 export function resolveExercise3D(name: string, visualId: string): Exercise3DId | undefined {
   const clip = clipsByVisualId[visualId];
@@ -149,5 +164,5 @@ export function resolveExercise3D(name: string, visualId: string): Exercise3DId 
 
   // Older workouts can use a similar illustration for a broader label. 3D
   // requires a canonical exercise name or an alias reviewed for that movement.
-  if ([visual.canonicalName, ...visual.aliases].some(label => normalizeExerciseVisualName(label) === key)) return clip;
+  if (matchesExerciseName(name, visual)) return clip;
 }

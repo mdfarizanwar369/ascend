@@ -4016,5 +4016,251 @@
         "equipment": []
       }
     }
+  },
+  "dumbbell-incline-bench-press": {
+    "muscleWeights": [
+      0.9,
+      0.8,
+      0.6
+    ],
+    "mistakes": [
+      {
+        "id": "flare",
+        "label": "Elbows flare out",
+        "region": "elbows"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way down",
+        "region": "chest"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-30"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-30"
+        ]
+      }
+    }
+  },
+  "dumbbell-bulgarian-split-squat": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.45,
+      0.4,
+      0.3,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "lean",
+        "label": "Torso tips over the front leg",
+        "region": "torso"
+      },
+      {
+        "id": "half",
+        "label": "Back knee stays too high",
+        "region": "knees"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell",
+          "set-f3863c4833b2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell",
+          "set-87ede8396343"
+        ]
+      }
+    }
+  },
+  "barbell-deadlift": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.75,
+      0.6,
+      0.45,
+      0.4,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      },
+      {
+        "id": "squat",
+        "label": "Hips start too low",
+        "region": "hips"
+      },
+      {
+        "id": "over",
+        "label": "Leaning back at the top",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "bar-heavy"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "bar-heavy"
+        ]
+      }
+    }
+  },
+  "barbell-hip-thrust": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.3,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Hips stop too low",
+        "region": "hips"
+      },
+      {
+        "id": "arch",
+        "label": "Lower back arches",
+        "region": "back"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "bar-heavy",
+          "set-5e4bc2c22910"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "bar-heavy",
+          "set-46d3f7ce128e"
+        ]
+      }
+    }
+  },
+  "chin-ups": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.7,
+      0.5,
+      0.2
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Chin stays below the bar",
+        "region": "elbows"
+      },
+      {
+        "id": "kick",
+        "label": "Legs kick to help",
+        "region": "hips"
+      },
+      {
+        "id": "neck",
+        "label": "Chin reaches for the bar",
+        "region": "neck"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-03ea6010198c"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-703c79fd5d9b"
+        ]
+      }
+    }
+  },
+  "cable-rope-pushdown": {
+    "muscleWeights": [
+      1.0,
+      0.25
+    ],
+    "mistakes": [
+      {
+        "id": "drift",
+        "label": "Elbows drift forward",
+        "region": "elbows"
+      },
+      {
+        "id": "lean",
+        "label": "Leaning on the weight",
+        "region": "torso"
+      },
+      {
+        "id": "half",
+        "label": "Arms do not straighten",
+        "region": "elbows"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-1e16d10dc7b5",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-821b5e8d69bf",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      }
+    }
   }
 }

@@ -1,9 +1,10 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { PILOT_EXERCISE_VISUALS } from "@ascend/shared";
+import { PILOT_EXERCISE_VISUALS, resolveExerciseVisual, resolveV2WorkoutExerciseVisual } from "@ascend/shared";
 import { expect, it } from "vitest";
 import { exercise3DAssetRoot } from "@/lib/exercise3DAssets";
-import { exercise3DPilotVisuals, resolveExercise3D } from "@/lib/exercise3DPilot";
+import { exercise3DOwnerVisuals } from "@/lib/exercise3DOwnerVisuals";
+import { exercise3DPilotVisuals, resolveExercise3D, resolveOwnerExercise3DVisual } from "@/lib/exercise3DPilot";
 import { Asset, readClip, type RigHeader } from "@/vendor/talktofit/asset";
 import pilotCatalog from "@/vendor/talktofit/pilotCatalog.json";
 import { Skin } from "@/vendor/talktofit/skin";
@@ -14,9 +15,25 @@ const readBytes = (filename: string) => Uint8Array.from(readFileSync(path.join(a
 
 it("provides a distinct clip for each mapped Ascend movement and its reviewed wide-grip variant", () => {
   const canonicalClips = exercise3DPilotVisuals.map(visual => resolveExercise3D(visual.canonicalName, visual.id));
-  expect(exercise3DPilotVisuals.map(visual => visual.id)).toEqual(PILOT_EXERCISE_VISUALS.map(visual => visual.id));
+  expect(exercise3DPilotVisuals.map(visual => visual.id)).toEqual(
+    [...PILOT_EXERCISE_VISUALS, ...exercise3DOwnerVisuals].map(visual => visual.id),
+  );
   expect(canonicalClips.filter(clip => clip?.startsWith("ascend-v1-"))).toHaveLength(58);
   expect(new Set([...canonicalClips, "wide-grip-lat-pulldown"])).toEqual(new Set(Object.keys(pilotCatalog)));
+});
+
+it.each(exercise3DOwnerVisuals)("keeps $canonicalName and its poster in the owner pilot", visual => {
+  for (const name of [visual.canonicalName, ...visual.aliases]) {
+    expect(resolveExerciseVisual(name).status).not.toBe("resolved");
+    expect(resolveV2WorkoutExerciseVisual(name).status).not.toBe("resolved");
+    expect(resolveOwnerExercise3DVisual(name)).toBe(visual);
+    expect(resolveExercise3D(name, visual.id)).toBeDefined();
+  }
+  expect(visual.images.kind).toBe("single");
+  if (visual.images.kind === "single") {
+    const bytes = readBytes(visual.images.main.slice(exercise3DAssetRoot.length + 1));
+    expect(Buffer.from(bytes).toString("ascii", 8, 12)).toBe("WEBP");
+  }
 });
 
 it.each(Object.entries(pilotCatalog))("ships complete, playable assets for both %s models", (exercise, entry) => {

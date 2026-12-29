@@ -1,0 +1,73 @@
+import type { ExerciseVisual } from "@ascend/shared";
+import { exercise3DAssetRoot } from "./exercise3DAssets";
+
+const poster = (clip: string) => ({ kind: "single" as const, main: `${exercise3DAssetRoot}/posters/${clip}.webp` });
+
+export const exercise3DOwnerVisuals: readonly ExerciseVisual[] = [
+  {
+    id: "dumbbell-incline-bench-press",
+    canonicalName: "Dumbbell Incline Bench Press",
+    aliases: ["Incline Dumbbell Bench Press", "Incline Dumbbell Press", "Incline DB Bench Press", "Dumbbell Incline Press"],
+    equipment: "Two dumbbells and an adjustable bench",
+    movementPattern: "Incline press",
+    targetMuscles: "Upper chest, front shoulders and triceps",
+    images: poster("dumbbell-incline-bench-press"),
+    instructions: "Set the bench to a low incline with your feet planted. Lower the dumbbells to either side of your upper chest, then press them up with control.",
+    cue: "Keep your wrists over your elbows and your shoulders supported by the bench."
+  },
+  {
+    id: "dumbbell-bulgarian-split-squat",
+    canonicalName: "Dumbbell Bulgarian Split Squat",
+    aliases: ["Dumbbell Bulgarian Split Squats", "DB Bulgarian Split Squat", "Dumbbell Rear-Foot-Elevated Split Squat", "Dumbbell Rear Foot Elevated Split Squat"],
+    equipment: "Two dumbbells and a stable bench",
+    movementPattern: "Rear-foot-elevated split squat",
+    targetMuscles: "Quads and glutes",
+    images: poster("dumbbell-bulgarian-split-squat"),
+    instructions: "Hold the dumbbells at your sides and place one foot on the bench behind you. Bend your front knee to lower under control, then press through your front foot to stand. Repeat on the other side.",
+    cue: "Keep your front foot planted and your knee tracking in the direction of your toes."
+  },
+  {
+    id: "conventional-barbell-deadlift",
+    canonicalName: "Conventional Barbell Deadlift",
+    aliases: ["Barbell Deadlift", "Conventional Deadlift", "Conventional Barbell Deadlifts"],
+    equipment: "Barbell and plates",
+    movementPattern: "Deadlift from the floor",
+    targetMuscles: "Glutes, hamstrings, quads and back",
+    images: poster("barbell-deadlift"),
+    instructions: "Start with the bar over your midfoot. Hinge at the hips, bend your knees, grip the bar and brace. Stand up with the bar close to your legs, then lower it back to the floor with control.",
+    cue: "Finish standing tall with your ribs over your hips."
+  },
+  {
+    id: "barbell-hip-thrust",
+    canonicalName: "Barbell Hip Thrust",
+    aliases: ["Barbell Hip Thrusts"],
+    equipment: "Barbell, bar pad and stable bench",
+    movementPattern: "Bench-supported hip extension",
+    targetMuscles: "Glutes and hamstrings",
+    images: poster("barbell-hip-thrust"),
+    instructions: "Rest your upper back against the bench and position a padded bar over your hip crease. With feet flat, drive through your feet to lift your hips, pause, then lower with control.",
+    cue: "Keep your ribs down and finish with your shoulders, hips and knees in line."
+  },
+  {
+    id: "chin-up",
+    canonicalName: "Chin-Up",
+    aliases: ["Chin-Ups", "Chin Up", "Chin Ups", "Underhand Pull-Up", "Underhand Pull-Ups"],
+    equipment: "Fixed pull-up bar",
+    movementPattern: "Underhand vertical pull",
+    targetMuscles: "Lats, biceps and upper back",
+    images: poster("chin-ups"),
+    instructions: "Grip the bar with your palms facing you. Pull until your chin clears the bar, then lower slowly until your arms are long.",
+    cue: "Keep your legs quiet and your neck neutral."
+  },
+  {
+    id: "cable-rope-triceps-pushdown",
+    canonicalName: "Cable Rope Triceps Pushdown",
+    aliases: ["Cable Rope Pushdown", "Cable Rope Tricep Pushdown", "Rope Triceps Pushdown", "Rope Tricep Pushdown", "Rope Pushdown"],
+    equipment: "High cable pulley and rope attachment",
+    movementPattern: "Cable elbow extension",
+    targetMuscles: "Triceps",
+    images: poster("cable-rope-pushdown"),
+    instructions: "Hold both ends of the rope with your elbows bent and close to your sides. Straighten your arms down, then allow your elbows to bend as the rope returns.",
+    cue: "Keep your upper arms still and your torso steady."
+  }
+];
