@@ -1665,7 +1665,7 @@ export function swapTodayWorkoutExercise(workoutCompletionKey: string, exerciseI
 }
 
 export function getWorkoutVisualAccess() {
-  return authed<{ enabled: boolean; workoutEngineV2Enabled: boolean; planLoggingPilotEnabled: boolean; beginnerProgrammePilotEnabled?: boolean; canReadAdaptiveProgramme?: boolean }>("/ai/workout/visual-access");
+  return authed<{ enabled: boolean; workoutEngineV2Enabled: boolean; planLoggingPilotEnabled: boolean; exerciseLibraryEnabled?: boolean; beginnerProgrammePilotEnabled?: boolean; canReadAdaptiveProgramme?: boolean }>("/ai/workout/visual-access");
 }
 
 export function getBeginnerProgramme() {

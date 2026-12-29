@@ -4,7 +4,7 @@ import { useState } from "react";
 import { exercise3DPilotVisuals, resolveExercise3D } from "@/lib/exercise3DPilot";
 import { ExerciseVisualCard } from "./ExerciseVisualCard";
 
-export function Exercise3DPilotPreview() {
+export function Exercise3DPilotPreview({ ownerPreview = true }: { ownerPreview?: boolean }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(exercise3DPilotVisuals[0].id);
@@ -13,9 +13,9 @@ export function Exercise3DPilotPreview() {
   const exercise = matches.find(visual => visual.id === selected);
 
   return (
-    <section aria-label="3D exercise pilot" className="rounded-2xl border border-line bg-surface p-3">
+    <section aria-label={ownerPreview ? "3D exercise pilot" : "Exercise library"} className="rounded-2xl border border-line bg-surface p-3">
       <button type="button" aria-expanded={open} className="min-h-11 w-full text-left text-sm font-semibold text-zinc-100" onClick={() => setOpen(!open)}>
-        Test 3D exercises
+        {ownerPreview ? "Test 3D exercises" : "Exercise library"}
       </button>
       {open ? <>
         <label className="block text-xs text-zinc-300">

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BeginnerProgrammeSummary, DailyWorkout } from "@/lib/ascendApi";
 import { writeWorkoutSessionDraft } from "@/lib/workoutSessionDraft";
 
-const mocks = vi.hoisted(() => ({ send: vi.fn(), feedback: vi.fn(), ios: true, visuals: false, workoutV2: false, pilot: false, programmeEnabled: false, programme: vi.fn(), updateProgramme: vi.fn(), today: vi.fn(), generate: vi.fn(), save: vi.fn(), swap: vi.fn(), dismiss: vi.fn(), persistence: vi.fn(), profile: vi.fn() }));
+const mocks = vi.hoisted(() => ({ send: vi.fn(), feedback: vi.fn(), ios: true, visuals: false, workoutV2: false, pilot: false, exerciseLibrary: false, programmeEnabled: false, programme: vi.fn(), updateProgramme: vi.fn(), today: vi.fn(), generate: vi.fn(), save: vi.fn(), swap: vi.fn(), dismiss: vi.fn(), persistence: vi.fn(), profile: vi.fn() }));
 vi.mock("@/lib/appEdition", () => ({ useIosFreeEdition: () => mocks.ios, useIosApp: () => mocks.ios }));
 vi.mock("@/components/BackButton", () => ({ BackButton: () => null }));
 vi.mock("@/components/ExperienceVisuals", () => ({ ZoeAvatar: () => null, StaggerItem: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -21,7 +21,7 @@ vi.mock("@/lib/ascendApi", () => ({
   sendCoachMessage: mocks.send,
   getMe: mocks.profile,
   getTodayWorkout: mocks.today, generateTodayWorkout: mocks.generate, saveCompletedWorkout: mocks.save, swapTodayWorkoutExercise: mocks.swap, dismissTodayWorkout: mocks.dismiss,
-  getWorkoutVisualAccess: async () => ({ enabled: mocks.visuals, workoutEngineV2Enabled: mocks.workoutV2, planLoggingPilotEnabled: mocks.pilot, beginnerProgrammePilotEnabled: mocks.programmeEnabled }),
+  getWorkoutVisualAccess: async () => ({ enabled: mocks.visuals, workoutEngineV2Enabled: mocks.workoutV2, planLoggingPilotEnabled: mocks.pilot, exerciseLibraryEnabled: mocks.exerciseLibrary, beginnerProgrammePilotEnabled: mocks.programmeEnabled }),
   getBeginnerProgramme: mocks.programme, updateBeginnerProgramme: mocks.updateProgramme,
   recordWorkoutVisualEvent: vi.fn().mockResolvedValue(undefined),
   getCoachPresence: async () => ({ latest: null }), getMyStreak: async () => ({ streak: { current: 0 } }),
@@ -41,7 +41,7 @@ const daily: DailyWorkout = {
 };
 beforeEach(() => {
   window.localStorage.clear();
-  vi.clearAllMocks(); mocks.ios = true; mocks.visuals = false; mocks.workoutV2 = false; mocks.pilot = false; mocks.programmeEnabled = false;
+  vi.clearAllMocks(); mocks.ios = true; mocks.visuals = false; mocks.workoutV2 = false; mocks.pilot = false; mocks.exerciseLibrary = false; mocks.programmeEnabled = false;
   mocks.persistence.mockResolvedValue(undefined);
   mocks.profile.mockResolvedValue({ user: { is_platform_owner: false } });
   mocks.today.mockResolvedValue({ dailyWorkout: null });
@@ -77,7 +77,7 @@ describe("3D exercise owner pilot", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Gym" }));
     fireEvent.click(screen.getByRole("button", { name: "45 minutes" }));
     fireEvent.click(screen.getByRole("button", { name: "Strength" }));
-    const label = "Include new exercises in the owner pilot";
+    const label = "Include exercises from the expanded library";
     if (owner) {
       fireEvent.click(await screen.findByLabelText(label));
       fireEvent.change(screen.getByLabelText("Training experience"), { target: { value: "comfortable" } });
@@ -93,6 +93,24 @@ describe("3D exercise owner pilot", () => {
       location: "gym", goal: "strength", equipment: "Full Gym", timeAvailable: "45",
       ...(owner ? { ownerExercisePilot: { equipment: ["barbell", "belt_squat"], experience: "comfortable" } } : {})
     });
+  });
+
+  it("lets a member on the new iPhone build browse an exercise and set up a programme", async () => {
+    mocks.exerciseLibrary = true;
+    mocks.programmeEnabled = true;
+    mocks.programme.mockResolvedValue({ available: true, adaptiveAvailable: true, programme: null });
+    mocks.updateProgramme.mockResolvedValue({ available: true, adaptiveAvailable: true, programme: routine });
+    render(<CoachHubClient />);
+    fireEvent.click(await screen.findByRole("button", { name: "Exercise library" }));
+    const library = screen.getByRole("region", { name: "Exercise library" });
+    fireEvent.change(within(library).getByRole("searchbox", { name: "Search exercises" }), { target: { value: "belt squat" } });
+    fireEvent.change(within(library).getByRole("combobox", { name: "Exercise" }), { target: { value: "belt-squat" } });
+    expect(within(library).getByText("Original Ascend exercise visual")).toBeInTheDocument();
+    expect(within(library).getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
+    const programme = await screen.findByRole("form", { name: "My Programme setup" });
+    fireEvent.click(within(programme).getByLabelText("Include exercises from the expanded library"));
+    fireEvent.click(within(programme).getByRole("button", { name: "Build my programme" }));
+    await waitFor(() => expect(mocks.updateProgramme).toHaveBeenCalledWith("start", expect.objectContaining({ ownerExerciseEquipment: [] })));
   });
 
   it("shows 3D in the workout and lets the verified platform owner browse additional demos", async () => {
@@ -211,7 +229,7 @@ describe("adaptive Zoe member pilot", () => {
         caloriesLabel: "Estimated", coachMessage: "Saved", momentumEarned: 1 }, debrief: null });
     render(<CoachHubClient />);
     fireEvent.change(await screen.findByLabelText("Training goal"), { target: { value: "strength" } });
-    expect(screen.queryByLabelText("Include new exercises in the owner pilot")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Include exercises from the expanded library")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Gym visits per week")).toHaveValue("4");
     fireEvent.click(screen.getByRole("button", { name: "Build my programme" }));
     await waitFor(() => expect(mocks.updateProgramme).toHaveBeenCalledWith("start", expect.objectContaining({ goal: "strength", sessionsPerWeek: 4 })));

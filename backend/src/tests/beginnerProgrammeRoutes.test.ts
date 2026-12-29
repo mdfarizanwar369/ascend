@@ -107,7 +107,8 @@ describe("owner-only beginner programme route boundaries", () => {
   beforeAll(async () => {
     const { aiRouter } = await import("../routes/ai");
     const { logsRouter } = await import("../routes/logs");
-    const app = express(); app.use(express.json()); app.use(aiRouter); app.use(logsRouter); app.use(errorHandler);
+    const { appEditionMiddleware } = await import("../services/appEdition");
+    const app = express(); app.use(express.json()); app.use(appEditionMiddleware); app.use(aiRouter); app.use(logsRouter); app.use(errorHandler);
     const server = app.listen(0);
     await new Promise<void>(resolve => server.once("listening", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -156,6 +157,25 @@ describe("owner-only beginner programme route boundaries", () => {
       })
     });
   }
+
+  it("offers the library and programme setup to a member on the 1.9 iPhone build", async () => {
+    mocks.adaptiveFlag = true;
+    mocks.workoutV2 = false;
+    const nativeAgent = "AscendIOS/6 AscendSubscriptions/1 AscendCycle/1 Capacitor";
+    const headers = { "User-Agent": "AscendZoeLibrary/1 " + nativeAgent };
+    const access = await fetch(`${base}/ai/workout/visual-access`, { headers });
+    expect(await access.json()).toMatchObject({
+      exerciseLibraryEnabled: true, beginnerProgrammePilotEnabled: true, workoutEngineV2Enabled: true
+    });
+    const oldAccess = await fetch(`${base}/ai/workout/visual-access`, { headers: { "User-Agent": nativeAgent } });
+    expect(await oldAccess.json()).not.toHaveProperty("exerciseLibraryEnabled");
+    const setup = { sessionsPerWeek: 4, goal: "strength", timeAvailable: "45", equipment: "Full Gym", experience: "new", ownerExerciseEquipment: ["belt_squat"] };
+    const programme = await fetch(`${base}/ai/workout/programme`, {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ action: "start", setup })
+    });
+    expect(programme.status).toBe(200);
+    expect(mocks.startAdaptive).toHaveBeenCalledWith(ownerId, null, setup);
+  });
 
   it("only accepts an adaptive start from an allowlisted member and validates the frequency", async () => {
     mocks.adaptiveFlag = true;

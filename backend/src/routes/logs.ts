@@ -5,6 +5,7 @@ import { z } from "zod";
 import { query } from "../db/pool";
 import { getBeginnerProgrammeWorkoutForCompletion, withBeginnerProgrammeCompletion } from "../services/beginnerProgrammeService";
 import { canReadAdaptiveProgramme } from "../services/adaptiveProgrammeAccess";
+import { isIosZoeLibraryEdition } from "../services/appEdition";
 import { requireAuth } from "../middleware/auth";
 import type { AuthUser } from "../middleware/auth";
 import { requireActivePlan } from "../middleware/subscription";
@@ -752,7 +753,7 @@ logsRouter.post("/burn-logs/completed-workout", requireAuth, async (req, res, ne
     const pilotWorkout = res.locals.adaptiveProgrammeWorkout as Awaited<ReturnType<typeof getBeginnerProgrammeWorkoutForCompletion>> | undefined;
     const programmeWorkout = pilotWorkout ?? ((env.ZOE_BEGINNER_PROGRAMME_SCHEMA && req.user!.isPlatformOwner === true || canReadAdaptiveProgramme(req.user!.id))
       ? await getBeginnerProgrammeWorkoutForCompletion(req.user!.id, input.workoutCompletionKey) : null);
-    const v2Enabled = Boolean(programmeWorkout) || workoutEngineV2Enabled({ globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2,
+    const v2Enabled = Boolean(programmeWorkout) || workoutEngineV2Enabled({ globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2 || isIosZoeLibraryEdition(),
       ownerPilotEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT,
       isPlatformOwner: req.user!.isPlatformOwner, provider: env.AI_PROVIDER });
     if ((input.completedExerciseIndexes || input.actualDurationMinutes !== undefined) && !v2Enabled) {

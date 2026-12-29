@@ -16,7 +16,7 @@ export function OwnerExercisePilotFields({ value, onChange, showExperience = tru
           setSearch("");
           onChange(event.target.checked ? { equipment: [], experience: "new" } : undefined);
         }} />
-        Include new exercises in the owner pilot
+        Include exercises from the expanded library
       </label>
       {value ? <>
         {showExperience ? <label className="block">Training experience
