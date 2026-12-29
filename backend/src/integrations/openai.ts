@@ -2005,6 +2005,7 @@ export async function createZoeProgrammeReply(context: unknown) {
     "You are Coach Zoe preparing the repeating week of a four-week gym programme.",
     "For every supplied session, select exercises in the order of its slots. Use only names from the corresponding slot, with no duplicate movement in a session.",
     "Match the member's goal, confidence and time. Prefer simple movements for new lifters.",
+    "When eligiblePilotExercises is provided, use those exercises when they suit the session. The slot choices and maxSets still apply.",
     "Vary the emphasis across sessions while keeping a few movements consistent for practice. Use up to the provided maxSets working sets per exercise. If two slots have the same pattern, choose distinct movements.",
     "Return only the requested exercise names and working set counts. Ascend sets the rep range, rest and progression. Do not prescribe weights.",
     JSON.stringify(context)

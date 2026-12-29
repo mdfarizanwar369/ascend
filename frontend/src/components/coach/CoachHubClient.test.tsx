@@ -71,6 +71,28 @@ describe("3D exercise owner pilot", () => {
     workout: { ...daily.workout, experienceVersion: 2, exercises: [{ name: "Bodyweight Squat", sets: 2, reps: "8" }] }
   };
 
+  it.each([false, true])("exposes workout pilot setup only to the verified owner (%s)", async owner => {
+    mocks.profile.mockResolvedValue({ user: { is_platform_owner: owner } });
+    render(<CoachHubClient openWorkout />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gym" }));
+    fireEvent.click(screen.getByRole("button", { name: "45 minutes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Strength" }));
+    const label = "Include new exercises in the owner pilot";
+    if (owner) {
+      fireEvent.click(await screen.findByLabelText(label));
+      fireEvent.change(screen.getByLabelText("Lifting experience"), { target: { value: "comfortable" } });
+      fireEvent.click(screen.getByText("Equipment for the new exercises"));
+      fireEvent.click(screen.getByLabelText("Barbell and plates"));
+    } else {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Full Gym" }));
+    expect(mocks.generate).toHaveBeenCalledWith({
+      location: "gym", goal: "strength", equipment: "Full Gym", timeAvailable: "45",
+      ...(owner ? { ownerExercisePilot: { equipment: ["barbell"], experience: "comfortable" } } : {})
+    });
+  });
+
   it("shows 3D in the workout and lets the verified platform owner browse additional demos", async () => {
     mocks.profile.mockResolvedValue({ user: { is_platform_owner: true } });
     mocks.today.mockResolvedValue({ dailyWorkout: squatWorkout });
@@ -187,6 +209,7 @@ describe("adaptive Zoe member pilot", () => {
         caloriesLabel: "Estimated", coachMessage: "Saved", momentumEarned: 1 }, debrief: null });
     render(<CoachHubClient />);
     fireEvent.change(await screen.findByLabelText("Training goal"), { target: { value: "strength" } });
+    expect(screen.queryByLabelText("Include new exercises in the owner pilot")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Gym visits per week")).toHaveValue("4");
     fireEvent.click(screen.getByRole("button", { name: "Build my programme" }));
     await waitFor(() => expect(mocks.updateProgramme).toHaveBeenCalledWith("start", expect.objectContaining({ goal: "strength", sessionsPerWeek: 4 })));

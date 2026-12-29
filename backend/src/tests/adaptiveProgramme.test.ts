@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AdaptiveProgrammeSetup } from "@ascend/shared";
+import { exercise3DOwnerVisuals, ownerExerciseEquipment, type AdaptiveProgrammeSetup } from "@ascend/shared";
 import { adaptiveWorkout, createAdaptiveProgramme } from "../services/adaptiveProgramme";
 
 const setup = {
@@ -22,6 +22,26 @@ async function exampleReply(context: unknown) {
 }
 
 describe("Zoe adaptive programme", () => {
+  it("makes all 28 exercises reachable on a suitable owner plan and preserves timed prescriptions", async () => {
+    const plan = await createAdaptiveProgramme({
+      ...setup, timeAvailable: "45", ownerExerciseEquipment: ownerExerciseEquipment.map(([id]) => id)
+    }, async context => {
+      const slots = (context as { sessions: Array<{ slots: Array<{ choices: string[] }> }> }).sessions.flatMap(session => session.slots);
+      const choices = new Set(slots.flatMap(slot => slot.choices));
+      for (const visual of exercise3DOwnerVisuals) expect(choices.has(visual.canonicalName), visual.canonicalName).toBe(true);
+      return exampleReply(context);
+    });
+    expect(plan.sessions[3].exercises.at(-1)).toMatchObject({ name: "Stair Climber", duration: "5-8 min", sets: 1 });
+    expect(adaptiveWorkout(plan, 3).workout.estimatedDurationMinutes).toBeLessThanOrEqual(45);
+  });
+
+  it("keeps advanced and unconfirmed equipment out of a new lifter's programme", async () => {
+    await createAdaptiveProgramme({ ...setup, timeAvailable: "45", experience: "new", ownerExerciseEquipment: ["barbell", "pull_up_bar"] },
+      async context => {
+        expect((context as { eligiblePilotExercises: string[] }).eligiblePilotExercises).toEqual(["Reverse Crunch"]);
+        return exampleReply(context);
+      });
+  });
   it.each([1, 2, 3, 4] as const)("supports %s gym visits", async sessionsPerWeek => {
     for (const equipment of ["Full Gym", "Dumbbells at Gym"] as const) {
       const plan = await createAdaptiveProgramme({ ...setup, sessionsPerWeek, equipment, timeAvailable: "45" }, exampleReply);

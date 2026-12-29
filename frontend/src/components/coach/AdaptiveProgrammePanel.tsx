@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { AdaptiveProgrammeSetup, BeginnerProgrammeSummary } from "@ascend/shared";
+import { OwnerExercisePilotFields } from "./OwnerExercisePilotFields";
 
 const goals = [
   ["strength", "Get stronger"],
@@ -9,9 +10,10 @@ const goals = [
 ] as const;
 const field = "ascend-field mt-1 w-full rounded-lg px-3 py-2 text-base text-white";
 
-export function AdaptiveProgrammeSetupForm({ onStart, busy }: {
+export function AdaptiveProgrammeSetupForm({ onStart, busy, ownerPilot = false }: {
   onStart: (setup: AdaptiveProgrammeSetup) => void;
   busy: boolean;
+  ownerPilot?: boolean;
 }) {
   const [setup, setSetup] = useState<AdaptiveProgrammeSetup>({
     sessionsPerWeek: 4, goal: "general_fitness", timeAvailable: "45", equipment: "Full Gym", experience: "new"
@@ -20,7 +22,7 @@ export function AdaptiveProgrammeSetupForm({ onStart, busy }: {
     setSetup(current => ({ ...current, [key]: value }));
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onStart(setup);
+    onStart(ownerPilot ? setup : { ...setup, ownerExerciseEquipment: undefined });
   }
 
   return (
@@ -54,6 +56,9 @@ export function AdaptiveProgrammeSetupForm({ onStart, busy }: {
           </select>
         </label>
       </div>
+      {ownerPilot ? <OwnerExercisePilotFields showExperience={false}
+        value={setup.ownerExerciseEquipment === undefined ? undefined : { equipment: setup.ownerExerciseEquipment, experience: setup.experience }}
+        onChange={value => update("ownerExerciseEquipment", value?.equipment)} /> : null}
       <button disabled={busy} type="submit" className="min-h-11 rounded-xl bg-lime px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60">
         {busy ? "Building your programme…" : "Build my programme"}
       </button>

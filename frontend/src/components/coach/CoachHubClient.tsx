@@ -58,8 +58,9 @@ import {
   type WorkoutSessionExerciseDetails
 } from "@/lib/workoutSessionDraft";
 
-import type { AdaptiveProgrammeSetup } from "@ascend/shared";
+import type { AdaptiveProgrammeSetup, OwnerExercisePilotSetup } from "@ascend/shared";
 import { AdaptiveProgrammeDetails, AdaptiveProgrammeSetupForm } from "./AdaptiveProgrammePanel";
+import { OwnerExercisePilotFields } from "./OwnerExercisePilotFields";
 
 type ChatMessage = {
   role: "assistant" | "user";
@@ -71,6 +72,7 @@ type WorkoutAnswers = {
   timeAvailable?: "20" | "30" | "45" | "60";
   goal?: WorkoutPlannerGoal;
   equipment?: string;
+  ownerExercisePilot?: OwnerExercisePilotSetup;
 };
 
 type WorkoutSaveSuccess = {
@@ -560,6 +562,9 @@ function WorkoutPlannerCard({
                   ? "Today's goal?"
                   : "Equipment available?"}
           </p>
+          {nextStep === "equipment" && exercise3DPilotEnabled ? <div className="mt-3">
+            <OwnerExercisePilotFields value={answers.ownerExercisePilot} onChange={value => onAnswer({ ownerExercisePilot: value })} />
+          </div> : null}
           <div className="mt-3 grid grid-cols-2 gap-2">
             {nextStep === "location"
               ? locationOptions.map((option) => (
@@ -585,6 +590,8 @@ function WorkoutPlannerCard({
 
       {reuseSetup && nextStep === "done" ? <div className="mt-4 space-y-3">
         <p className="text-sm text-zinc-400">{answers.location} · {answers.timeAvailable} minutes · {answers.equipment}</p>
+        {exercise3DPilotEnabled ? <OwnerExercisePilotFields value={answers.ownerExercisePilot}
+          onChange={value => onAnswer({ ownerExercisePilot: value })} /> : null}
         <button type="button" disabled={isGenerating} onClick={() => { if (answers.equipment) onGenerate(answers.equipment); }} className="w-full rounded-xl bg-lime px-4 py-3 text-sm font-bold text-ink disabled:opacity-60">Generate next workout</button>
         <button type="button" onClick={onChangeSetup} className="text-sm font-semibold text-purple-200">Change today&apos;s setup</button>
       </div> : null}
@@ -1081,6 +1088,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         timeAvailable: nextAnswers.timeAvailable,
         goal: nextAnswers.goal,
         equipment: nextAnswers.equipment,
+        ...(exercise3DPilotEnabled && nextAnswers.ownerExercisePilot ? { ownerExercisePilot: nextAnswers.ownerExercisePilot } : {}),
         ...(programmePilotEnabled && programme !== null ? { programmeMode: mode } : {})
       });
       if (!response.dailyWorkout?.dismissed && !response.dailyWorkout?.completed) void iosFeedback("success");
@@ -1358,7 +1366,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         <div className="space-y-3 py-4">
           {exercise3DPilotEnabled ? <Exercise3DPilotPreview /> : null}
           {adaptiveProgrammeAvailable && (!programme || programme.status === "ended") ? (
-            <AdaptiveProgrammeSetupForm busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
+            <AdaptiveProgrammeSetupForm ownerPilot={exercise3DPilotEnabled} busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
           ) : null}
           {programmePilotEnabled && !adaptiveProgrammeAvailable && (!programme || programme.status === "ended") && !programmeInviteDismissed ? <section className="rounded-2xl border border-lime/25 bg-surface p-4">
             <p className="text-sm font-semibold text-zinc-100">Keep building with Zoe</p>

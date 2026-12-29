@@ -14,7 +14,7 @@ import {
   TODAY_PRIORITY_PROMPT_VERSION
 } from "../integrations/openai";
 import { requireAuth, type AuthUser } from "../middleware/auth";
-import type { BeginnerProgrammeSummary } from "@ascend/shared";
+import { ownerExerciseEquipment, type BeginnerProgrammeSummary, type OwnerExerciseEquipment } from "@ascend/shared";
 import { requireActivePlan } from "../middleware/subscription";
 import { query } from "../db/pool";
 import { getCoachZoeAccess, logAiUsage, usesIosDailyWorkout } from "../services/aiUsageService";
@@ -24,7 +24,7 @@ import { z } from "zod";
 import { getHealthSyncSummary } from "../services/healthSyncService";
 import { buildWorkoutMemorySummary } from "../services/workoutMemoryService";
 import { buildWorkoutPlannerContext } from "../services/workoutPlannerPersonalizationService";
-import { buildWorkoutBlueprint, workoutEngineV2Enabled, V2_WORKOUT_CATALOG } from "../services/workoutPlanQualityService";
+import { buildWorkoutBlueprint, ownerExerciseOptions, workoutEngineV2Enabled, V2_WORKOUT_CATALOG } from "../services/workoutPlanQualityService";
 import { getWorkoutCaptureAccess } from "../services/workoutCaptureAccess";
 import { dismissIosDailyWorkout, generateIosDailyWorkout, getIosDailyWorkout, swapIosDailyWorkoutExercise } from "../services/iosDailyWorkoutService";
 import { resolveNutritionTargets } from "../services/nutritionTargetService";
@@ -56,11 +56,16 @@ const coachChatSchema = z.object({
   timezoneOffsetMinutes: z.number().int().min(-840).max(840).default(0)
 });
 
+const ownerEquipmentSchema = z.array(z.custom<OwnerExerciseEquipment>(
+  value => ownerExerciseEquipment.some(([id]) => id === value), "Unknown equipment"
+)).max(ownerExerciseEquipment.length).transform(ids => [...new Set(ids)].sort());
+
 const workoutPlannerSchema = z.object({
   location: z.enum(["gym", "home", "hotel", "outdoors"]),
   timeAvailable: z.enum(["20", "30", "45", "60"]),
   goal: z.enum(["fat_loss", "muscle_gain", "strength", "general_fitness", "recovery", "mobility"]),
   equipment: z.string().trim().min(2).max(80),
+  ownerExercisePilot: z.object({ equipment: ownerEquipmentSchema, experience: z.enum(["new", "comfortable"]) }).strict().optional(),
   programmeMode: z.enum(["routine", "one_off"]).optional(),
   timezoneOffsetMinutes: z.number().int().min(-840).max(840).default(0)
 });
@@ -913,7 +918,7 @@ function canReadBeginnerProgramme(user: AuthUser) {
 }
 
 function beginnerProgrammePilotAvailable(user: AuthUser) {
-  return adaptiveProgrammeAvailable(user.id) || env.ZOE_BEGINNER_PROGRAMME_SCHEMA && user.isPlatformOwner === true
+  return adaptiveProgrammeAvailable(user.id, user.isPlatformOwner) || env.ZOE_BEGINNER_PROGRAMME_SCHEMA && user.isPlatformOwner === true
     && env.ZOE_BEGINNER_PROGRAMME_OWNER_PILOT && env.AI_PROVIDER === "gemini";
 }
 
@@ -929,9 +934,9 @@ aiRouter.get("/ai/workout/programme", requireAuth, async (req, res, next) => {
     if (!canReadBeginnerProgramme(req.user!)) return res.json({ available: false, programme: null });
     const programme = await getBeginnerProgramme(req.user!.id);
     return res.json({
-      available: programme?.adaptive ? adaptiveProgrammeAvailable(req.user!.id) : beginnerProgrammePilotAvailable(req.user!),
+      available: programme?.adaptive ? adaptiveProgrammeAvailable(req.user!.id, req.user!.isPlatformOwner) : beginnerProgrammePilotAvailable(req.user!),
       programme,
-      ...(adaptiveProgrammeAvailable(req.user!.id) ? { adaptiveAvailable: true } : {})
+      ...(adaptiveProgrammeAvailable(req.user!.id, req.user!.isPlatformOwner) ? { adaptiveAvailable: true } : {})
     });
   } catch (error) { next(error); }
 });
@@ -941,11 +946,12 @@ const adaptiveProgrammeSetupSchema = z.object({
   goal: z.enum(["fat_loss", "muscle_gain", "strength", "general_fitness"]),
   timeAvailable: z.enum(["20", "30", "45", "60"]),
   equipment: z.enum(["Full Gym", "Dumbbells at Gym"]),
-  experience: z.enum(["new", "comfortable"])
+  experience: z.enum(["new", "comfortable"]),
+  ownerExerciseEquipment: ownerEquipmentSchema.optional()
 }).strict();
 
 aiRouter.post("/ai/workout/programme", requireAuth, todayPriorityRateLimit, (req, res, next) => {
-  if (!req.body?.setup || !adaptiveProgrammeAvailable(req.user!.id)) return next();
+  if (!req.body?.setup || !adaptiveProgrammeAvailable(req.user!.id, req.user!.isPlatformOwner)) return next();
   return aiRateLimit(req, res, error => error ? next(error) : requireAiConsent(req, res, next));
 }, async (req, res, next) => {
   try {
@@ -954,7 +960,10 @@ aiRouter.post("/ai/workout/programme", requireAuth, todayPriorityRateLimit, (req
     const { action, setup } = z.object({
       action: z.enum(["start", "pause", "resume", "leave"]), setup: adaptiveProgrammeSetupSchema.optional()
     }).strict().parse(req.body);
-    if (setup && (action !== "start" || !adaptiveProgrammeAvailable(user.id))) {
+    if (setup?.ownerExerciseEquipment !== undefined && user.isPlatformOwner !== true) {
+      return res.status(403).json({ error: "These exercises are available only in the owner's preview." });
+    }
+    if (setup && (action !== "start" || !adaptiveProgrammeAvailable(user.id, user.isPlatformOwner))) {
       return res.status(403).json({ error: "This programme is available only to invited pilot members." });
     }
     if (action === "start" || action === "resume") await assertNoAssignedTrainerWorkout(user.id);
@@ -971,7 +980,7 @@ aiRouter.get("/ai/workout/today", requireAuth, async (req, res, next) => {
     if (canReadBeginnerProgramme(req.user!)) {
       const offset = z.coerce.number().int().min(-840).max(840).default(0).parse(req.query.timezoneOffsetMinutes);
       const saved = await getBeginnerProgrammeWorkout(req.user!.id, new Date(), offset);
-      if (adaptiveProgrammeAvailable(req.user!.id)) {
+      if (adaptiveProgrammeAvailable(req.user!.id, req.user!.isPlatformOwner)) {
         const programme = await getBeginnerProgramme(req.user!.id);
         return res.json({
           dailyWorkout: saved ?? (await usesIosDailyWorkout(req.user!.id) ? await getIosDailyWorkout(req.user!.id) : null),
@@ -1030,7 +1039,7 @@ aiRouter.post("/ai/workout/today/swap", requireAuth, todayPriorityRateLimit, asy
 aiRouter.get("/ai/workout/visual-access", requireAuth, async (req, res) => {
   res.json({
     beginnerProgrammePilotEnabled: beginnerProgrammePilotAvailable(req.user!),
-    ...(canReadAdaptiveProgramme(req.user!.id) ? { canReadAdaptiveProgramme: true } : {}),
+    ...(canReadAdaptiveProgramme(req.user!.id, req.user!.isPlatformOwner) ? { canReadAdaptiveProgramme: true } : {}),
     enabled: hasExerciseVisualAccess(req.user!),
     planLoggingPilotEnabled: workoutEngineV2Enabled({
       globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2,
@@ -1059,6 +1068,10 @@ aiRouter.post("/ai/workout/visual-event", requireAuth, todayPriorityRateLimit, a
 aiRouter.post("/ai/workout", requireAuth, requireAiConsent, aiRateLimit, async (req, res, next) => {
   try {
     const input = workoutPlannerSchema.parse(req.body);
+    const ownerExercisePilot = input.ownerExercisePilot;
+    if (ownerExercisePilot && req.user!.isPlatformOwner !== true) {
+      return res.status(403).json({ error: "These exercises are available only in the owner's preview." });
+    }
     const dailyLimited = await usesIosDailyWorkout(req.user!.id);
     if (canReadBeginnerProgramme(req.user!)) {
       const savedProgrammeWorkout = await getBeginnerProgrammeWorkout(req.user!.id, new Date(), input.timezoneOffsetMinutes);
@@ -1071,8 +1084,9 @@ aiRouter.post("/ai/workout", requireAuth, requireAiConsent, aiRateLimit, async (
     }
     const programme = beginnerProgrammePilotAvailable(req.user!) && input.programmeMode !== "one_off"
       ? await getBeginnerProgramme(req.user!.id) : null;
-    const routine = programme?.status === "active" && (!programme.adaptive || adaptiveProgrammeAvailable(req.user!.id));
-    const workoutV2 = routine || workoutEngineV2Enabled({ globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2, ownerPilotEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT, isPlatformOwner: req.user!.isPlatformOwner, provider: env.AI_PROVIDER });
+    const routine = programme?.status === "active" && (!programme.adaptive || adaptiveProgrammeAvailable(req.user!.id, req.user!.isPlatformOwner));
+    const workoutV2 = routine || workoutEngineV2Enabled({ globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2, ownerPilotEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT || Boolean(ownerExercisePilot), isPlatformOwner: req.user!.isPlatformOwner, provider: env.AI_PROVIDER });
+    if (ownerExercisePilot && !workoutV2) return res.status(503).json({ error: "The owner's workout preview is unavailable right now." });
     const generate = async (programmeContext?: BeginnerProgrammeSummary) => {
       const [coachAccess, profileResult, latestWeightResult, recentFoodResult, recentBurnResult, recentPlanResult, athleteResult, bodyScanResult, recentMessagesResult, healthSyncSummary, momentumResult] =
         await Promise.all([
@@ -1233,6 +1247,7 @@ aiRouter.post("/ai/workout", requireAuth, requireAiConsent, aiRateLimit, async (
         timezoneOffsetMinutes: input.timezoneOffsetMinutes,
         conservative: plannerContext.personalization.coachingProfiles.volumeProfile === "conservative",
         completedWorkoutToday: healthSyncSummary?.workoutCompletedToday === true && !isIosFreeEdition(),
+        ownerExercisePilot,
         ...(programmeContext ? { beginnerProgramme: programmeContext } : {})
       }) : null;
       // The V2 prompt replaces broad context with the facts used for planning. It is
@@ -1273,8 +1288,9 @@ aiRouter.post("/ai/workout", requireAuth, requireAiConsent, aiRateLimit, async (
       }, { requireAiSuccess: isIosNativeEdition(), preferReviewedVisualNames: hasExerciseVisualAccess(req.user!), blueprint: blueprint ?? undefined });
       if (programmeContext && blueprint) {
         const resistance = new Set(["squat", "hinge", "push", "pull", "single_leg"]);
+        const eligibleCatalog = [...V2_WORKOUT_CATALOG, ...ownerExerciseOptions(input.equipment, input.location, ownerExercisePilot)];
         const coreExerciseIndexes = workout.exercises.flatMap((exercise, index) => {
-          const item = V2_WORKOUT_CATALOG.find(candidate => candidate.name === exercise.name);
+          const item = eligibleCatalog.find(candidate => candidate.name === exercise.name);
           return item && resistance.has(item.pattern) ? [index] : [];
         }).slice(0, 3);
         workout.beginnerProgramme = {

@@ -1,7 +1,8 @@
 import { estimateWorkoutDurationMinutes, type AdaptiveExerciseTarget, type AdaptiveProgrammeSetup, type AdaptiveProgrammeProgress } from "@ascend/shared";
 import { z } from "zod";
 import type { CoachWorkoutPlan } from "../integrations/openai";
-import { programmeExerciseOptions } from "./workoutPlanQualityService";
+import { OWNER_EXERCISE_PILOT_CATALOG } from "./ownerExercisePilotCatalog";
+import { programmeExerciseOptions, type CatalogExercise } from "./workoutPlanQualityService";
 
 const programmeWeeks = 4;
 
@@ -27,29 +28,53 @@ const fourDayPatterns = [
   { title: "Upper B", patterns: ["pull", "push", "core", "pull", "push"] },
   { title: "Lower B", patterns: ["hinge", "squat", "single_leg", "core", "lower accessory"] }
 ];
+const lowerAccessoryTargets = ["quads", "hamstrings", "glutes", "calves", "adductors"];
+const ownerExerciseNames = new Set(OWNER_EXERCISE_PILOT_CATALOG.map(exercise => exercise.name));
+
+function matchesSlot(exercise: CatalogExercise, pattern: string) {
+  if (pattern === "lower accessory" || pattern === "upper accessory") {
+    if (exercise.pattern !== "accessory" || !exercise.target) return false;
+    return lowerAccessoryTargets.includes(exercise.target) === (pattern === "lower accessory");
+  }
+  return exercise.pattern === pattern;
+}
 
 export async function createAdaptiveProgramme(
   setup: AdaptiveProgrammeSetup,
   generate?: (context: unknown) => Promise<unknown>
 ): Promise<AdaptiveProgramme> {
-  const catalog = programmeExerciseOptions(setup.equipment).filter(exercise => exercise.reps);
+  const pilot = setup.ownerExerciseEquipment === undefined ? undefined
+    : { equipment: setup.ownerExerciseEquipment, experience: setup.experience };
+  const catalog = programmeExerciseOptions(setup.equipment, pilot).filter(exercise =>
+    exercise.reps || pilot && ownerExerciseNames.has(exercise.name));
   const minutes = Number(setup.timeAvailable);
   const lowerRep = setup.goal === "strength" && setup.experience === "comfortable" ? 6 : 8;
   const upperRep = setup.goal === "strength" ? 10 : setup.goal === "general_fitness" ? 12 : 15;
   const rest = setup.goal === "strength" ? "90 sec" : "60 sec";
   const split = setup.sessionsPerWeek === 4 ? fourDayPatterns
     : fullBodyPatterns.slice(0, setup.sessionsPerWeek).map((patterns, index) => ({ title: ["Full body A", "Full body B", "Full body C"][index], patterns }));
-  const sessions = split.map(session => ({
-    title: session.title,
-    slots: session.patterns.slice(0, minutes === 20 ? 3 : minutes === 30 ? 4 : 5).map(pattern => ({
-      choices: catalog.filter(exercise => pattern === "lower accessory"
-        ? exercise.pattern === "accessory" && ["quads", "hamstrings", "glutes", "calves"].includes(exercise.target ?? "")
-        : exercise.pattern === pattern).map(exercise => exercise.name),
-      maxSets: pattern === "core" || minutes === 20 ? 1 : minutes >= 45 && setup.experience === "comfortable" ? 3 : 2
-    })).filter(slot => slot.choices.length > 0)
-  }));
+  const sessions = split.map((session, index) => {
+    const patterns = session.patterns.slice(0, minutes === 20 ? 3 : minutes === 30 ? 4 : 5);
+    const slots = patterns.map(pattern => ({
+      choices: catalog.filter(exercise => matchesSlot(exercise, pattern)).map(exercise => exercise.name),
+      maxSets: pattern === "core" || minutes === 20 ? 1 : !pilot && minutes >= 45 && setup.experience === "comfortable" ? 3 : 2
+    }));
+    if (pilot && minutes >= 45) {
+      const extras = session.title.startsWith("Upper") ? ["upper accessory"]
+        : session.title.startsWith("Lower") ? [] : [index % 2 === 0 ? "upper accessory" : "lower accessory"];
+      if (index === split.length - 1) extras.push("cardio");
+      for (const pattern of extras) {
+        const choices = catalog.filter(exercise => ownerExerciseNames.has(exercise.name) && matchesSlot(exercise, pattern));
+        slots.push({ choices: choices.map(exercise => exercise.name), maxSets: 1 });
+      }
+    }
+    return { title: session.title, slots: slots.filter(slot => slot.choices.length > 0) };
+  });
   const generateReply = generate ?? (await import("../integrations/openai")).createZoeProgrammeReply;
-  const reply = replySchema.parse(await generateReply({ ...setup, sessions }));
+  const reply = replySchema.parse(await generateReply({
+    ...setup, sessions,
+    ...(pilot ? { eligiblePilotExercises: catalog.filter(exercise => ownerExerciseNames.has(exercise.name)).map(exercise => exercise.name) } : {})
+  }));
   if (reply.sessions.length !== sessions.length) throw new Error("Zoe returned an incomplete programme.");
   return {
     setup,
@@ -62,16 +87,20 @@ export async function createAdaptiveProgramme(
         const slot = session.slots[position];
         const entry = catalog.find(exercise => exercise.name === item.name);
         if (!entry || !slot.choices.includes(item.name) || item.sets > slot.maxSets) throw new Error("Zoe returned an unsuitable exercise.");
-        const prescribe = (move: typeof entry) => ({
+        const prescribe = (move: CatalogExercise): Exercise => ({
           name: move.name,
           sets: item.sets,
-          reps: String(lowerRep) + "–" + upperRep + (/each side/i.test(move.reps ?? "") ? " each side" : ""),
-          rest,
+          reps: ownerExerciseNames.has(move.name) ? move.reps : String(lowerRep) + "–" + upperRep + (/each side/i.test(move.reps ?? "") ? " each side" : ""),
+          ...(move.duration ? { duration: move.duration } : {}),
+          rest: move.pattern === "cardio" ? null : rest,
           note: move.note
         });
         return {
           ...prescribe(entry),
-          alternatives: catalog.filter(move => slot.choices.includes(move.name) && !selection.some(selected => selected.name === move.name)).map(prescribe)
+          alternatives: catalog.filter(move => slot.choices.includes(move.name)
+            && !selection.some(selected => selected.name === move.name)
+            && (!pilot || Boolean(move.duration) === Boolean(entry.duration))
+            && (!pilot || entry.pattern !== "accessory" || move.target === entry.target)).map(prescribe)
         };
       });
       if (estimateWorkoutDurationMinutes(exercises) > minutes) throw new Error("Zoe returned a session that exceeds the chosen time.");
