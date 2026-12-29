@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BeginnerProgrammeSummary, DailyWorkout } from "@/lib/ascendApi";
 import { writeWorkoutSessionDraft } from "@/lib/workoutSessionDraft";
@@ -71,7 +71,7 @@ describe("3D exercise owner pilot", () => {
     workout: { ...daily.workout, experienceVersion: 2, exercises: [{ name: "Bodyweight Squat", sets: 2, reps: "8" }] }
   };
 
-  it("shows 3D in the workout and previews all five clips for the verified platform owner", async () => {
+  it("shows 3D in the workout and lets the verified platform owner browse additional demos", async () => {
     mocks.profile.mockResolvedValue({ user: { is_platform_owner: true } });
     mocks.today.mockResolvedValue({ dailyWorkout: squatWorkout });
     render(<CoachHubClient openWorkout />);
@@ -80,9 +80,13 @@ describe("3D exercise owner pilot", () => {
     expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
     fireEvent.click(preview);
-    expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual([
-      "Bodyweight Squat", "Glute Bridge", "Dumbbell Bench Press", "Push-Up", "Lat Pulldown"
-    ]);
+    expect(screen.getAllByRole("option")).toHaveLength(71);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "face pull" } });
+    expect(screen.getByRole("option", { name: "Cable Face Pull" })).toBeInTheDocument();
+    const previewRegion = screen.getByRole("region", { name: "3D exercise pilot" });
+    expect(within(previewRegion).queryByRole("option", { name: "Bodyweight Squat" })).not.toBeInTheDocument();
+    fireEvent.change(within(previewRegion).getByRole("combobox", { name: "Exercise" }), { target: { value: "cable-face-pull" } });
+    expect(within(previewRegion).getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
     expect(mocks.save).not.toHaveBeenCalled();
   });
 
