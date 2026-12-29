@@ -223,5 +223,93 @@ export const exercise3DOwnerVisuals: readonly ExerciseVisual[] = [
     images: poster("reverse-crunch"),
     instructions: "Lie on your back with arms by your sides and knees bent over your hips. Curl your pelvis toward your ribs so your tailbone lifts slightly, then lower your hips back to the mat.",
     cue: "Keep your head relaxed and move your pelvis without swinging your legs."
+  },
+  {
+    id: "barbell-sumo-deadlift",
+    canonicalName: "Barbell Sumo Deadlift",
+    aliases: ["Sumo Deadlift", "Sumo Barbell Deadlift", "Barbell Sumo Deadlifts"],
+    equipment: "Barbell and plates",
+    movementPattern: "Wide-stance deadlift from the floor",
+    targetMuscles: "Glutes, inner thighs, quads and hamstrings",
+    images: poster("sumo-deadlift"),
+    instructions: "Set your feet wide with toes turned slightly out. Grip the bar inside your knees and brace. Push through the floor to stand with the bar close, then lower it under control.",
+    cue: "Keep your knees tracking with your toes and finish standing tall."
+  },
+  {
+    id: "kettlebell-swing",
+    canonicalName: "Kettlebell Swing",
+    aliases: ["Two-Hand Kettlebell Swing", "Two-Handed Kettlebell Swing", "Kettlebell Swings"],
+    equipment: "One kettlebell and clear floor space",
+    movementPattern: "Ballistic hip hinge",
+    targetMuscles: "Glutes and hamstrings",
+    images: poster("kettlebell-swing"),
+    instructions: "Hold the kettlebell with both hands and hinge to guide it back between your legs. Drive your hips forward so the bell floats to about chest height, then hinge again as it returns.",
+    cue: "Let your hips power the swing and keep your arms relaxed."
+  },
+  {
+    id: "dumbbell-farmer-carry",
+    canonicalName: "Dumbbell Farmer's Carry",
+    aliases: ["Dumbbell Farmer Carry", "Dumbbell Farmers Carry", "Dumbbell Farmer's Walk"],
+    equipment: "Two dumbbells and a clear walking path",
+    movementPattern: "Two-sided loaded carry",
+    targetMuscles: "Grip, upper back and trunk",
+    images: poster("dumbbell-farmer-carry"),
+    instructions: "Hold a dumbbell at each side and walk with short, controlled steps. Keep the weights steady, then stop and set them down with control.",
+    cue: "Stand tall and keep both shoulders level."
+  },
+  {
+    id: "dumbbell-incline-curl",
+    canonicalName: "Incline Dumbbell Curl",
+    aliases: ["Dumbbell Incline Curl", "Incline Dumbbell Curls", "Incline Bench Dumbbell Curl"],
+    equipment: "Two dumbbells and an incline bench",
+    movementPattern: "Incline-bench elbow flexion",
+    targetMuscles: "Biceps",
+    images: poster("dumbbell-incline-curl"),
+    instructions: "Sit back on an incline bench and let the dumbbells hang by your sides. Curl them toward your shoulders with palms turning up, then lower them slowly.",
+    cue: "Keep your upper arms still and your back supported."
+  },
+  {
+    id: "ez-bar-skullcrusher",
+    canonicalName: "EZ-Bar Skullcrusher",
+    aliases: ["EZ Bar Skullcrusher", "EZ-Bar Skullcrushers", "Lying EZ-Bar Triceps Extension", "Lying EZ Bar Triceps Extension"],
+    equipment: "EZ bar and flat bench",
+    movementPattern: "Lying elbow extension",
+    targetMuscles: "Triceps",
+    images: poster("ez-bar-skullcrusher"),
+    instructions: "Lie on a flat bench with the EZ bar above your shoulders. Hold your upper arms steady as you bend your elbows to lower the bar toward the top of your head. Straighten your arms to return.",
+    cue: "Keep your wrists steady and lower the bar slowly."
+  },
+  {
+    id: "hanging-leg-raise",
+    canonicalName: "Hanging Straight-Leg Raise",
+    aliases: ["Hanging Leg Raise", "Hanging Leg Raises", "Hanging Straight Leg Raise", "Hanging Straight-Leg Raises"],
+    equipment: "Fixed pull-up bar",
+    movementPattern: "Hanging straight-leg raise",
+    targetMuscles: "Abdominals and hip flexors",
+    images: poster("hanging-leg-raise"),
+    instructions: "Hang from the bar and let your body settle. Raise your legs with your knees nearly straight, then lower them slowly until you are still again.",
+    cue: "Lift only as high as you can without swinging."
+  },
+  {
+    id: "high-to-low-cable-chop",
+    canonicalName: "High-to-Low Cable Wood Chop",
+    aliases: ["Standing High-to-Low Cable Chop", "High to Low Cable Chop", "High-to-Low Cable Woodchopper"],
+    equipment: "High cable pulley and single handle",
+    movementPattern: "Diagonal trunk rotation",
+    targetMuscles: "Obliques and abdominals",
+    images: poster("standing-high-to-low-cable-chop"),
+    instructions: "Stand sideways to a high pulley and hold the handle with both hands. Turn through your hips and trunk as you bring the handle diagonally down across your body. Return slowly and switch sides.",
+    cue: "Let your feet pivot as you turn and keep the pull smooth."
+  },
+  {
+    id: "stair-climber",
+    canonicalName: "Stair Climber",
+    aliases: ["Stair Climber Machine", "StairMill", "Stair Mill", "Rotating Stair Climber"],
+    equipment: "Rotating stair-climber machine",
+    movementPattern: "Continuous stepping",
+    targetMuscles: "Quads, glutes and calves",
+    images: poster("stair-climber"),
+    instructions: "Start at a comfortable setting and step steadily onto each tread. Stand tall and use the rails lightly for balance.",
+    cue: "Set the pace so you can stay upright and place each foot securely."
   }
 ];

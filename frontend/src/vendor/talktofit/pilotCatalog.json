@@ -4833,5 +4833,327 @@
         ]
       }
     }
+  },
+  "sumo-deadlift": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.8,
+      0.6,
+      0.55,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      },
+      {
+        "id": "squat",
+        "label": "Hips start too low",
+        "region": "hips"
+      },
+      {
+        "id": "over",
+        "label": "Leaning back at the top",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "bar-heavy"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "bar-heavy"
+        ]
+      }
+    }
+  },
+  "kettlebell-swing": {
+    "muscleWeights": [
+      1.0,
+      0.95,
+      0.6,
+      0.5,
+      0.4,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      },
+      {
+        "id": "squat",
+        "label": "Squatting instead of hinging",
+        "region": "knees"
+      },
+      {
+        "id": "neck",
+        "label": "Head is thrown back",
+        "region": "neck"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "swing-bell-R"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "swing-bell-R"
+        ]
+      }
+    }
+  },
+  "dumbbell-farmer-carry": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.7,
+      0.4,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "side",
+        "label": "Body tips to one side",
+        "region": "torso"
+      },
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell"
+        ]
+      }
+    }
+  },
+  "dumbbell-incline-curl": {
+    "muscleWeights": [
+      1.0,
+      0.5
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Only half of the way",
+        "region": "elbows"
+      },
+      {
+        "id": "drift",
+        "label": "Elbows drift forward",
+        "region": "elbows"
+      },
+      {
+        "id": "wrists",
+        "label": "Wrists bend back",
+        "region": "wrists"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-45"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-45"
+        ]
+      }
+    }
+  },
+  "ez-bar-skullcrusher": {
+    "muscleWeights": [
+      1.0
+    ],
+    "mistakes": [
+      {
+        "id": "wide",
+        "label": "Elbows spread apart",
+        "region": "elbows"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way",
+        "region": "elbows"
+      },
+      {
+        "id": "hips",
+        "label": "Hips come off the bench",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "ez",
+          "gym-bench-0"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "ez",
+          "gym-bench-0"
+        ]
+      }
+    }
+  },
+  "hanging-leg-raise": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Legs lift only a little",
+        "region": "hips"
+      },
+      {
+        "id": "swing",
+        "label": "Body swings",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-264c08a1d52c"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-012cfa3c3bf3"
+        ]
+      }
+    }
+  },
+  "standing-high-to-low-cable-chop": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.4,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "arms",
+        "label": "Only the arms move",
+        "region": "torso"
+      },
+      {
+        "id": "slouch",
+        "label": "Upper back slouches",
+        "region": "back"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-342e14d41aa8",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-737aa68a9a8d",
+          "gym-cable-column",
+          "gym-cable-column-3",
+          "gym-cable-column-1",
+          "gym-cable-column-2"
+        ]
+      }
+    }
+  },
+  "stair-climber": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.7,
+      0.8
+    ],
+    "mistakes": [
+      {
+        "id": "lean",
+        "label": "Hanging on the handles",
+        "region": "back"
+      },
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "gym-stair-climber",
+          "gym-stair-climber-1",
+          "gym-stair-climber-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "gym-stair-climber",
+          "gym-stair-climber-1",
+          "gym-stair-climber-2"
+        ]
+      }
+    }
   }
 }
