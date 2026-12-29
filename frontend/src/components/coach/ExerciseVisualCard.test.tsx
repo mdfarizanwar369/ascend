@@ -5,6 +5,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PILOT_EXERCISE_VISUALS, resolveExerciseVisual, resolveV2WorkoutExerciseVisual } from "@ascend/shared";
 import { ExerciseVisualCard } from "./ExerciseVisualCard";
+import { resolveExercise3D } from "@/lib/exercise3DPilot";
+
+vi.mock("./Exercise3DPlayer", () => ({
+  Exercise3DPlayer: ({ onStateChange }: { onStateChange: (state: "ready" | "unavailable") => void }) => <>
+    <button type="button" onClick={() => onStateChange("ready")}>Simulate loaded demo</button>
+    <button type="button" onClick={() => onStateChange("unavailable")}>Simulate 3D error</button>
+  </>
+}));
 
 const mocks = vi.hoisted(() => ({ event: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/lib/ascendApi", () => ({ recordWorkoutVisualEvent: mocks.event }));
@@ -97,6 +105,29 @@ describe("exercise visual pilot resolver", () => {
 });
 
 describe("exercise visual card", () => {
+  it("preserves the illustrations through slow or failed 3D loads and restores them after playback", () => {
+    const exercise = PILOT_EXERCISE_VISUALS[0];
+    render(<ExerciseVisualCard exercise={exercise} exercise3D="bodyweight-squat" />);
+    expect(screen.queryByRole("button", { name: "Simulate loaded demo" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Watch in 3D" }));
+    expect(screen.getAllByRole("img")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Simulate 3D error" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Showing the illustrations");
+    expect(screen.getAllByRole("img")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry 3D" }));
+    fireEvent.click(screen.getByRole("button", { name: "Simulate loaded demo" }));
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show illustrations" }));
+    expect(screen.getAllByRole("img")).toHaveLength(2);
+  });
+
+  it("excludes alternate movements that share an illustration", () => {
+    expect(resolveExercise3D("Lat Pulldown", "lat-pulldown")).toBe("lat-pulldown");
+    expect(resolveExercise3D("Wide-Grip Lat Pulldown", "lat-pulldown")).toBeUndefined();
+    expect(resolveExercise3D("Dumbbell Floor Press", "dumbbell-bench-press")).toBeUndefined();
+  });
+
   it("shows a single reviewed pose and Ascend ownership", () => {
     const exercise = PILOT_EXERCISE_VISUALS.find(item => item.id === "childs-pose")!;
     render(<ExerciseVisualCard exercise={exercise} />);

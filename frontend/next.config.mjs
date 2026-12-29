@@ -124,6 +124,10 @@ const nextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }]
       },
       {
+        source: "/exercise-visuals/talktofit-v2.2.4/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }]
+      },
+      {
         source: "/dashboard",
         headers: [
           {
