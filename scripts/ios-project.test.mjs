@@ -21,6 +21,8 @@ test("iOS and Android use their own URL and platform marker", () => {
   assert.equal(android.server.url, "https://android.example/launch");
   assert.match(ios.appendUserAgent, /AscendIOS/);
   assert.match(android.appendUserAgent, /AscendAndroid/);
+  assert.match(ios.appendUserAgent, /\bAscendZoeLibrary\/1\b/);
+  assert.doesNotMatch(android.appendUserAgent, /AscendZoeLibrary/);
   assert.equal(ios.appId, "fit.getascend.app");
   assert.equal(ios.server.cleartext, false);
 });
@@ -88,9 +90,9 @@ test("Siri intents are packaged in the iPhone app with private, device-authentic
   assert.match(service, /endpoint\("siri\/ask"/);
 });
 
-test("iOS 1.8.1 Zoe reminders and trainer links use the matching production app identity", () => {
+test("iOS 1.9 Zoe reminders and trainer links use the matching production app identity", () => {
   const project = read("ios/App/App.xcodeproj/project.pbxproj");
-  assert.equal((project.match(/MARKETING_VERSION = 1\.8\.1;/g) ?? []).length, 4);
+  assert.equal((project.match(/MARKETING_VERSION = 1\.9;/g) ?? []).length, 4);
   assert.doesNotMatch(read("ios/App/App/App.entitlements"), /com\.apple\.developer\.associated-domains/);
   const association = JSON.parse(read("frontend/public/.well-known/apple-app-site-association"));
   assert.deepEqual(association.applinks.details[0].appIDs, ["76N75VT6A7.fit.getascend.app"]);
