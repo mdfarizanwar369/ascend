@@ -22,7 +22,17 @@
         "label": "Back rounds",
         "region": "back"
       }
-    ]
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
   },
   "push-up": {
     "muscleWeights": [
@@ -47,7 +57,17 @@
         "label": "Only half of the way down",
         "region": "elbows"
       }
-    ]
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": []
+      }
+    }
   },
   "glute-bridge": {
     "muscleWeights": [
@@ -72,7 +92,21 @@
         "label": "Rushing the reps",
         "region": "torso"
       }
-    ]
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-bf0050a97adc"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-706970557927"
+        ]
+      }
+    }
   },
   "dumbbell-bench-press": {
     "muscleWeights": [
@@ -96,7 +130,23 @@
         "label": "Hips come off the bench",
         "region": "hips"
       }
-    ]
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-0"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-0"
+        ]
+      }
+    }
   },
   "lat-pulldown": {
     "muscleWeights": [
@@ -123,6 +173,26 @@
         "label": "Shoulders creep up to the ears",
         "region": "shoulders"
       }
-    ]
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-8b38d9c629a6",
+          "gym-lat-pulldown",
+          "gym-lat-pulldown-1",
+          "gym-lat-pulldown-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-ce6957b09d12",
+          "gym-lat-pulldown",
+          "gym-lat-pulldown-1",
+          "gym-lat-pulldown-2"
+        ]
+      }
+    }
   }
 }

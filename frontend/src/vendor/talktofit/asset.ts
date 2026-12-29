@@ -89,8 +89,8 @@ export function readClip(bytes: ArrayBuffer): Asset<ClipHeader> {
   return new Asset(header, bytes, start)
 }
 
-async function get(url: string, signal?: AbortSignal) {
-  const response = await fetch(url, { signal })
+async function get(url: string) {
+  const response = await fetch(url)
   if (!response.ok) throw new Error(`${response.status} for ${url}`)
   return response
 }
@@ -98,11 +98,15 @@ async function get(url: string, signal?: AbortSignal) {
 /** Fetches clips, and keeps the rigs and equipment that many clips share. */
 export class Library {
   private readonly shared = new Map<string, Promise<Asset>>()
+  private readonly clips = new Map<string, Promise<Asset<ClipHeader>>>()
+  private readonly skins = new Map<Sex, Promise<HTMLImageElement>>()
 
-  constructor(readonly base: string) {}
+  constructor(readonly base: string, private readonly skinFormat = 'jpg') {}
 
-  async clip(id: string, sex: Sex, signal?: AbortSignal) {
-    return readClip(await (await get(`${this.base}/clips/${id}-${sex}.bin`, signal)).arrayBuffer())
+  clip(id: string, sex: Sex) {
+    const key = `${id}-${sex}`
+    return this.remember(this.clips, key, async () =>
+      readClip(await (await get(`${this.base}/clips/${key}.bin`)).arrayBuffer()))
   }
 
   rig(name: string) {
@@ -114,21 +118,32 @@ export class Library {
   }
 
   skin(sex: Sex) {
-    return `${this.base}/skins/${sex}.jpg`
+    return this.remember(this.skins, sex, async () => {
+      const image = new Image()
+      image.crossOrigin = 'anonymous'
+      image.src = `${this.base}/skins/${sex}.${this.skinFormat}`
+      await image.decode()
+      return image
+    })
   }
 
   private pair(folder: string, name: string) {
     const path = `${this.base}/${folder}/${name}`
-    let asset = this.shared.get(path)
-    if (!asset) {
-      asset = Promise.all([
+    return this.remember(this.shared, path, async () => {
+      const [header, bytes] = await Promise.all([
         get(`${path}.json`).then((r) => r.json() as Promise<Header>),
         get(`${path}.bin`).then((r) => r.arrayBuffer()),
-      ]).then(([header, bytes]) => new Asset(header, bytes))
-      // A failed download may be tried again.
-      asset.catch(() => this.shared.delete(path))
-      this.shared.set(path, asset)
-    }
+      ])
+      return new Asset(header, bytes)
+    })
+  }
+
+  private remember<Key, Value>(cache: Map<Key, Promise<Value>>, key: Key, load: () => Promise<Value>) {
+    const existing = cache.get(key)
+    if (existing) return existing
+    const asset = load()
+    cache.set(key, asset)
+    void asset.catch(() => cache.delete(key))
     return asset
   }
 }

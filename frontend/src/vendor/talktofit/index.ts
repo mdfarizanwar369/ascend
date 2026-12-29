@@ -19,8 +19,8 @@ export interface Mistake {
 }
 
 export interface PlayerOptions {
-  /** Address of the data folder. */
-  data: string
+  /** Shared, on-demand exercise assets. */
+  library: Library
   /** Colour of the working muscles. */
   accent?: THREE.ColorRepresentation
   background?: THREE.ColorRepresentation | null
@@ -89,7 +89,7 @@ export class ExercisePlayer {
     readonly canvas: HTMLCanvasElement,
     private readonly options: PlayerOptions,
   ) {
-    this.library = new Library(options.data.replace(/\/$/, ''))
+    this.library = options.library
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio))
     this.setColors(options.accent ?? 0xff5a4e, options.background ?? null)
@@ -141,7 +141,8 @@ export class ExercisePlayer {
   async load(id: string, sex: Sex, opacity: number[] = []) {
     this.request?.abort()
     const request = (this.request = new AbortController())
-    const clip = await this.library.clip(id, sex, request.signal)
+    const clip = await this.library.clip(id, sex)
+    if (request.signal.aborted) return false
     const { rig, prop, stationary, pieces = [], rigid = [] } = clip.header
     const [bones, moving, fixed, texture, ...machine] = await Promise.all([
       this.library.rig(rig),
@@ -293,7 +294,8 @@ export class ExercisePlayer {
   private texture(sex: Sex) {
     let skin = this.skins.get(sex)
     if (!skin) {
-      skin = new THREE.TextureLoader().loadAsync(this.library.skin(sex)).then((texture) => {
+      skin = this.library.skin(sex).then((image) => {
+        const texture = new THREE.Texture(image)
         texture.colorSpace = THREE.SRGBColorSpace
         // The rigs count v from the top of the picture.
         texture.flipY = false
