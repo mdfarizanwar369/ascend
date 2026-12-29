@@ -54,8 +54,9 @@ def register():
         dict(hip=(0, .85, .058), lean=10),
         dict(hip=(0, .825, .133), lean=15),
     ], 6.2, SLOW, dict(fw=.066, fzR=.28, fzL=-.37, fpL=0, fo=3, kn=(.08, .15, 1),
-                      h=(.19, 1.17, .61), th=(.85, .30, 0), el=(.72, -.7, -.4)),
-         root="fix", arm="ik", hand="w", rig="palm", gear=front_wall(.66), camera=(-1, .24, -.26))
+                      h=(.19, 1.43, .66), el=(.72, -.7, -.4)),
+         root="fix", arm="ik", hand="w", wall_palms=True, touch=True,
+         rig="palm-flat", gear=front_wall(.66), camera=(-1, .24, -.26))
 
     folded = dict(h=(.045, -.15, .192), th=(.10, 1, .12), el=(.82, -.28, -.35))
     two_sides("standing-torso-rotation", "Standing Torso Rotation", "ob co.8 ub.5", {},

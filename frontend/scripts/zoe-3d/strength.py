@@ -74,11 +74,12 @@ def register():
          rig="grip", gear=lambda g: (mat(-.4, 1.65)(g), flat_db(g, -.045)), camera=(1, .26, .45))
 
     demo("wall-push-up", "Wall Push-Up", "ch tr.75 fd.58 co.4", [
-        dict(hip=(0, .919, .015), lean=11),
-        dict(hip=(0, .865, .16), lean=28),
-    ], 4.1, LOWER, dict(fw=.073, fo=5, kn=(.07, .18, 1), h=(.225, 1.23, .538),
-                       th=(.89, .20, 0), el=(.68, -.46, -.53), nod=-8),
-         root="fix", arm="ik", hand="w", rig="palm-flat", gear=front_wall(.575), camera=(-1, .25, -.24))
+        dict(hip=(0, .927, .051), lean=8),
+        dict(hip=(0, .865, .253), lean=22),
+    ], 4.1, LOWER, dict(fw=.073, fo=5, kn=(.07, .18, 1), h=(.225, 1.43, .65),
+                       el=(.68, -.46, -.53), nod=-8),
+         root="fix", arm="ik", hand="w", wall_palms=True, touch=True,
+         rig="palm-flat", gear=front_wall(.65), camera=(-1, .25, -.24))
 
     sit = dict(hip=(0, .525, -.25), lean=26, u=(.18, -.14, 1), eb=15)
     rise = dict(hip=(0, .68, -.17), lean=37, u=(.14, -.18, 1), eb=13)

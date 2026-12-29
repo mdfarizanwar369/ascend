@@ -29,6 +29,7 @@ def initialize(upstream, output):
     sys.path.insert(0, str(upstream / "motions"))
     compiler = importlib.import_module("build")
     compiler.DATA = output
+    compiler.Flow = importlib.import_module("poses").AscendFlow
     movements = compiler.lib.ALL
     for category in ("mobility", "strength", "conditioning"):
         importlib.import_module(category).register()

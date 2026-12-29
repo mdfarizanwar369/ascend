@@ -2987,15 +2987,15 @@
     "mistakes": [],
     "assets": {
       "male": {
-        "rig": "body-palm-male",
+        "rig": "body-palm-flat-male",
         "equipment": [
-          "set-e7b94d66df32"
+          "set-823ba39d058e"
         ]
       },
       "female": {
-        "rig": "body-palm-female",
+        "rig": "body-palm-flat-female",
         "equipment": [
-          "set-4a7b27454492"
+          "set-10f8d1a411b9"
         ]
       }
     }
@@ -3291,13 +3291,13 @@
       "male": {
         "rig": "body-palm-flat-male",
         "equipment": [
-          "set-6286d81393c2"
+          "set-5cf0650224c1"
         ]
       },
       "female": {
         "rig": "body-palm-flat-female",
         "equipment": [
-          "set-3323af803b91"
+          "set-e8c5acffbfb9"
         ]
       }
     }

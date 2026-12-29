@@ -1,6 +1,7 @@
 """Pose registration and simple supports for Ascend's exercise illustrations."""
 
-from body import V
+from body import V, around
+from flow import Flow, SIDES
 from gear import BAND, BLUE, FRAME, PAD, STEEL, UP, WOOD
 from lib import ALL, ALT, HOLD, HIPS, LOOSE, LOWER, REP, ex, mirror
 
@@ -9,6 +10,21 @@ SIDE = (1, .22, .62)
 FRONT = (.48, .20, 1)
 FEET = dict(fw=.075, fo=7, kn=(.12, .1, 1), **LOOSE)
 SLOW = [(0, 0), (.08, 0), (.40, 1), (.65, 1), (.95, 0), (1, 0)]
+
+
+class AscendFlow(Flow):
+    def pose(self, index, hips):
+        pose = super().pose(index, hips)
+        if self.g.get("wall_palms"):
+            for sign, side in SIDES:
+                width, height, wall = self.P[index]["h" + side]
+                floor_palm = around(side, V(-sign, 0, 0), self.b)(V(0, 0, 1))
+                palm_depth = self.b.lay(side, floor_palm, 0, 0)[1]
+                # Point the fingers up and turn the surface of the palm toward the wall.
+                wall_palm = floor_palm[[0, 2, 1]] * V(1, 1, -1)[:, None]
+                grip = V(sign * width * self.S, height * self.S, wall * self.S - palm_depth)
+                pose["hands"][side] = (grip, wall_palm, pose["hands"][side][2])
+        return pose
 
 
 def demo(id_, title, muscles, poses, seconds=3.8, timing=REP, base=None, **modes):
