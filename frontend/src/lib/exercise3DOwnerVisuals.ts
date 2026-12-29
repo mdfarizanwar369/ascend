@@ -69,5 +69,115 @@ export const exercise3DOwnerVisuals: readonly ExerciseVisual[] = [
     images: poster("cable-rope-pushdown"),
     instructions: "Hold both ends of the rope with your elbows bent and close to your sides. Straighten your arms down, then allow your elbows to bend as the rope returns.",
     cue: "Keep your upper arms still and your torso steady."
+  },
+  {
+    id: "barbell-front-squat",
+    canonicalName: "Barbell Front Squat",
+    aliases: ["Barbell Front Squats"],
+    equipment: "Barbell and squat rack",
+    movementPattern: "Front-loaded squat",
+    targetMuscles: "Quads, glutes and upper back",
+    images: poster("front-squat"),
+    instructions: "Rest the bar across the front of your shoulders with elbows pointing forward. Keep your whole foot planted as you bend your hips and knees, then stand up with control.",
+    cue: "Keep your elbows up and your knees tracking in the direction of your toes."
+  },
+  {
+    id: "smith-machine-squat",
+    canonicalName: "Smith Machine Squat",
+    aliases: ["Smith Squat", "Smith Machine Back Squat"],
+    equipment: "Smith machine",
+    movementPattern: "Guided back squat",
+    targetMuscles: "Quads and glutes",
+    images: poster("smith-machine-squat"),
+    instructions: "Set the safeties and rest the bar across your upper back. Plant your feet so you can squat comfortably along the rails. Bend your hips and knees, stand back up, then secure the bar when your set ends.",
+    cue: "Keep your heels down and your knees aligned with your toes."
+  },
+  {
+    id: "barbell-bent-over-row",
+    canonicalName: "Barbell Bent-Over Row",
+    aliases: ["Barbell Bent Over Row", "Bent-Over Barbell Row", "Bent Over Barbell Row", "Overhand Barbell Row", "Barbell Bent Over Row - Overhand"],
+    equipment: "Barbell and plates",
+    movementPattern: "Bent-over horizontal pull",
+    targetMuscles: "Lats, upper back and biceps",
+    images: poster("barbell-bent-over-row-overhand"),
+    instructions: "Grip the bar overhand, soften your knees and hinge at your hips. Row the bar toward your lower ribs, then lower it until your arms are long.",
+    cue: "Keep your torso steady as your elbows move back."
+  },
+  {
+    id: "barbell-overhead-press",
+    canonicalName: "Standing Barbell Overhead Press",
+    aliases: ["Barbell Overhead Press", "Standing Barbell Shoulder Press", "Standing Barbell Strict Press"],
+    equipment: "Barbell and rack",
+    movementPattern: "Standing vertical press",
+    targetMuscles: "Shoulders and triceps",
+    images: poster("barbell-overhead-press"),
+    instructions: "Start with the bar at the front of your shoulders and brace your trunk. Move your head just enough to let the bar pass, press it overhead, then lower it back to your shoulders.",
+    cue: "Keep your legs still and your ribs over your hips."
+  },
+  {
+    id: "parallel-bar-dips",
+    canonicalName: "Parallel-Bar Dip",
+    aliases: ["Parallel Bar Dip", "Parallel-Bar Dips", "Parallel Bar Dips"],
+    equipment: "Fixed parallel dip bars",
+    movementPattern: "Bodyweight vertical push",
+    targetMuscles: "Triceps, chest and front shoulders",
+    images: poster("parallel-bar-dips"),
+    instructions: "Support yourself on the handles with arms long. Bend your elbows to lower only as far as your shoulders comfortably allow, then press back up.",
+    cue: "Keep your shoulders steady and avoid swinging your legs."
+  },
+  {
+    id: "machine-hip-adduction",
+    canonicalName: "Hip Adduction Machine",
+    aliases: ["Machine Hip Adduction", "Seated Hip Adduction Machine", "Hip Adductor Machine"],
+    equipment: "Seated hip adduction machine",
+    movementPattern: "Seated hip adduction",
+    targetMuscles: "Inner thighs",
+    images: poster("machine-hip-adduction"),
+    instructions: "Sit against the back pad with the thigh pads on the inside of your legs. Set a comfortable starting width, bring your thighs together, then let the pads open slowly.",
+    cue: "Keep your hips and back against the seat throughout the rep."
+  },
+  {
+    id: "cable-single-arm-lateral-raise",
+    canonicalName: "Single-Arm Cable Lateral Raise",
+    aliases: ["Single Arm Cable Lateral Raise", "Cable Single-Arm Lateral Raise", "Cable Single Arm Lateral Raise", "Cable Low Single Arm Lateral Raise"],
+    equipment: "Low cable pulley and single handle",
+    movementPattern: "Single-arm shoulder abduction",
+    targetMuscles: "Side shoulders",
+    images: poster("cable-low-single-arm-lateral-raise"),
+    instructions: "Stand sideways to a low pulley and hold the handle with your outside hand. With a soft elbow, raise your arm out to about shoulder height, then lower it slowly. Switch sides.",
+    cue: "Keep your torso still and your shoulder away from your ear."
+  },
+  {
+    id: "ez-bar-preacher-curl",
+    canonicalName: "EZ-Bar Preacher Curl",
+    aliases: ["EZ Bar Preacher Curl", "EZ-Bar Preacher Curls", "EZ Bar Preacher Curls"],
+    equipment: "Preacher curl bench and EZ bar",
+    movementPattern: "Supported elbow flexion",
+    targetMuscles: "Biceps and brachialis",
+    images: poster("ez-bar-preacher-curl"),
+    instructions: "Adjust the bench so your upper arms rest on the pad. Curl the EZ bar up from a comfortable stretch, then lower it slowly with your upper arms staying on the pad.",
+    cue: "Keep your wrists in line with your forearms."
+  },
+  {
+    id: "cable-rope-overhead-triceps-extension",
+    canonicalName: "Cable Rope Overhead Triceps Extension",
+    aliases: ["Cable Rope Overhead Tricep Extension", "Overhead Cable Rope Triceps Extension", "Overhead Rope Triceps Extension", "Overhead Rope Tricep Extension"],
+    equipment: "Cable pulley and rope attachment",
+    movementPattern: "Overhead cable elbow extension",
+    targetMuscles: "Triceps",
+    images: poster("cable-rope-overhead-tricep-extension"),
+    instructions: "Face away from the pulley and hold the rope behind your head with your upper arms raised. Straighten your elbows, then bend them slowly to return the rope behind your head.",
+    cue: "Keep your upper arms steady and avoid arching your lower back."
+  },
+  {
+    id: "kneeling-cable-crunch",
+    canonicalName: "Kneeling Cable Crunch",
+    aliases: ["Kneeling Cable Crunches", "Kneeling Rope Cable Crunch"],
+    equipment: "High cable pulley and rope attachment",
+    movementPattern: "Resisted trunk flexion",
+    targetMuscles: "Abdominals",
+    images: poster("kneeling-cable-crunch"),
+    instructions: "Kneel facing the pulley with the rope ends by your head. Curl your ribs toward your pelvis, then return slowly to the starting position.",
+    cue: "Keep your hips steady and let your abs move your torso."
   }
 ];

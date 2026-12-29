@@ -23,17 +23,17 @@ it("provides a distinct clip for each mapped Ascend movement and its reviewed wi
 });
 
 it.each(exercise3DOwnerVisuals)("keeps $canonicalName and its poster in the owner pilot", visual => {
+  expect(visual.images.kind).toBe("single");
+  if (visual.images.kind !== "single") return;
+  const clip = path.posix.basename(visual.images.main, ".webp");
   for (const name of [visual.canonicalName, ...visual.aliases]) {
     expect(resolveExerciseVisual(name).status).not.toBe("resolved");
     expect(resolveV2WorkoutExerciseVisual(name).status).not.toBe("resolved");
     expect(resolveOwnerExercise3DVisual(name)).toBe(visual);
-    expect(resolveExercise3D(name, visual.id)).toBeDefined();
+    expect(resolveExercise3D(name, visual.id)).toBe(clip);
   }
-  expect(visual.images.kind).toBe("single");
-  if (visual.images.kind === "single") {
-    const bytes = readBytes(visual.images.main.slice(exercise3DAssetRoot.length + 1));
-    expect(Buffer.from(bytes).toString("ascii", 8, 12)).toBe("WEBP");
-  }
+  const bytes = readBytes(visual.images.main.slice(exercise3DAssetRoot.length + 1));
+  expect(Buffer.from(bytes).toString("ascii", 8, 12)).toBe("WEBP");
 });
 
 it.each(Object.entries(pilotCatalog))("ships complete, playable assets for both %s models", (exercise, entry) => {
