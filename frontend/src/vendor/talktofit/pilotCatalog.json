@@ -4674,5 +4674,164 @@
         ]
       }
     }
+  },
+  "trap-bar-deadlift": {
+    "muscleWeights": [
+      1.0,
+      0.95,
+      0.6,
+      0.5,
+      0.5,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      },
+      {
+        "id": "squat",
+        "label": "Hips start too low",
+        "region": "hips"
+      },
+      {
+        "id": "over",
+        "label": "Leaning back at the top",
+        "region": "back"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "trapbar"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "trapbar"
+        ]
+      }
+    }
+  },
+  "dumbbell-chest-fly": {
+    "muscleWeights": [
+      1.0,
+      0.5,
+      0.25
+    ],
+    "mistakes": [
+      {
+        "id": "bent",
+        "label": "Elbows bend into a press",
+        "region": "elbows"
+      },
+      {
+        "id": "far",
+        "label": "Arms go too low",
+        "region": "shoulders"
+      },
+      {
+        "id": "hips",
+        "label": "Hips come off the bench",
+        "region": "hips"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-0"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell",
+          "gym-bench-0"
+        ]
+      }
+    }
+  },
+  "chest-supported-t-bar-row": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.6,
+      0.6,
+      0.5,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Elbows stop too early",
+        "region": "elbows"
+      },
+      {
+        "id": "neck",
+        "label": "Head is thrown back",
+        "region": "neck"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-f1b5f268ac0a"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-99166738750d"
+        ]
+      }
+    }
+  },
+  "reverse-crunch": {
+    "muscleWeights": [
+      1.0,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "arch",
+        "label": "Lower back lifts off the floor",
+        "region": "back"
+      },
+      {
+        "id": "neck",
+        "label": "Chin is pulled to the chest",
+        "region": "neck"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-b136e9865a22"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-b136e9865a22"
+        ]
+      }
+    }
   }
 }

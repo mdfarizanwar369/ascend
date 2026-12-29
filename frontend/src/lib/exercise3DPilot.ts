@@ -151,6 +151,10 @@ const clipsByVisualId: Partial<Record<string, Exercise3DId>> = {
   "ez-bar-preacher-curl": "ez-bar-preacher-curl",
   "cable-rope-overhead-triceps-extension": "cable-rope-overhead-tricep-extension",
   "kneeling-cable-crunch": "kneeling-cable-crunch",
+  "trap-bar-deadlift": "trap-bar-deadlift",
+  "dumbbell-chest-fly": "dumbbell-chest-fly",
+  "chest-supported-t-bar-row": "chest-supported-t-bar-row",
+  "reverse-crunch": "reverse-crunch",
 };
 
 export const exercise3DPilotVisuals = [...PILOT_EXERCISE_VISUALS, ...exercise3DOwnerVisuals].filter(visual => clipsByVisualId[visual.id]);

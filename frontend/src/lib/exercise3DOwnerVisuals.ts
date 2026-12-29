@@ -179,5 +179,49 @@ export const exercise3DOwnerVisuals: readonly ExerciseVisual[] = [
     images: poster("kneeling-cable-crunch"),
     instructions: "Kneel facing the pulley with the rope ends by your head. Curl your ribs toward your pelvis, then return slowly to the starting position.",
     cue: "Keep your hips steady and let your abs move your torso."
+  },
+  {
+    id: "trap-bar-deadlift",
+    canonicalName: "Trap-Bar Deadlift",
+    aliases: ["Trap Bar Deadlift", "Trap-Bar Deadlifts", "Trap Bar Deadlifts", "Hex Bar Deadlift", "Hex-Bar Deadlift"],
+    equipment: "Trap bar and plates",
+    movementPattern: "Deadlift from the floor",
+    targetMuscles: "Quads, glutes, hamstrings and upper back",
+    images: poster("trap-bar-deadlift"),
+    instructions: "Stand centered inside the bar. Bend your knees and hips, grip both handles and brace your trunk. Push through your feet to stand tall, then lower the bar to the floor with control.",
+    cue: "Keep both sides of the bar level as you lift and lower."
+  },
+  {
+    id: "dumbbell-chest-fly",
+    canonicalName: "Dumbbell Chest Fly",
+    aliases: ["Flat Dumbbell Chest Fly", "Flat Dumbbell Fly", "Dumbbell Chest Flyes", "Dumbbell Chest Flies"],
+    equipment: "Two light dumbbells and a flat bench",
+    movementPattern: "Flat-bench chest fly",
+    targetMuscles: "Chest",
+    images: poster("dumbbell-chest-fly"),
+    instructions: "Lie on a flat bench with your feet planted and the dumbbells above your chest, palms facing each other. With soft elbows, open your arms until you feel a comfortable chest stretch, then bring the weights back together along the same arc.",
+    cue: "Keep a small, steady bend in your elbows throughout the rep."
+  },
+  {
+    id: "chest-supported-t-bar-row",
+    canonicalName: "Chest-Supported T-Bar Row",
+    aliases: ["Chest Supported T-Bar Row", "Chest Supported T Bar Row", "Chest-Supported T Bar Row"],
+    equipment: "Chest-supported T-bar row station",
+    movementPattern: "Chest-supported horizontal pull",
+    targetMuscles: "Lats, upper back, rear shoulders and biceps",
+    images: poster("chest-supported-t-bar-row"),
+    instructions: "Set up with your chest against the pad and your feet braced. Take an overhand grip and pull the handles toward your lower ribs, then return slowly until your arms are long.",
+    cue: "Keep your chest on the pad and your neck in line with your spine."
+  },
+  {
+    id: "reverse-crunch",
+    canonicalName: "Reverse Crunch",
+    aliases: ["Reverse Crunches", "Floor Reverse Crunch", "Lying Reverse Crunch"],
+    equipment: "Bodyweight and a floor mat",
+    movementPattern: "Supine abdominal curl",
+    targetMuscles: "Abdominals",
+    images: poster("reverse-crunch"),
+    instructions: "Lie on your back with arms by your sides and knees bent over your hips. Curl your pelvis toward your ribs so your tailbone lifts slightly, then lower your hips back to the mat.",
+    cue: "Keep your head relaxed and move your pelvis without swinging your legs."
   }
 ];
