@@ -14,7 +14,7 @@ import type { WorkoutDebriefView } from "@ascend/shared";
 import { estimateWorkoutDurationMinutes, preserveTimedSwapDuration, resolveExerciseVisual, resolveV2WorkoutExerciseVisual } from "@ascend/shared";
 import { ExerciseVisualCard } from "@/components/coach/ExerciseVisualCard";
 import { Exercise3DPilotPreview } from "@/components/coach/Exercise3DPilotPreview";
-import { resolveExercise3D } from "@/lib/exercise3DPilot";
+import { resolveExercise3D, resolveOwnerExercise3DVisual } from "@/lib/exercise3DPilot";
 import {
   CoachChatMode,
   GeneratedWorkout,
@@ -425,12 +425,15 @@ function WorkoutPlannerCard({
               const workoutVisual = workout.experienceVersion === 2
                 ? resolveV2WorkoutExerciseVisual(exercise.name)
                 : resolveExerciseVisual(exercise.name);
-              const pilotVisual = exercise3DPilotEnabled && workoutVisual.status !== "resolved" && workout.experienceVersion !== 2
+              const ownerVisual = exercise3DPilotEnabled ? resolveOwnerExercise3DVisual(exercise.name) : undefined;
+              const existingPilotVisual = exercise3DPilotEnabled && workoutVisual.status !== "resolved" && workout.experienceVersion !== 2
                 ? resolveV2WorkoutExerciseVisual(exercise.name)
                 : workoutVisual;
+              const pilotVisual = ownerVisual ? { status: "resolved" as const, exercise: ownerVisual } : existingPilotVisual;
               const exercise3D = exercise3DPilotEnabled && pilotVisual.status === "resolved" ? resolveExercise3D(exercise.name, pilotVisual.exercise.id) : undefined;
               const visual = exercise3D ? pilotVisual : workoutVisual;
               const showVisual = exerciseVisualsEnabled || workout.experienceVersion === 2 || Boolean(exercise3D);
+              const reportVisual = exerciseVisualsEnabled && !ownerVisual;
               const hasValidSwap = exercise.alternatives?.some(candidate => !workout.exercises.some((other, otherIndex) =>
                 otherIndex !== index && other.name.toLowerCase() === candidate.name.toLowerCase())) ?? false;
               return (
@@ -457,7 +460,7 @@ function WorkoutPlannerCard({
                     type="button"
                     onClick={() => {
                       setExpandedExerciseIndex(expanded ? null : index);
-                      if (exerciseVisualsEnabled && !expanded && visual.status === "resolved") {
+                      if (reportVisual && !expanded && visual.status === "resolved") {
                         void recordWorkoutVisualEvent("detail_opened", visual.exercise.id).catch(() => undefined);
                       }
                     }}
@@ -476,7 +479,13 @@ function WorkoutPlannerCard({
                     {expanded ? <ChevronUp className="mt-1 shrink-0 text-zinc-500" size={18} /> : <ChevronDown className="mt-1 shrink-0 text-zinc-500" size={18} />}
                   </button>
                   </div>
-                  {showVisual && expanded && visual.status === "resolved" ? <div className={exercise3D ? "sm:ml-[52px]" : "ml-[52px]"}><ExerciseVisualCard key={visual.exercise.id} exercise={visual.exercise} variationOf={workout.experienceVersion === 2 ? exercise.name : undefined} reportingEnabled={exerciseVisualsEnabled} exercise3D={exercise3D} /></div> : null}
+                  {showVisual && expanded && visual.status === "resolved" ? (
+                    <div className={exercise3D ? "sm:ml-[52px]" : "ml-[52px]"}>
+                      <ExerciseVisualCard key={visual.exercise.id} exercise={visual.exercise}
+                        variationOf={workout.experienceVersion === 2 && !ownerVisual ? exercise.name : undefined}
+                        reportingEnabled={reportVisual} exercise3D={exercise3D} talktofitPoster={Boolean(ownerVisual)} />
+                    </div>
+                  ) : null}
                   {workout.beginnerProgramme?.adaptive?.targets.filter(target => target.exercise === exercise.name).map(target => (
                     <div key={target.exercise} className="ml-[52px] mt-2 space-y-1 text-xs leading-5 text-zinc-300">
                       <p>Last time · {target.lastLogged}</p>

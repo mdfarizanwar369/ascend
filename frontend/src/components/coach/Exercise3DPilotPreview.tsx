@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { exercise3DPilotVisuals, resolveExercise3D } from "@/lib/exercise3DPilot";
+import { exercise3DPilotVisuals, resolveExercise3D, resolveOwnerExercise3DVisual } from "@/lib/exercise3DPilot";
 import { ExerciseVisualCard } from "./ExerciseVisualCard";
 
 export function Exercise3DPilotPreview() {
@@ -30,7 +30,9 @@ export function Exercise3DPilotPreview() {
             {matches.map(visual => <option key={visual.id} value={visual.id}>{visual.canonicalName}</option>)}
           </select>
         </label> : null}
-        {exercise ? <ExerciseVisualCard key={selected} exercise={exercise} exercise3D={resolveExercise3D(exercise.canonicalName, exercise.id)} reportingEnabled={false} /> : null}
+        {exercise ? <ExerciseVisualCard key={selected} exercise={exercise}
+          exercise3D={resolveExercise3D(exercise.canonicalName, exercise.id)} reportingEnabled={false}
+          talktofitPoster={Boolean(resolveOwnerExercise3DVisual(exercise.canonicalName))} /> : null}
       </> : null}
     </section>
   );

@@ -7,9 +7,9 @@ import { recordWorkoutVisualEvent } from "@/lib/ascendApi";
 import { prepareExercise3D, type Exercise3DId } from "@/lib/exercise3DAssets";
 import { Exercise3DPlayer, type Exercise3DState } from "./Exercise3DPlayer";
 
-type Props = { exercise: ExerciseVisual; variationOf?: string; reportingEnabled?: boolean; exercise3D?: Exercise3DId };
+type Props = { exercise: ExerciseVisual; variationOf?: string; reportingEnabled?: boolean; exercise3D?: Exercise3DId; talktofitPoster?: boolean };
 
-export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = true, exercise3D }: Props) {
+export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = true, exercise3D, talktofitPoster = false }: Props) {
   const [failed, setFailed] = useState(false);
   const [reported, setReported] = useState(false);
   const [state3D, setState3D] = useState<Exercise3DState>("closed");
@@ -72,7 +72,7 @@ export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = t
         <p className="mt-1 text-zinc-400"><span className="font-semibold text-zinc-100">Form cue:</span> {exercise.cue}</p>
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[11px]">
-        <span className="text-zinc-400">{show3D ? `${demoSource} 3D demonstration` : failed ? "Ascend exercise coaching" : "Original Ascend exercise visual"}</span>
+        <span className="text-zinc-400">{show3D ? `${demoSource} 3D demonstration` : failed ? "Ascend exercise coaching" : talktofitPoster ? "TalktoFit exercise illustration" : "Original Ascend exercise visual"}</span>
         {reportingEnabled && !failed ? <button type="button" disabled={reported} className="text-zinc-400 underline underline-offset-2 disabled:no-underline" onClick={() => {
           void recordWorkoutVisualEvent("incorrect_mapping_report", exercise.id).then(() => setReported(true)).catch(() => undefined);
         }}>{reported ? "Report sent" : "Report incorrect visual"}</button> : null}

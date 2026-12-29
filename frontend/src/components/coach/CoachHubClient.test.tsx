@@ -80,7 +80,7 @@ describe("3D exercise owner pilot", () => {
     expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
     fireEvent.click(preview);
-    expect(screen.getAllByRole("option")).toHaveLength(129);
+    expect(screen.getAllByRole("option")).toHaveLength(135);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "romanian deadlift" } });
     expect(screen.getByRole("option", { name: "Dumbbell Romanian Deadlift" })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "face pull" } });
@@ -90,6 +90,39 @@ describe("3D exercise owner pilot", () => {
     fireEvent.change(within(previewRegion).getByRole("combobox", { name: "Exercise" }), { target: { value: "cable-face-pull" } });
     expect(within(previewRegion).getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
     expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it("shows a new exercise when the owner searches or opens its alias in a saved workout", async () => {
+    mocks.profile.mockResolvedValue({ user: { is_platform_owner: true } });
+    mocks.today.mockResolvedValue({ dailyWorkout: {
+      ...daily,
+      workout: { ...daily.workout, experienceVersion: 2, exercises: [{ name: "Rope Tricep Pushdown", sets: 2, reps: "8" }] }
+    } });
+    render(<CoachHubClient openWorkout />);
+
+    const pilot = await screen.findByRole("region", { name: "3D exercise pilot" });
+    expect(await screen.findByText("TalktoFit exercise illustration")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
+    fireEvent.click(within(pilot).getByRole("button", { name: "Test 3D exercises" }));
+    fireEvent.change(within(pilot).getByRole("searchbox", { name: "Search exercises" }), { target: { value: "chin ups" } });
+    const options = within(pilot).getByRole("combobox", { name: "Exercise" });
+    expect(within(options).getByRole("option", { name: "Chin-Up" })).toBeInTheDocument();
+    fireEvent.change(options, { target: { value: "chin-up" } });
+    expect(within(pilot).getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
+  });
+
+  it("does not show a pilot card for a new exercise in a member workout", async () => {
+    mocks.visuals = true;
+    mocks.today.mockResolvedValue({ dailyWorkout: {
+      ...daily,
+      workout: { ...daily.workout, experienceVersion: 2, exercises: [{ name: "Chin-Up", sets: 2, reps: "8" }] }
+    } });
+    render(<CoachHubClient openWorkout />);
+
+    await screen.findByRole("button", { name: "Mark complete: Chin-Up" });
+    expect(screen.queryByRole("button", { name: "Test 3D exercises" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Watch in 3D" })).not.toBeInTheDocument();
+    expect(screen.queryByText("TalktoFit exercise illustration")).not.toBeInTheDocument();
   });
 
   it("keeps a member with illustration access on the existing workout card", async () => {
