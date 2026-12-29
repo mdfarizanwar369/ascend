@@ -1,0 +1,128 @@
+{
+  "bodyweight-squat": {
+    "muscleWeights": [
+      1.0,
+      0.85,
+      0.5,
+      0.35
+    ],
+    "mistakes": [
+      {
+        "id": "knees",
+        "label": "Knees cave in",
+        "region": "knees"
+      },
+      {
+        "id": "heels",
+        "label": "Heels come off the floor",
+        "region": "feet"
+      },
+      {
+        "id": "back",
+        "label": "Back rounds",
+        "region": "back"
+      }
+    ]
+  },
+  "push-up": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.7,
+      0.4
+    ],
+    "mistakes": [
+      {
+        "id": "sag",
+        "label": "Hips sag",
+        "region": "hips"
+      },
+      {
+        "id": "pike",
+        "label": "Hips are too high",
+        "region": "hips"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way down",
+        "region": "elbows"
+      }
+    ]
+  },
+  "glute-bridge": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.3,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "half",
+        "label": "Hips stop too low",
+        "region": "hips"
+      },
+      {
+        "id": "arch",
+        "label": "Lower back arches",
+        "region": "back"
+      },
+      {
+        "id": "tempo",
+        "label": "Rushing the reps",
+        "region": "torso"
+      }
+    ]
+  },
+  "dumbbell-bench-press": {
+    "muscleWeights": [
+      1.0,
+      0.6,
+      0.6
+    ],
+    "mistakes": [
+      {
+        "id": "flare",
+        "label": "Elbows flare out",
+        "region": "elbows"
+      },
+      {
+        "id": "half",
+        "label": "Only half of the way down",
+        "region": "chest"
+      },
+      {
+        "id": "hips",
+        "label": "Hips come off the bench",
+        "region": "hips"
+      }
+    ]
+  },
+  "lat-pulldown": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.6,
+      0.4,
+      0.4,
+      0.3
+    ],
+    "mistakes": [
+      {
+        "id": "swing",
+        "label": "Leaning far back",
+        "region": "back"
+      },
+      {
+        "id": "half",
+        "label": "Bar stops too high",
+        "region": "elbows"
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders creep up to the ears",
+        "region": "shoulders"
+      }
+    ]
+  }
+}

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BeginnerProgrammeSummary, DailyWorkout } from "@/lib/ascendApi";
 import { writeWorkoutSessionDraft } from "@/lib/workoutSessionDraft";
 
-const mocks = vi.hoisted(() => ({ send: vi.fn(), feedback: vi.fn(), ios: true, visuals: false, workoutV2: false, pilot: false, programmeEnabled: false, programme: vi.fn(), updateProgramme: vi.fn(), today: vi.fn(), generate: vi.fn(), save: vi.fn(), swap: vi.fn(), dismiss: vi.fn(), persistence: vi.fn() }));
+const mocks = vi.hoisted(() => ({ send: vi.fn(), feedback: vi.fn(), ios: true, visuals: false, workoutV2: false, pilot: false, programmeEnabled: false, programme: vi.fn(), updateProgramme: vi.fn(), today: vi.fn(), generate: vi.fn(), save: vi.fn(), swap: vi.fn(), dismiss: vi.fn(), persistence: vi.fn(), profile: vi.fn() }));
 vi.mock("@/lib/appEdition", () => ({ useIosFreeEdition: () => mocks.ios, useIosApp: () => mocks.ios }));
 vi.mock("@/components/BackButton", () => ({ BackButton: () => null }));
 vi.mock("@/components/ExperienceVisuals", () => ({ ZoeAvatar: () => null, StaggerItem: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -19,6 +19,7 @@ vi.mock("@/lib/iosFeedback", () => ({ iosFeedback: mocks.feedback }));
 vi.mock("@/lib/dataSync", () => ({ rememberDashboardRecord: vi.fn() }));
 vi.mock("@/lib/ascendApi", () => ({
   sendCoachMessage: mocks.send,
+  getMe: mocks.profile,
   getTodayWorkout: mocks.today, generateTodayWorkout: mocks.generate, saveCompletedWorkout: mocks.save, swapTodayWorkoutExercise: mocks.swap, dismissTodayWorkout: mocks.dismiss,
   getWorkoutVisualAccess: async () => ({ enabled: mocks.visuals, workoutEngineV2Enabled: mocks.workoutV2, planLoggingPilotEnabled: mocks.pilot, beginnerProgrammePilotEnabled: mocks.programmeEnabled }),
   getBeginnerProgramme: mocks.programme, updateBeginnerProgramme: mocks.updateProgramme,
@@ -42,6 +43,7 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.clearAllMocks(); mocks.ios = true; mocks.visuals = false; mocks.workoutV2 = false; mocks.pilot = false; mocks.programmeEnabled = false;
   mocks.persistence.mockResolvedValue(undefined);
+  mocks.profile.mockResolvedValue({ user: { is_platform_owner: false } });
   mocks.today.mockResolvedValue({ dailyWorkout: null });
   mocks.generate.mockResolvedValue({ workout: daily.workout, dailyWorkout: daily });
   mocks.dismiss.mockResolvedValue({ dismissed: true });
@@ -62,6 +64,38 @@ const routineDaily: DailyWorkout = { ...daily, workoutCompletionKey: "routine-se
     stageLabel: routine.stageLabel, note: routine.note, coreExerciseIndexes: [0], supplementary: false
   }
 } };
+
+describe("3D exercise owner pilot", () => {
+  const squatWorkout: DailyWorkout = {
+    ...daily,
+    workout: { ...daily.workout, experienceVersion: 2, exercises: [{ name: "Bodyweight Squat", sets: 2, reps: "8" }] }
+  };
+
+  it("shows 3D in the workout and previews all five clips for the verified platform owner", async () => {
+    mocks.profile.mockResolvedValue({ user: { is_platform_owner: true } });
+    mocks.today.mockResolvedValue({ dailyWorkout: squatWorkout });
+    render(<CoachHubClient openWorkout />);
+
+    const preview = await screen.findByRole("button", { name: "Test 3D exercises" });
+    expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
+    fireEvent.click(preview);
+    expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual([
+      "Bodyweight Squat", "Glute Bridge", "Dumbbell Bench Press", "Push-Up", "Lat Pulldown"
+    ]);
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps a member with illustration access on the existing workout card", async () => {
+    mocks.visuals = true;
+    mocks.today.mockResolvedValue({ dailyWorkout: squatWorkout });
+    render(<CoachHubClient openWorkout />);
+
+    expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Watch in 3D" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Test 3D exercises" })).not.toBeInTheDocument();
+  });
+});
 
 describe("adaptive Zoe member pilot", () => {
   it("builds a four-day goal-based programme and saves actual performance in the standard workout flow", async () => {

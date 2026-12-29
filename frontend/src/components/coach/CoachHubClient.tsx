@@ -13,6 +13,8 @@ import { CoachZoeWorkoutDebrief } from "@/components/coach/CoachZoeWorkoutDebrie
 import type { WorkoutDebriefView } from "@ascend/shared";
 import { estimateWorkoutDurationMinutes, preserveTimedSwapDuration, resolveExerciseVisual, resolveV2WorkoutExerciseVisual } from "@ascend/shared";
 import { ExerciseVisualCard } from "@/components/coach/ExerciseVisualCard";
+import { Exercise3DPilotPreview } from "@/components/coach/Exercise3DPilotPreview";
+import { resolveExercise3D } from "@/lib/exercise3DPilot";
 import {
   CoachChatMode,
   GeneratedWorkout,
@@ -33,6 +35,7 @@ import {
   getFoodLogs,
   getGoalStatus,
   getHealthSyncStatus,
+  getMe,
   getMyStreak,
   getMySubscription,
   getTodayPriorityRecommendation,
@@ -238,6 +241,7 @@ function WorkoutPlannerCard({
   setMessage,
   showExistingChoice,
   exerciseVisualsEnabled,
+  exercise3DPilotEnabled,
   workoutEngineV2Enabled,
   allowRegenerate = true,
   isDismissing,
@@ -260,6 +264,7 @@ function WorkoutPlannerCard({
   setMessage: (message: string) => void;
   showExistingChoice: boolean;
   exerciseVisualsEnabled: boolean;
+  exercise3DPilotEnabled: boolean;
   workoutEngineV2Enabled: boolean;
   allowRegenerate?: boolean;
   isDismissing: boolean;
@@ -420,7 +425,8 @@ function WorkoutPlannerCard({
               const visual = workout.experienceVersion === 2
                 ? resolveV2WorkoutExerciseVisual(exercise.name)
                 : resolveExerciseVisual(exercise.name);
-              const showVisual = exerciseVisualsEnabled || workout.experienceVersion === 2;
+              const exercise3D = exercise3DPilotEnabled && visual.status === "resolved" ? resolveExercise3D(exercise.name, visual.exercise.id) : undefined;
+              const showVisual = exerciseVisualsEnabled || workout.experienceVersion === 2 || Boolean(exercise3D);
               const hasValidSwap = exercise.alternatives?.some(candidate => !workout.exercises.some((other, otherIndex) =>
                 otherIndex !== index && other.name.toLowerCase() === candidate.name.toLowerCase())) ?? false;
               return (
@@ -466,7 +472,7 @@ function WorkoutPlannerCard({
                     {expanded ? <ChevronUp className="mt-1 shrink-0 text-zinc-500" size={18} /> : <ChevronDown className="mt-1 shrink-0 text-zinc-500" size={18} />}
                   </button>
                   </div>
-                  {showVisual && expanded && visual.status === "resolved" ? <div className="ml-[52px]"><ExerciseVisualCard key={visual.exercise.id} exercise={visual.exercise} variationOf={workout.experienceVersion === 2 ? exercise.name : undefined} reportingEnabled={exerciseVisualsEnabled} /></div> : null}
+                  {showVisual && expanded && visual.status === "resolved" ? <div className={exercise3D ? "sm:ml-[52px]" : "ml-[52px]"}><ExerciseVisualCard key={visual.exercise.id} exercise={visual.exercise} variationOf={workout.experienceVersion === 2 ? exercise.name : undefined} reportingEnabled={exerciseVisualsEnabled} exercise3D={exercise3D} /></div> : null}
                   {workout.beginnerProgramme?.adaptive?.targets.filter(target => target.exercise === exercise.name).map(target => (
                     <div key={target.exercise} className="ml-[52px] mt-2 space-y-1 text-xs leading-5 text-zinc-300">
                       <p>Last time · {target.lastLogged}</p>
@@ -663,6 +669,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   const [isRequestingDebrief, setIsRequestingDebrief] = useState(false);
   const [workoutCompletionKey, setWorkoutCompletionKey] = useState<string | null>(null);
   const [workoutDraftOwnerUid, setWorkoutDraftOwnerUid] = useState<string | null>(null);
+  const [verifiedExercise3DOwnerUid, setVerifiedExercise3DOwnerUid] = useState<string | null>(null);
   const [workoutDraftExpiresAt, setWorkoutDraftExpiresAt] = useState<string | null>(null);
   const [workoutDraftHydrated, setWorkoutDraftHydrated] = useState(false);
   const [workoutRestored, setWorkoutRestored] = useState(false);
@@ -675,6 +682,18 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   const completedCount = useMemo(() => checkedExercises.size, [checkedExercises]);
   const allExercisesCompleted = Boolean(workout && workout.exercises.length > 0 && completedCount === workout.exercises.length);
   const canSaveWorkout = allExercisesCompleted || (workout?.experienceVersion === 2 && completedCount > 0);
+  const exercise3DPilotEnabled = verifiedExercise3DOwnerUid !== null && verifiedExercise3DOwnerUid === workoutDraftOwnerUid;
+
+  useEffect(() => {
+    if (!workoutDraftOwnerUid) return;
+    let active = true;
+    void getMe({ fresh: true }).then(({ user }) => {
+      if (active && user.is_platform_owner === true && getFirebaseClientAuth().currentUser?.uid === workoutDraftOwnerUid) {
+        setVerifiedExercise3DOwnerUid(workoutDraftOwnerUid);
+      }
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [workoutDraftOwnerUid]);
 
   useEffect(() => {
     let active = true;
@@ -1324,6 +1343,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         </section>
 
         <div className="space-y-3 py-4">
+          {exercise3DPilotEnabled ? <Exercise3DPilotPreview /> : null}
           {adaptiveProgrammeAvailable && (!programme || programme.status === "ended") ? (
             <AdaptiveProgrammeSetupForm busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
           ) : null}
@@ -1418,6 +1438,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
               setMessage={setMessage}
               showExistingChoice={showExistingChoice}
               exerciseVisualsEnabled={exerciseVisualsEnabled}
+              exercise3DPilotEnabled={exercise3DPilotEnabled}
               workoutEngineV2Enabled={workoutEngineV2Enabled}
               allowRegenerate={!iosFree && !workout?.beginnerProgramme}
               reuseSetup={reuseProgrammeSetup}
