@@ -105,7 +105,7 @@ export class Library {
 
   clip(id: string, sex: Sex) {
     const key = `${id}-${sex}`
-    return this.remember(this.clips, key, async () =>
+    return this.remember(this.clips, key, 12, async () =>
       readClip(await (await get(`${this.base}/clips/${key}.bin`)).arrayBuffer()))
   }
 
@@ -118,7 +118,7 @@ export class Library {
   }
 
   skin(sex: Sex) {
-    return this.remember(this.skins, sex, async () => {
+    return this.remember(this.skins, sex, 2, async () => {
       const image = new Image()
       image.crossOrigin = 'anonymous'
       image.src = `${this.base}/skins/${sex}.${this.skinFormat}`
@@ -129,7 +129,7 @@ export class Library {
 
   private pair(folder: string, name: string) {
     const path = `${this.base}/${folder}/${name}`
-    return this.remember(this.shared, path, async () => {
+    return this.remember(this.shared, path, 24, async () => {
       const [header, bytes] = await Promise.all([
         get(`${path}.json`).then((r) => r.json() as Promise<Header>),
         get(`${path}.bin`).then((r) => r.arrayBuffer()),
@@ -138,12 +138,20 @@ export class Library {
     })
   }
 
-  private remember<Key, Value>(cache: Map<Key, Promise<Value>>, key: Key, load: () => Promise<Value>) {
+  private remember<Key, Value>(cache: Map<Key, Promise<Value>>, key: Key, limit: number, load: () => Promise<Value>) {
     const existing = cache.get(key)
-    if (existing) return existing
+    if (existing) {
+      cache.delete(key)
+      cache.set(key, existing)
+      return existing
+    }
     const asset = load()
     cache.set(key, asset)
-    void asset.catch(() => cache.delete(key))
+    if (cache.size > limit) {
+      const oldest = cache.keys().next()
+      if (!oldest.done) cache.delete(oldest.value)
+    }
+    void asset.catch(() => { if (cache.get(key) === asset) cache.delete(key) })
     return asset
   }
 }

@@ -1,0 +1,43 @@
+import { readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { expect, it } from "vitest";
+import { exercise3DAssetRoot } from "@/lib/exercise3DAssets";
+import { exercise3DPilotVisuals, resolveExercise3D } from "@/lib/exercise3DPilot";
+import { Asset, readClip, type RigHeader } from "@/vendor/talktofit/asset";
+import pilotCatalog from "@/vendor/talktofit/pilotCatalog.json";
+import { Skin } from "@/vendor/talktofit/skin";
+
+const assetFolder = path.join(process.cwd(), "public", exercise3DAssetRoot);
+const rigs = new Map<string, Asset<RigHeader>>();
+const readBytes = (filename: string) => Uint8Array.from(readFileSync(path.join(assetFolder, filename))).buffer;
+
+it("provides a distinct clip for each mapped Ascend movement and its reviewed wide-grip variant", () => {
+  const canonicalClips = exercise3DPilotVisuals.map(visual => resolveExercise3D(visual.canonicalName, visual.id));
+  expect(new Set([...canonicalClips, "wide-grip-lat-pulldown"])).toEqual(new Set(Object.keys(pilotCatalog)));
+});
+
+it.each(Object.entries(pilotCatalog))("ships complete, playable assets for both %s models", (exercise, entry) => {
+  for (const model of ["male", "female"] as const) {
+    const clip = readClip(readBytes(`clips/${exercise}-${model}.bin`));
+    const { rig, prop, stationary, pieces = [], rigid = [] } = clip.header;
+    const dependencies = [...new Set([prop, stationary, ...pieces.map(([name]) => name), ...rigid].filter(Boolean))];
+    expect(entry.assets[model]).toEqual({ rig, equipment: dependencies });
+    for (const name of dependencies) {
+      for (const extension of ["bin", "json"]) {
+        expect(statSync(path.join(assetFolder, `equipment/${name}.${extension}`)).size).toBeGreaterThan(0);
+      }
+    }
+
+    let bones = rigs.get(rig);
+    if (!bones) {
+      const header = JSON.parse(readFileSync(path.join(assetFolder, `rigs/${rig}.json`), "utf8")) as RigHeader;
+      bones = new Asset(header, readBytes(`rigs/${rig}.bin`));
+      rigs.set(rig, bones);
+    }
+    const skin = new Skin(clip, bones);
+    for (const form of ["good", ...entry.mistakes.map(mistake => mistake.id)]) {
+      skin.pose(Math.floor(skin.frames / 2), { [form]: 1 });
+      expect(skin.points.every(Number.isFinite)).toBe(true);
+    }
+  }
+});

@@ -422,10 +422,14 @@ function WorkoutPlannerCard({
             {workout.exercises.map((exercise, index) => {
               const complete = checkedExercises.has(index);
               const expanded = expandedExerciseIndex === index;
-              const visual = workout.experienceVersion === 2
+              const workoutVisual = workout.experienceVersion === 2
                 ? resolveV2WorkoutExerciseVisual(exercise.name)
                 : resolveExerciseVisual(exercise.name);
-              const exercise3D = exercise3DPilotEnabled && visual.status === "resolved" ? resolveExercise3D(exercise.name, visual.exercise.id) : undefined;
+              const pilotVisual = exercise3DPilotEnabled && workoutVisual.status !== "resolved" && workout.experienceVersion !== 2
+                ? resolveV2WorkoutExerciseVisual(exercise.name)
+                : workoutVisual;
+              const exercise3D = exercise3DPilotEnabled && pilotVisual.status === "resolved" ? resolveExercise3D(exercise.name, pilotVisual.exercise.id) : undefined;
+              const visual = exercise3D ? pilotVisual : workoutVisual;
               const showVisual = exerciseVisualsEnabled || workout.experienceVersion === 2 || Boolean(exercise3D);
               const hasValidSwap = exercise.alternatives?.some(candidate => !workout.exercises.some((other, otherIndex) =>
                 otherIndex !== index && other.name.toLowerCase() === candidate.name.toLowerCase())) ?? false;

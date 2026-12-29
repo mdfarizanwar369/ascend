@@ -122,10 +122,14 @@ describe("exercise visual card", () => {
     expect(screen.getAllByRole("img")).toHaveLength(2);
   });
 
-  it("excludes alternate movements that share an illustration", () => {
+  it("uses a dedicated clip for a reviewed variation and excludes unrelated or ambiguous movements", () => {
     expect(resolveExercise3D("Lat Pulldown", "lat-pulldown")).toBe("lat-pulldown");
-    expect(resolveExercise3D("Wide-Grip Lat Pulldown", "lat-pulldown")).toBeUndefined();
+    expect(resolveExercise3D("Wide-Grip Lat Pulldown", "lat-pulldown")).toBe("wide-grip-lat-pulldown");
     expect(resolveExercise3D("Dumbbell Floor Press", "dumbbell-bench-press")).toBeUndefined();
+    expect(resolveExercise3D("Dumbbell Floor Press", "dumbbell-floor-press")).toBe("floor-press");
+    expect(resolveExercise3D("Leg Press", "45-degree-leg-press")).toBeUndefined();
+    expect(resolveExercise3D("Leg Extension", "leg-extension")).toBe("machine-leg-extension");
+    expect(resolveExercise3D("Standing Hip Circles", "standing-hip-circles")).toBeUndefined();
   });
 
   it("shows a single reviewed pose and Ascend ownership", () => {
