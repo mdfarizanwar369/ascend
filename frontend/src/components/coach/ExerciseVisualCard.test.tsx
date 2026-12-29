@@ -104,6 +104,17 @@ describe("exercise visual pilot resolver", () => {
   });
 });
 
+it("keeps 3D playback available with instructions while an Ascend still is pending", () => {
+  const exercise = PILOT_EXERCISE_VISUALS.find(visual => visual.id === "bodyweight-squat")!;
+  render(<ExerciseVisualCard exercise={{ ...exercise, images: undefined }} exercise3D="bodyweight-squat" />);
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(screen.getByText(exercise.instructions)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Watch in 3D" }));
+  fireEvent.click(screen.getByRole("button", { name: "Simulate 3D error" }));
+  expect(screen.getByText("3D demo unavailable. Follow the instructions below.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Retry 3D" })).toBeInTheDocument();
+});
+
 describe("exercise visual card", () => {
   it("preserves the illustrations through slow or failed 3D loads and restores them after playback", () => {
     const exercise = PILOT_EXERCISE_VISUALS[0];

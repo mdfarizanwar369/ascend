@@ -124,16 +124,16 @@ describe("3D exercise owner pilot", () => {
     expect(mocks.save).not.toHaveBeenCalled();
   });
 
-  it("shows a new exercise when the owner searches or opens its alias in a saved workout", async () => {
+  it("shows an Ascend still and a separate 3D demo when the owner opens an exercise alias", async () => {
     mocks.profile.mockResolvedValue({ user: { is_platform_owner: true } });
     mocks.today.mockResolvedValue({ dailyWorkout: {
       ...daily,
-      workout: { ...daily.workout, experienceVersion: 2, exercises: [{ name: "Rope Tricep Pushdown", sets: 2, reps: "8" }] }
+      workout: { ...daily.workout, experienceVersion: 2, exercises: [{ name: "Incline Dumbbell Press", sets: 2, reps: "8" }] }
     } });
     render(<CoachHubClient openWorkout />);
 
     const pilot = await screen.findByRole("region", { name: "3D exercise pilot" });
-    expect(await screen.findByText("TalktoFit exercise illustration")).toBeInTheDocument();
+    expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
     fireEvent.click(within(pilot).getByRole("button", { name: "Test 3D exercises" }));
     fireEvent.change(within(pilot).getByRole("searchbox", { name: "Search exercises" }), { target: { value: "chin ups" } });

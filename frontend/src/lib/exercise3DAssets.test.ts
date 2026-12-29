@@ -4,6 +4,7 @@ import { PILOT_EXERCISE_VISUALS, resolveExerciseVisual, resolveV2WorkoutExercise
 import { expect, it } from "vitest";
 import { exercise3DAssetRoot } from "@/lib/exercise3DAssets";
 import { exercise3DOwnerVisuals } from "@/lib/exercise3DOwnerVisuals";
+import ownerExerciseIllustrations from "@/lib/ownerExerciseIllustrations.json";
 import { exercise3DPilotVisuals, resolveExercise3D, resolveOwnerExercise3DVisual } from "@/lib/exercise3DPilot";
 import { Asset, readClip, type RigHeader } from "@/vendor/talktofit/asset";
 import pilotCatalog from "@/vendor/talktofit/pilotCatalog.json";
@@ -22,18 +23,26 @@ it("provides a distinct clip for each mapped Ascend movement and its reviewed wi
   expect(new Set([...canonicalClips, "wide-grip-lat-pulldown"])).toEqual(new Set(Object.keys(pilotCatalog)));
 });
 
-it.each(exercise3DOwnerVisuals)("keeps $canonicalName and its poster in the owner pilot", visual => {
-  expect(visual.images.kind).toBe("single");
-  if (visual.images.kind !== "single") return;
-  const clip = path.posix.basename(visual.images.main, ".webp");
+it.each(exercise3DOwnerVisuals)("keeps $canonicalName and its movement clip in the owner pilot", visual => {
+  const clip = resolveExercise3D(visual.canonicalName, visual.id);
+  expect(clip).toBeTruthy();
   for (const name of [visual.canonicalName, ...visual.aliases]) {
     expect(resolveExerciseVisual(name).status).not.toBe("resolved");
     expect(resolveV2WorkoutExerciseVisual(name).status).not.toBe("resolved");
     expect(resolveOwnerExercise3DVisual(name)).toBe(visual);
     expect(resolveExercise3D(name, visual.id)).toBe(clip);
   }
-  const bytes = readBytes(visual.images.main.slice(exercise3DAssetRoot.length + 1));
-  expect(Buffer.from(bytes).toString("ascii", 8, 12)).toBe("WEBP");
+});
+
+it("uses only reviewed Ascend stills while leaving the motion available for every owner exercise", () => {
+  const illustrated = exercise3DOwnerVisuals.filter(visual => visual.images);
+  expect(new Set(illustrated.map(visual => visual.id))).toEqual(new Set(ownerExerciseIllustrations));
+  for (const visual of illustrated) {
+    const src = visual.images!.main;
+    expect(src).toBe(`/exercise-visuals/ascend-original-v10/${visual.id}-main.webp`);
+    const bytes = readFileSync(path.join(process.cwd(), "public", src));
+    expect(bytes.toString("ascii", 8, 12)).toBe("WEBP");
+  }
 });
 
 it.each(Object.entries(pilotCatalog))("ships complete, playable assets for both %s models", (exercise, entry) => {
