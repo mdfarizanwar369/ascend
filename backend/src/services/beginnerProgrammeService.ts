@@ -171,8 +171,11 @@ export async function startAdaptiveProgramme(userId: string, gymId: string | nul
   return withAiWorkLease(leaseKey(userId), async () => {
     const current = await programmeRow(userId);
     if (current?.status === "active" || current?.status === "paused") {
-      if (current.adaptive_plan && Object.keys(setup).every(key =>
-        setup[key as keyof AdaptiveProgrammeSetup] === current.adaptive_plan?.setup[key as keyof AdaptiveProgrammeSetup])) return summaryFor(current);
+      const savedSetup = current.adaptive_plan?.setup;
+      if (savedSetup &&
+        JSON.stringify(setup.ownerExerciseEquipment) === JSON.stringify(savedSetup.ownerExerciseEquipment) &&
+        (Object.keys(setup) as Array<keyof AdaptiveProgrammeSetup>).every(key =>
+          key === "ownerExerciseEquipment" || setup[key] === savedSetup[key])) return summaryFor(current);
       throw fail("Stop your current routine before starting a new programme.");
     }
     let plan: AdaptiveProgramme;

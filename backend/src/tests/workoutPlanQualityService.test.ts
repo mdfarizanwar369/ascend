@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyWorkoutBlueprint, buildWorkoutBlueprint, fillMissingWorkoutSwaps, rotateWorkoutExercise, summarizeWorkoutExerciseHistory, V2_WORKOUT_CATALOG, workoutEngineV2Enabled } from "../services/workoutPlanQualityService";
+import { applyWorkoutBlueprint, buildWorkoutBlueprint, fillMissingWorkoutSwaps, ownerExerciseOptions, rotateWorkoutExercise, summarizeWorkoutExerciseHistory, V2_WORKOUT_CATALOG, workoutEngineV2Enabled } from "../services/workoutPlanQualityService";
 import type { CoachWorkoutPlan } from "../integrations/openai";
-import { estimateWorkoutDurationMinutes, resolveExerciseVisual, resolveV2WorkoutExerciseVisual } from "@ascend/shared";
+import { estimateWorkoutDurationMinutes, exercise3DOwnerVisuals, ownerExerciseEquipment, resolveExerciseVisual, resolveV2WorkoutExerciseVisual } from "@ascend/shared";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -13,6 +13,30 @@ const plan: CoachWorkoutPlan = {
 };
 
 describe("Zoe workout engine V2", () => {
+  it("admits all 28 pilot exercises with the right kit and lifting experience", () => {
+    const equipment = ownerExerciseEquipment.map(([id]) => id);
+    const pilot = { equipment, experience: "comfortable" } as const;
+    const all = ownerExerciseOptions("Full Gym", "gym", pilot);
+    expect(all.map(move => move.name)).toEqual(exercise3DOwnerVisuals.map(visual => visual.canonicalName));
+    expect(ownerExerciseOptions("Full Gym", "gym")).toEqual([]);
+    expect(ownerExerciseOptions("Full Gym", "gym", { experience: "comfortable", equipment: [] })
+      .map(move => move.name)).toEqual(["Reverse Crunch"]);
+    const beginner = ownerExerciseOptions("Full Gym", "gym", { ...pilot, experience: "new" });
+    expect(beginner.length).toBeLessThan(all.length);
+    expect(beginner.some(move => move.advanced)).toBe(false);
+    const dumbbells = ownerExerciseOptions("Dumbbells at Gym", "gym", pilot);
+    expect(dumbbells).toEqual(all.filter(move => move.kit.includes("dumbbells") || move.kit.includes("bodyweight")));
+  });
+
+  it("uses eligible pilot movements in a workout without exceeding the selected time", () => {
+    const input = { ...base, location: "gym", equipment: "Full Gym", timeAvailable: "45", recentWorkouts: [] };
+    const ownerExercisePilot = { equipment: ownerExerciseEquipment.map(([id]) => id), experience: "comfortable" } as const;
+    const names = new Set<string>(exercise3DOwnerVisuals.map(visual => visual.canonicalName));
+    const preview = buildWorkoutBlueprint({ ...input, ownerExercisePilot });
+    expect(preview.exercises.some(exercise => names.has(exercise.name))).toBe(true);
+    expect(estimateWorkoutDurationMinutes(preview.exercises)).toBeLessThanOrEqual(45);
+    expect(buildWorkoutBlueprint(input).exercises.some(exercise => names.has(exercise.name))).toBe(false);
+  });
   it("has reviewed pictures and coaching instructions for every plan and swap movement", () => {
     expect(V2_WORKOUT_CATALOG).toHaveLength(120);
     for (const item of V2_WORKOUT_CATALOG) {

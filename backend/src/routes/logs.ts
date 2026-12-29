@@ -736,7 +736,7 @@ logsRouter.post("/burn-logs/completed-workout", requireAuth, async (req, res, ne
   try {
     if (await usesIosDailyWorkout(req.user!.id)) return next();
     const key = z.string().uuid().safeParse(req.body?.workoutCompletionKey);
-    if (key.success && canReadAdaptiveProgramme(req.user!.id)) {
+    if (key.success && canReadAdaptiveProgramme(req.user!.id, req.user!.isPlatformOwner)) {
       const workout = await getBeginnerProgrammeWorkoutForCompletion(req.user!.id, key.data);
       if (workout?.workout.beginnerProgramme?.adaptive) {
         res.locals.adaptiveProgrammeWorkout = workout;

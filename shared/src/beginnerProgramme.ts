@@ -1,9 +1,12 @@
+import type { OwnerExerciseEquipment } from "./ownerExercisePilot";
+
 export type AdaptiveProgrammeSetup = {
   sessionsPerWeek: 1 | 2 | 3 | 4;
   goal: "fat_loss" | "muscle_gain" | "strength" | "general_fitness";
   timeAvailable: "20" | "30" | "45" | "60";
   equipment: "Full Gym" | "Dumbbells at Gym";
   experience: "new" | "comfortable";
+  ownerExerciseEquipment?: OwnerExerciseEquipment[];
 };
 
 export type AdaptiveProgrammeProgress = {

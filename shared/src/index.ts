@@ -31,6 +31,7 @@ export * from "./workoutProgressionV3";
 export * from "./workoutDebrief";
 export * from "./workoutTiming";
 export * from "./exerciseVisuals";
+export * from "./ownerExercisePilot";
 export * from "./trainerSession";
 export * from "./todayExperience";
 export * from "./returnMode";

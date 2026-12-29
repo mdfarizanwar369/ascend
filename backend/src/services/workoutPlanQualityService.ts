@@ -1,12 +1,13 @@
 import type { CoachWorkoutExercise, CoachWorkoutPlan } from "../integrations/openai";
-import { estimateWorkoutDurationMinutes, preserveTimedSwapDuration } from "@ascend/shared";
+import { estimateWorkoutDurationMinutes, preserveTimedSwapDuration, type OwnerExercisePilotSetup } from "@ascend/shared";
 import { localDateKeyAtOffset } from "./memberTimeService";
+import { OWNER_EXERCISE_PILOT_CATALOG } from "./ownerExercisePilotCatalog";
 
 type Pattern = "squat" | "hinge" | "push" | "pull" | "single_leg" | "accessory" | "core" | "cardio" | "mobility" | "balance";
 type Kit = "bodyweight" | "chair" | "low_step" | "dumbbells" | "bands" | "gym" | "route" | "park_bench" | "low_bar" | "pullup_bar" | "mat";
 type Goal = "fat_loss" | "muscle_gain" | "strength" | "general_fitness" | "recovery" | "mobility";
-type AccessoryTarget = "quads" | "hamstrings" | "glutes" | "chest" | "shoulders" | "rear_delts" | "biceps" | "triceps" | "calves";
-type CatalogExercise = { name: string; pattern: Pattern; kit: Kit[]; reps?: string; duration?: string; note: string; advanced?: boolean; swapOnly?: boolean; requiresFloor?: boolean; requiresWall?: boolean; requiresSupport?: boolean; requiresRoomToTravel?: boolean; target?: AccessoryTarget };
+type AccessoryTarget = "quads" | "hamstrings" | "glutes" | "chest" | "shoulders" | "rear_delts" | "biceps" | "triceps" | "calves" | "adductors";
+export type CatalogExercise = { name: string; pattern: Pattern; kit: Kit[]; reps?: string; duration?: string; note: string; advanced?: boolean; swapOnly?: boolean; requiresFloor?: boolean; requiresWall?: boolean; requiresSupport?: boolean; requiresRoomToTravel?: boolean; target?: AccessoryTarget };
 export type WorkoutHistoryRow = { metadata?: Record<string, unknown> | null; created_at?: string | Date | null };
 export type WorkoutBlueprint = {
   exercises: CoachWorkoutExercise[];
@@ -177,8 +178,8 @@ function movementFamily(item: CatalogExercise): string {
   return item.pattern;
 }
 
-function catalogItemFor(name: string): CatalogExercise | undefined {
-  return V2_WORKOUT_CATALOG.find(item => key(item.name) === key(name));
+function catalogItemFor(name: string, catalog = V2_WORKOUT_CATALOG): CatalogExercise | undefined {
+  return catalog.find(item => key(item.name) === key(name));
 }
 
 function distinctHotelCardioSwap(exercises: Array<{ name: string }>, index: number, candidateName: string): boolean {
@@ -187,8 +188,8 @@ function distinctHotelCardioSwap(exercises: Array<{ name: string }>, index: numb
     && !exercises.some((exercise, otherIndex) => otherIndex !== index && /march/i.test(exercise.name));
 }
 
-function patternFor(name: string): Pattern | null {
-  const known = V2_WORKOUT_CATALOG.find(item => key(item.name) === key(name));
+function patternFor(name: string, catalog = V2_WORKOUT_CATALOG): Pattern | null {
+  const known = catalogItemFor(name, catalog);
   if (known) return known.pattern;
   const value = name.toLowerCase();
   if (/squat|leg press|wall sit/.test(value)) return "squat";
@@ -204,7 +205,7 @@ function patternFor(name: string): Pattern | null {
   return null;
 }
 
-export function summarizeWorkoutExerciseHistory(rows: WorkoutHistoryRow[], timezoneOffsetMinutes = 0) {
+export function summarizeWorkoutExerciseHistory(rows: WorkoutHistoryRow[], timezoneOffsetMinutes = 0, catalog = V2_WORKOUT_CATALOG) {
   return rows.map(row => {
     const metadata = row.metadata ?? {};
     const exercises = Array.isArray(metadata.completedPlanExercises) ? metadata.completedPlanExercises
@@ -216,7 +217,7 @@ export function summarizeWorkoutExerciseHistory(rows: WorkoutHistoryRow[], timez
     return {
       date: date && !Number.isNaN(date.getTime()) ? localDateKeyAtOffset(date, timezoneOffsetMinutes) : "",
       names,
-      patterns: [...new Set(names.map(patternFor).filter((value): value is Pattern => value !== null))],
+      patterns: [...new Set(names.map(name => patternFor(name, catalog)).filter((value): value is Pattern => value !== null))],
       effort: ["too_easy", "about_right", "too_hard"].includes(String(metadata.effortRating)) ? String(metadata.effortRating) : null,
       evidence: metadata.evidenceType === "planned" ? "planned" as const
         : metadata.evidenceType === "observed_performance" ? "observed" as const : "completed" as const
@@ -317,9 +318,18 @@ function suitableForSetting(item: CatalogExercise, kit: Set<Kit>, location: stri
   return true;
 }
 
-export function programmeExerciseOptions(equipment: string) {
+export function ownerExerciseOptions(equipment: string, location: string, pilot?: OwnerExercisePilotSetup) {
+  if (!pilot) return [];
+  const kit = availableKit(equipment, location);
+  return OWNER_EXERCISE_PILOT_CATALOG.filter(item => item.needs.every(gear => pilot.equipment.includes(gear))
+    && (pilot.experience === "comfortable" || !item.advanced)
+    && suitableForSetting(item, kit, location));
+}
+
+export function programmeExerciseOptions(equipment: string, pilot?: OwnerExercisePilotSetup) {
   const kit = availableKit(equipment, "gym");
-  return V2_WORKOUT_CATALOG.filter(item => !item.advanced && !item.swapOnly && suitableForSetting(item, kit, "gym"));
+  return [...V2_WORKOUT_CATALOG.filter(item => !item.advanced && !item.swapOnly && suitableForSetting(item, kit, "gym")),
+    ...ownerExerciseOptions(equipment, "gym", pilot)];
 }
 
 function hash(value: string) {
@@ -389,6 +399,7 @@ export function buildWorkoutBlueprint(input: {
   timezoneOffsetMinutes?: number;
   avoidExercises?: string[];
   completedWorkoutToday?: boolean;
+  ownerExercisePilot?: OwnerExercisePilotSetup;
   now?: Date;
   beginnerProgramme?: {
     nextSessionKind: "A" | "B";
@@ -399,7 +410,11 @@ export function buildWorkoutBlueprint(input: {
 }): WorkoutBlueprint {
   const programme = input.beginnerProgramme;
   const conservative = input.conservative === true || Boolean(programme);
-  const history = summarizeWorkoutExerciseHistory(input.recentWorkouts, input.timezoneOffsetMinutes);
+  const ownerMoves = ownerExerciseOptions(input.equipment, input.location, input.ownerExercisePilot);
+  const ownerNames = new Set(ownerMoves.map(item => item.name));
+  const catalog = [...V2_WORKOUT_CATALOG, ...ownerMoves];
+  const findExercise = (name: string) => catalogItemFor(name, catalog);
+  const history = summarizeWorkoutExerciseHistory(input.recentWorkouts, input.timezoneOffsetMinutes, catalog);
   const today = input.today ?? localDateKeyAtOffset(new Date(), input.timezoneOffsetMinutes);
   const latestCompleted = history.find(session => session.evidence !== "planned");
   const latestAgeMs = latestCompleted ? Date.parse(`${today}T00:00:00Z`) - Date.parse(`${latestCompleted.date}T00:00:00Z`) : Number.NaN;
@@ -448,7 +463,7 @@ export function buildWorkoutBlueprint(input: {
   if (goal === "muscle_gain") {
     // A small equipment kit must never force the same accessory twice, or
     // prescribe an unavailable machine just to fill a template slot.
-    const accessoryCount = new Set(V2_WORKOUT_CATALOG.filter(item => item.pattern === "accessory" && suitableForSetting(item, kit, input.location))
+    const accessoryCount = new Set(catalog.filter(item => item.pattern === "accessory" && suitableForSetting(item, kit, input.location))
       .map(item => item.target)).size;
     let usedAccessorySlots = 0;
     for (const [index, pattern] of patterns.entries()) {
@@ -470,12 +485,13 @@ export function buildWorkoutBlueprint(input: {
   const allNames = history.flatMap(session => session.names.map(key));
   const completedNames = new Set(history.filter(session => session.evidence !== "planned").flatMap(session => session.names.map(key)));
   const anchorNames = new Set(!gentle && latest && latestAgeMs >= 2 * 86_400_000 && latest.effort !== "too_hard"
-    ? latest.names.filter(name => ["squat", "hinge", "push", "pull", "single_leg"].includes(patternFor(name) ?? "")).slice(0, 2).map(key)
+    ? latest.names.filter(name => ["squat", "hinge", "push", "pull", "single_leg"].includes(patternFor(name, catalog) ?? "")).slice(0, 2).map(key)
     : []);
   const hasRunningHistory = history.some(session => session.evidence !== "planned" && session.names.some(name => /\brun(?:ning)?\b|\bjog(?:ging)?\b/i.test(name)));
-  const eligibleChoices = (pattern: Pattern) => V2_WORKOUT_CATALOG.filter(item => item.pattern === pattern
+  const eligibleChoices = (pattern: Pattern) => catalog.filter(item => item.pattern === pattern
     && suitableForSetting(item, kit, input.location)
     && (!(conservative || gentle) || !item.advanced)
+    && (!gentle || !ownerNames.has(item.name))
     && (!gentle || item.pattern !== "cardio" || !["Brisk Walk", "Walk Intervals", "Walk-Jog Intervals", "Rowing Machine"].includes(item.name)));
   const swapEligible = (item: CatalogExercise) =>
     !(["Pull-Up", "Hanging Knee Raise", "Barbell Back Squat", "Barbell Romanian Deadlift", "Barbell Bench Press"].includes(item.name) && !completedNames.has(key(item.name)))
@@ -488,8 +504,8 @@ export function buildWorkoutBlueprint(input: {
   const mostRecentDayNames = new Set(mostRecentDayAgeMs >= 0 && mostRecentDayAgeMs <= 7 * 86_400_000
     ? history.filter(session => session.date === mostRecentDay).flatMap(session => session.names.map(key))
     : []);
-  const mostRecentDayFamilies = new Set([...mostRecentDayNames].map(name => catalogItemFor(name)).filter((item): item is CatalogExercise => Boolean(item)).map(movementFamily));
-  const recentAccessoryTargets = history.slice(0, 4).flatMap(session => session.names.map(catalogItemFor)
+  const mostRecentDayFamilies = new Set([...mostRecentDayNames].map(findExercise).filter((item): item is CatalogExercise => Boolean(item)).map(movementFamily));
+  const recentAccessoryTargets = history.slice(0, 4).flatMap(session => session.names.map(findExercise)
     .filter((item): item is CatalogExercise => item?.pattern === "accessory" && Boolean(item.target)).map(item => item.target!));
   const availableSquats = eligibleChoices("squat");
   if (!programme && patterns.includes("squat") && availableSquats.length === 1 && mostRecentDayNames.has(key(availableSquats[0].name))) {
@@ -526,7 +542,7 @@ export function buildWorkoutBlueprint(input: {
       : ["core", "mobility", "balance"].includes(item.pattern) ? 2
       : latest?.effort === "too_hard" && latest.names.some(name => key(name) === key(item.name)) ? 2
       : conservative || gentle || minutes <= 20 ? 2 : goal === "muscle_gain" || minutes >= 45 ? 3 : 2,
-    reps: goal === "strength" && !conservative && item.reps && ["squat", "hinge", "push", "pull", "single_leg"].includes(item.pattern)
+    reps: goal === "strength" && !conservative && !ownerNames.has(item.name) && item.reps && ["squat", "hinge", "push", "pull", "single_leg"].includes(item.pattern)
       && item.kit.some(value => value === "dumbbells" || value === "gym")
       ? item.reps.includes("each side") ? "6-10 each side" : "6-10" : item.reps ?? null,
     duration: item.name === "Short Bar Hang" ? (() => {
@@ -534,7 +550,7 @@ export function buildWorkoutBlueprint(input: {
       return hold && hold.effort !== "too_hard" ? hold.seconds >= 15 ? "15-20 sec" : hold.seconds >= 10 ? "10-15 sec" : "5-10 sec"
         : "5-10 sec";
     })()
-      : item.pattern === "cardio" ? minutes <= 20 ? "5-8 min" : goal === "recovery" ? "10-15 min" : minutes >= 60 ? "12-20 min" : "8-15 min" : item.duration ?? null,
+      : item.pattern === "cardio" && !ownerNames.has(item.name) ? minutes <= 20 ? "5-8 min" : goal === "recovery" ? "10-15 min" : minutes >= 60 ? "12-20 min" : "8-15 min" : item.duration ?? null,
     rest: item.pattern === "cardio" ? null
       : item.name === "Standing Upper-Back Squeeze" ? "As needed"
       : gentle || item.pattern === "mobility" || item.pattern === "balance" ? "As needed"
@@ -560,6 +576,7 @@ export function buildWorkoutBlueprint(input: {
       (allNames.includes(key(item.name)) ? index === 0 ? -12 : 5 : 0) +
       (selectedFamilies.has(movementFamily(item)) ? 80 : 0) +
       (item.pattern === "accessory" ? recentAccessoryTargets.filter(target => target === item.target).length * 12 : 0) +
+      (ownerNames.has(item.name) ? -12 : 0) +
       (item.pattern === "cardio" && input.location !== "hotel" && ["March in Place", "Side Step Touch"].includes(item.name) ? 25 : 0) +
       (preferredKit === "gym" && !gentle && ["squat", "hinge", "push", "pull"].includes(item.pattern)
         && (!item.kit.includes("gym") || item.name === "Bench Incline Push-Up") ? 45 : 0) +
@@ -575,6 +592,7 @@ export function buildWorkoutBlueprint(input: {
     // An accessory swap must still work the intended area; a biceps curl is
     // not a substitute for a leg curl just because both are accessories.
     const alternatives = ranked.filter(choice => swapEligible(choice.item) && key(choice.item.name) !== key(chosen.name)
+      && (!(ownerNames.has(choice.item.name) || ownerNames.has(chosen.name)) || Boolean(choice.item.duration) === Boolean(chosen.duration))
       && (pattern !== "accessory" || choice.item.target === chosen.target)).map(choice => prescribe(choice.item));
     const recentAnchor = allNames.includes(key(chosen.name)) && !recentNames.includes(key(chosen.name)) && !mostRecentDayNames.has(key(chosen.name));
     const prescription = prescribe(chosen);
@@ -598,7 +616,7 @@ export function buildWorkoutBlueprint(input: {
   // time the member actually has, rather than letting its default range run long.
   const projectedMinutes = estimateWorkoutDurationMinutes(exercises);
   if (projectedMinutes > minutes + 1) {
-    const cardio = exercises.find(exercise => catalogItemFor(exercise.name)?.pattern === "cardio" && exercise.duration?.includes("min"));
+    const cardio = exercises.find(exercise => findExercise(exercise.name)?.pattern === "cardio" && exercise.duration?.includes("min"));
     if (cardio?.duration) {
       const bounds = cardio.duration.match(/(\d+)(?:-(\d+))?/);
       const midpoint = bounds ? (Number(bounds[1]) + Number(bounds[2] ?? bounds[1])) / 2 : 0;
@@ -613,7 +631,7 @@ export function buildWorkoutBlueprint(input: {
     let addedHotelMobility = 0;
     for (let index = exercises.length - 1; index >= 0; index--) {
       const exercise = exercises[index];
-      if (catalogItemFor(exercise.name)?.pattern !== "cardio") continue;
+      if (findExercise(exercise.name)?.pattern !== "cardio") continue;
       if (avoided.has(key(exercise.name))) {
         exercises.splice(index, 1);
       } else {
@@ -622,7 +640,7 @@ export function buildWorkoutBlueprint(input: {
     }
     if (gentle && minutes >= 45) {
       for (const exercise of exercises) {
-        if (catalogItemFor(exercise.name)?.pattern === "mobility" && exercise.sets) {
+        if (findExercise(exercise.name)?.pattern === "mobility" && exercise.sets) {
           exercise.sets = Math.max(3, exercise.sets);
           exercise.alternatives = exercise.alternatives?.map(candidate => ({ ...candidate, sets: Math.max(3, candidate.sets ?? 1) }));
         }
@@ -630,7 +648,7 @@ export function buildWorkoutBlueprint(input: {
     }
     const longCardioEligible = (item: CatalogExercise) => primaryEligible(item)
       && (!gentle || !["Brisk Walk", "Walk Intervals", "Walk-Jog Intervals", "Rowing Machine"].includes(item.name));
-    const cardioLimit = (name: string) => input.location === "hotel" ? minutes === 20 ? 10 : minutes === 30 ? 16
+    const cardioLimit = (name: string) => name === "Stair Climber" ? 8 : input.location === "hotel" ? minutes === 20 ? 10 : minutes === 30 ? 16
       : minutes === 60 && !gentle ? 18 : 15
       : ["March in Place", "Side Step Touch"].includes(name) ? minutes === 20 ? 10 : minutes === 30 ? 16 : 15
       : ["Walk-Jog Intervals", "Walk Intervals", "Rowing Machine"].includes(name)
@@ -639,13 +657,13 @@ export function buildWorkoutBlueprint(input: {
     const setCardioMinutes = (exercise: CoachWorkoutExercise, durationMinutes: number) => {
       exercise.duration = `${durationMinutes} min`;
       exercise.alternatives = exercise.alternatives?.filter(candidate => {
-        const item = catalogItemFor(candidate.name);
+        const item = findExercise(candidate.name);
         return item?.pattern === "cardio" && longCardioEligible(item)
           && !avoided.has(key(item.name));
       }).map(candidate => ({ ...candidate, duration: `${Math.min(durationMinutes, cardioLimit(candidate.name))} min` }));
     };
     for (const exercise of exercises) {
-      if (catalogItemFor(exercise.name)?.pattern !== "cardio" || !exercise.duration?.includes("min")) continue;
+      if (findExercise(exercise.name)?.pattern !== "cardio" || !exercise.duration?.includes("min")) continue;
       const bounds = exercise.duration.match(/(\d+)(?:-(\d+))?/);
       const current = bounds ? Math.round((Number(bounds[1]) + Number(bounds[2] ?? bounds[1])) / 2) : 0;
       const gap = targetMinutes - estimateWorkoutDurationMinutes(exercises);
@@ -653,7 +671,7 @@ export function buildWorkoutBlueprint(input: {
     }
     while (exercises.length < maxMoves && estimateWorkoutDurationMinutes(exercises) < targetMinutes - 1) {
       const remaining = targetMinutes - estimateWorkoutDurationMinutes(exercises) - 1;
-      const existingCardio = exercises.filter(exercise => catalogItemFor(exercise.name)?.pattern === "cardio");
+      const existingCardio = exercises.filter(exercise => findExercise(exercise.name)?.pattern === "cardio");
       if (input.location === "hotel" && goal === "recovery" && minutes >= 45 && existingCardio.length && addedHotelMobility < 2) {
         // An hour in one room should not become an hour of marching. Use
         // distinct, easy joint movements before adding another cardio block.
@@ -720,7 +738,7 @@ export function buildWorkoutBlueprint(input: {
     if (programme && estimateWorkoutDurationMinutes(exercises) > minutes + 1) {
       // A final gentle block can round the estimate up. Trim that timed block
       // rather than increasing or removing the routine's main strength work.
-      const cardio = [...exercises].reverse().find(exercise => catalogItemFor(exercise.name)?.pattern === "cardio"
+      const cardio = [...exercises].reverse().find(exercise => findExercise(exercise.name)?.pattern === "cardio"
         && Number.parseInt(exercise.duration ?? "0", 10) > 3);
       if (cardio) setCardioMinutes(cardio, Math.max(3, Number.parseInt(cardio.duration!, 10)
         - (estimateWorkoutDurationMinutes(exercises) - minutes)));
@@ -728,7 +746,7 @@ export function buildWorkoutBlueprint(input: {
   }
   if (input.location === "hotel") {
     for (const [index, exercise] of exercises.entries()) {
-      if (catalogItemFor(exercise.name)?.pattern !== "cardio") continue;
+      if (findExercise(exercise.name)?.pattern !== "cardio") continue;
       exercise.alternatives = (exercise.alternatives ?? []).filter(candidate =>
         distinctHotelCardioSwap(exercises, index, candidate.name));
       if (exercise.alternatives.some(candidate => !exercises.some(other => key(other.name) === key(candidate.name)))) continue;
@@ -741,7 +759,7 @@ export function buildWorkoutBlueprint(input: {
     }
   }
   const strengthGoal = goal === "strength" || goal === "muscle_gain";
-  const resistedPull = exercises.some(exercise => catalogItemFor(exercise.name)?.pattern === "pull"
+  const resistedPull = exercises.some(exercise => findExercise(exercise.name)?.pattern === "pull"
     && !["Prone W Raise", "Reverse Snow Angel", "Short Bar Hang", "Standing Upper-Back Squeeze"].includes(exercise.name));
   const limitedOutdoorResistance = input.location === "outdoors" && !gentle
     && (!patterns.includes("push") || !resistedPull);
@@ -774,7 +792,7 @@ export function buildWorkoutBlueprint(input: {
     ? "The outdoor exercises stay off the ground because you did not select a mat."
     : input.location === "hotel" ? "The hotel-room exercises avoid unconfirmed furniture and long travel space." : "";
   const usesSelectedEquipment = input.equipment === "Bodyweight" || exercises.some(exercise => {
-    const item = catalogItemFor(exercise.name);
+    const item = findExercise(exercise.name);
     return input.equipment === "Exercise Mat" ? item?.requiresFloor === true : item?.kit.includes(preferredKit) === true;
   });
   const equipmentReason = usesSelectedEquipment ? ""

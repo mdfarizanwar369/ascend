@@ -29,7 +29,7 @@ import {
 import { api, apiBlob } from "./api";
 import { getFirebaseToken } from "./authToken";
 import type { DailyActivitySummary, HealthActivityConnection, HealthActivityImport, HealthActivityStatus,MomentumV2Breakdown,HealthExternalWorkout } from "@ascend/shared";
-import type { AdaptiveProgrammeProgress, AdaptiveProgrammeSetup, BeginnerProgrammePrescription, BeginnerProgrammeSummary } from "@ascend/shared";
+import type { AdaptiveProgrammeProgress, AdaptiveProgrammeSetup, BeginnerProgrammePrescription, BeginnerProgrammeSummary, OwnerExercisePilotSetup } from "@ascend/shared";
 import type { PtBookingAction, PtBookingRole, PtBookingWeek, PtCalendarBlockInput, PtSessionWellbeing, PtTrainerOpenings } from "@ascend/shared";
 import type { ChallengeDetail, ChallengeList, ChallengeRole, ChallengeRules } from "@ascend/shared";
 import type { CoachingOverview } from "@ascend/shared";
@@ -1684,6 +1684,7 @@ export function generateTodayWorkout(input: {
   timeAvailable: "20" | "30" | "45" | "60";
   goal: WorkoutPlannerGoal;
   equipment: string;
+  ownerExercisePilot?: OwnerExercisePilotSetup;
   programmeMode?: "routine" | "one_off";
 }) {
   return authed<{ workout: GeneratedWorkout; dailyWorkout?: DailyWorkout }>("/ai/workout", {

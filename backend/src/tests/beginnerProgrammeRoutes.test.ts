@@ -169,6 +169,32 @@ describe("owner-only beginner programme route boundaries", () => {
     expect(mocks.setStatus).not.toHaveBeenCalled();
   });
 
+  it("rejects pilot equipment from a gym owner even when invited to the adaptive programme", async () => {
+    mocks.primaryRole = "owner";
+    mocks.flag = true;
+    mocks.adaptiveFlag = true;
+    mocks.adaptiveMembers = ownerId;
+    const setup = { sessionsPerWeek: 4, goal: "strength", timeAvailable: "45", equipment: "Full Gym", experience: "new", ownerExerciseEquipment: [] };
+    expect((await post({ action: "start", setup })).status).toBe(403);
+    const workout = await fetch(`${base}/ai/workout`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...savedWorkout.request, ownerExercisePilot: { experience: "new", equipment: [] } })
+    });
+    expect(workout.status).toBe(403);
+    expect(mocks.startAdaptive).not.toHaveBeenCalled();
+    expect(mocks.createPlan).not.toHaveBeenCalled();
+  });
+
+  it("lets the platform owner use the adaptive preview without a member invite", async () => {
+    mocks.platformOwner = true;
+    mocks.flag = true;
+    mocks.adaptiveFlag = true;
+    const setup = { sessionsPerWeek: 4, goal: "strength", timeAvailable: "45", equipment: "Full Gym", experience: "comfortable", ownerExerciseEquipment: ["rack", "barbell", "rack"] };
+    expect(await (await fetch(`${base}/ai/workout/programme`)).json()).toMatchObject({ adaptiveAvailable: true });
+    expect((await post({ action: "start", setup })).status).toBe(200);
+    expect(mocks.startAdaptive).toHaveBeenCalledExactlyOnceWith(ownerId, null, { ...setup, ownerExerciseEquipment: ["barbell", "rack"] });
+  });
+
   it.each([false, true])("returns unavailable without programme work for a non-owner when flag=%s", async flag => {
     mocks.flag = flag;
     const response = await fetch(`${base}/ai/workout/programme`);
