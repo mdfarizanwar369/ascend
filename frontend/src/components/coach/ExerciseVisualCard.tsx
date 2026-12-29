@@ -17,6 +17,7 @@ export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = t
   const watchButton = useRef<HTMLButtonElement>(null);
   const show3D = Boolean(exercise3D) && state3D === "ready";
   const loading3D = Boolean(exercise3D) && state3D === "loading";
+  const demoSource = exercise3D?.startsWith("ascend-v1-") ? "Ascend" : "TalktoFit";
 
   useEffect(() => {
     if (!exercise3D || !watchButton.current || typeof IntersectionObserver === "undefined") return;
@@ -71,7 +72,7 @@ export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = t
         <p className="mt-1 text-zinc-400"><span className="font-semibold text-zinc-100">Form cue:</span> {exercise.cue}</p>
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[11px]">
-        <span className="text-zinc-400">{show3D ? "TalktoFit 3D demonstration" : failed ? "Ascend exercise coaching" : "Original Ascend exercise visual"}</span>
+        <span className="text-zinc-400">{show3D ? `${demoSource} 3D demonstration` : failed ? "Ascend exercise coaching" : "Original Ascend exercise visual"}</span>
         {reportingEnabled && !failed ? <button type="button" disabled={reported} className="text-zinc-400 underline underline-offset-2 disabled:no-underline" onClick={() => {
           void recordWorkoutVisualEvent("incorrect_mapping_report", exercise.id).then(() => setReported(true)).catch(() => undefined);
         }}>{reported ? "Report sent" : "Report incorrect visual"}</button> : null}

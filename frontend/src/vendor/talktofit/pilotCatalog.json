@@ -2853,5 +2853,1168 @@
         ]
       }
     }
+  },
+  "ascend-v1-childs-pose": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.5
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-2225f69ee677"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-ed1ed1ad41f5"
+        ]
+      }
+    }
+  },
+  "ascend-v1-kneeling-hip-flexor-stretch": {
+    "muscleWeights": [
+      1.0,
+      0.6
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-2c33f6d5cad2"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-9c4f452815ba"
+        ]
+      }
+    }
+  },
+  "ascend-v1-standing-quad-stretch": {
+    "muscleWeights": [
+      1.0,
+      0.55
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-bench-hamstring-stretch": {
+    "muscleWeights": [
+      1.0,
+      0.45
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-8dd43785199c"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-cf8f583dc218"
+        ]
+      }
+    }
+  },
+  "ascend-v1-thread-the-needle": {
+    "muscleWeights": [
+      1.0,
+      0.75,
+      0.62
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-9fcc497a1571"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-ebefff60b803"
+        ]
+      }
+    }
+  },
+  "ascend-v1-cat-cow": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.6
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-739f5fd1d0e3"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-c8e66488bef5"
+        ]
+      }
+    }
+  },
+  "ascend-v1-standing-calf-stretch": {
+    "muscleWeights": [
+      0.9,
+      0.4
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-823ba39d058e"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-10f8d1a411b9"
+        ]
+      }
+    }
+  },
+  "ascend-v1-standing-torso-rotation": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.5
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-side-bend": {
+    "muscleWeights": [
+      1.0,
+      0.74,
+      0.45
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-chest-opener": {
+    "muscleWeights": [
+      1.0,
+      0.7,
+      0.45
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-hamstring-hinge": {
+    "muscleWeights": [
+      1.0,
+      0.5
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-cross-body-shoulder-stretch": {
+    "muscleWeights": [
+      1.0,
+      0.76
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-hip-flexor-stretch": {
+    "muscleWeights": [
+      1.0,
+      0.56
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-lateral-hip-shift": {
+    "muscleWeights": [
+      1.0,
+      0.72
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-hip-circles": {
+    "muscleWeights": [
+      1.0,
+      0.65,
+      0.5
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-dumbbell-romanian-deadlift": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.38,
+      0.35
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell"
+        ]
+      }
+    }
+  },
+  "ascend-v1-standing-bodyweight-hip-hinge": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.33
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-kickstand-hip-hinge": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.32
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-band-pull-apart": {
+    "muscleWeights": [
+      1.0,
+      0.85,
+      0.43
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-band-chest-press": {
+    "muscleWeights": [
+      1.0,
+      0.78,
+      0.6
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-seated-dumbbell-calf-raise": {
+    "muscleWeights": [
+      1.0
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell",
+          "set-f79014f97985"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell",
+          "set-d106c5c5ec63"
+        ]
+      }
+    }
+  },
+  "ascend-v1-dumbbell-floor-glute-bridge": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.4
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-6794c1500e13"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-c19e1cdeec75"
+        ]
+      }
+    }
+  },
+  "ascend-v1-wall-push-up": {
+    "muscleWeights": [
+      1.0,
+      0.75,
+      0.58,
+      0.4
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-5cf0650224c1"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-e8c5acffbfb9"
+        ]
+      }
+    }
+  },
+  "ascend-v1-chair-squat": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.44
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-7b49288538b2"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-984e8d66f374"
+        ]
+      }
+    }
+  },
+  "ascend-v1-bench-sit-to-stand": {
+    "muscleWeights": [
+      1.0,
+      0.91,
+      0.42
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-27d4009c0b46"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-fbce74e8f4e6"
+        ]
+      }
+    }
+  },
+  "ascend-v1-prone-w-raise": {
+    "muscleWeights": [
+      1.0,
+      0.91,
+      0.6
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-9b32cbffd1a5"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-c8d076ad36cb"
+        ]
+      }
+    }
+  },
+  "ascend-v1-reverse-snow-angel": {
+    "muscleWeights": [
+      1.0,
+      0.86,
+      0.54
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-f4a5f28bb0f3"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-52945117de85"
+        ]
+      }
+    }
+  },
+  "ascend-v1-supported-split-squat": {
+    "muscleWeights": [
+      1.0,
+      0.85,
+      0.46
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-5dcb36a7dc5a"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-1bac709326a0"
+        ]
+      }
+    }
+  },
+  "ascend-v1-stationary-split-squat": {
+    "muscleWeights": [
+      1.0,
+      0.87,
+      0.46
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-low-step-up": {
+    "muscleWeights": [
+      1.0,
+      0.85,
+      0.45
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-c4ac4993ffad"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-e2324bc575ed"
+        ]
+      }
+    }
+  },
+  "ascend-v1-standing-calf-raise": {
+    "muscleWeights": [
+      1.0
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-dumbbell-calf-raise": {
+    "muscleWeights": [
+      1.0
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell"
+        ]
+      }
+    }
+  },
+  "ascend-v1-bent-knee-calf-raise": {
+    "muscleWeights": [
+      1.0
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-anchored-standing-band-row": {
+    "muscleWeights": [
+      1.0,
+      0.86,
+      0.57
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-0b862adff796"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-93bbacf088dc"
+        ]
+      }
+    }
+  },
+  "ascend-v1-seated-band-row": {
+    "muscleWeights": [
+      1.0,
+      0.86,
+      0.58
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-band-overhead-triceps-extension": {
+    "muscleWeights": [
+      1.0,
+      0.42
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-overhead-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-overhead-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-dumbbell-suitcase-hold": {
+    "muscleWeights": [
+      1.0,
+      0.84,
+      0.76,
+      0.49
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "dumbbell"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "dumbbell"
+        ]
+      }
+    }
+  },
+  "ascend-v1-lateral-squat-step": {
+    "muscleWeights": [
+      1.0,
+      0.9,
+      0.75
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-upper-back-squeeze": {
+    "muscleWeights": [
+      1.0,
+      0.72,
+      0.65
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-upright-low-bar-row": {
+    "muscleWeights": [
+      1.0,
+      0.89,
+      0.59
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "set-2d826e784d36"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "set-74d09429a602"
+        ]
+      }
+    }
+  },
+  "ascend-v1-bench-incline-plank-hold": {
+    "muscleWeights": [
+      1.0,
+      0.66,
+      0.72,
+      0.55
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-22fd5fec1949"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-d0eaf9456f05"
+        ]
+      }
+    }
+  },
+  "ascend-v1-kneeling-push-up-hold": {
+    "muscleWeights": [
+      1.0,
+      0.66,
+      0.72,
+      0.55
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-flat-male",
+        "equipment": [
+          "set-a8c8a34bc8d6"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-flat-female",
+        "equipment": [
+          "set-4c9a426b00d6"
+        ]
+      }
+    }
+  },
+  "ascend-v1-standing-band-hammer-curl": {
+    "muscleWeights": [
+      1.0,
+      0.83
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-band-triceps-kickback": {
+    "muscleWeights": [
+      1.0,
+      0.35
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-chest-supported-machine-row": {
+    "muscleWeights": [
+      1.0,
+      0.88,
+      0.61
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-grip-male",
+        "equipment": [
+          "gym-iso-row",
+          "gym-iso-row-1",
+          "gym-iso-row-2"
+        ]
+      },
+      "female": {
+        "rig": "body-grip-female",
+        "equipment": [
+          "gym-iso-row",
+          "gym-iso-row-1",
+          "gym-iso-row-2"
+        ]
+      }
+    }
+  },
+  "ascend-v1-band-monster-walk": {
+    "muscleWeights": [
+      1.0,
+      0.86,
+      0.73,
+      0.4
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-side-step-touch": {
+    "muscleWeights": [
+      1.0,
+      0.86,
+      0.73,
+      0.4
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-easy-walk": {
+    "muscleWeights": [
+      0.85,
+      0.72,
+      0.66,
+      0.86,
+      0.47
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-brisk-walk": {
+    "muscleWeights": [
+      0.85,
+      0.72,
+      0.66,
+      0.86,
+      0.47
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-treadmill-walk": {
+    "muscleWeights": [
+      0.85,
+      0.72,
+      0.66,
+      0.86,
+      0.47
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "gym-treadmill",
+          "gym-treadmill-1",
+          "gym-treadmill-3",
+          "gym-treadmill-4"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "gym-treadmill",
+          "gym-treadmill-1",
+          "gym-treadmill-3",
+          "gym-treadmill-4"
+        ]
+      }
+    }
+  },
+  "ascend-v1-walk-intervals": {
+    "muscleWeights": [
+      0.85,
+      0.72,
+      0.66,
+      0.86,
+      0.47
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-walk-jog-intervals": {
+    "muscleWeights": [
+      0.85,
+      0.72,
+      0.66,
+      0.86,
+      0.47
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-gentle-knee-march": {
+    "muscleWeights": [
+      1.0,
+      0.78,
+      0.55,
+      0.4
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-march-in-place": {
+    "muscleWeights": [
+      1.0,
+      0.78,
+      0.55,
+      0.4
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-standing-knee-raise": {
+    "muscleWeights": [
+      1.0,
+      0.78,
+      0.55,
+      0.4
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
+  },
+  "ascend-v1-tandem-stand": {
+    "muscleWeights": [
+      1.0,
+      0.62,
+      0.54,
+      0.53
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-5dcb36a7dc5a"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-1bac709326a0"
+        ]
+      }
+    }
+  },
+  "ascend-v1-supported-single-leg-stand": {
+    "muscleWeights": [
+      1.0,
+      0.8,
+      0.66,
+      0.48
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": [
+          "set-3c8f94d8f5f4"
+        ]
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": [
+          "set-d729f97690d3"
+        ]
+      }
+    }
+  },
+  "ascend-v1-standing-cross-body-knee-drive": {
+    "muscleWeights": [
+      1.0,
+      0.92,
+      0.81
+    ],
+    "mistakes": [],
+    "assets": {
+      "male": {
+        "rig": "body-palm-male",
+        "equipment": []
+      },
+      "female": {
+        "rig": "body-palm-female",
+        "equipment": []
+      }
+    }
   }
 }

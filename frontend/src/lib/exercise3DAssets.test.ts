@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { PILOT_EXERCISE_VISUALS } from "@ascend/shared";
 import { expect, it } from "vitest";
 import { exercise3DAssetRoot } from "@/lib/exercise3DAssets";
 import { exercise3DPilotVisuals, resolveExercise3D } from "@/lib/exercise3DPilot";
@@ -13,6 +14,8 @@ const readBytes = (filename: string) => Uint8Array.from(readFileSync(path.join(a
 
 it("provides a distinct clip for each mapped Ascend movement and its reviewed wide-grip variant", () => {
   const canonicalClips = exercise3DPilotVisuals.map(visual => resolveExercise3D(visual.canonicalName, visual.id));
+  expect(exercise3DPilotVisuals.map(visual => visual.id)).toEqual(PILOT_EXERCISE_VISUALS.map(visual => visual.id));
+  expect(canonicalClips.filter(clip => clip?.startsWith("ascend-v1-"))).toHaveLength(58);
   expect(new Set([...canonicalClips, "wide-grip-lat-pulldown"])).toEqual(new Set(Object.keys(pilotCatalog)));
 });
 
@@ -35,6 +38,19 @@ it.each(Object.entries(pilotCatalog))("ships complete, playable assets for both 
       rigs.set(rig, bones);
     }
     const skin = new Skin(clip, bones);
+    if (exercise.startsWith("ascend-v1-")) {
+      expect(Object.keys(clip.header.paths)).toEqual(["good"]);
+      skin.pose(0, { good: 1 });
+      const startingPose = skin.points.slice();
+      expect(startingPose.every(Number.isFinite)).toBe(true);
+      let moves = false;
+      for (const time of [0.23, 0.46, 0.69, 0.88]) {
+        skin.pose(Math.floor(skin.frames * time), { good: 1 });
+        expect(skin.points.every(Number.isFinite)).toBe(true);
+        moves ||= skin.points.some((point, i) => Math.abs(point - startingPose[i]) > 0.004);
+      }
+      expect(moves).toBe(true);
+    }
     for (const form of ["good", ...entry.mistakes.map(mistake => mistake.id)]) {
       skin.pose(Math.floor(skin.frames / 2), { [form]: 1 });
       expect(skin.points.every(Number.isFinite)).toBe(true);

@@ -129,7 +129,8 @@ describe("exercise visual card", () => {
     expect(resolveExercise3D("Dumbbell Floor Press", "dumbbell-floor-press")).toBe("floor-press");
     expect(resolveExercise3D("Leg Press", "45-degree-leg-press")).toBeUndefined();
     expect(resolveExercise3D("Leg Extension", "leg-extension")).toBe("machine-leg-extension");
-    expect(resolveExercise3D("Standing Hip Circles", "standing-hip-circles")).toBeUndefined();
+    expect(resolveExercise3D("Standing Hip Circles", "standing-hip-circles")).toBe("ascend-v1-standing-hip-circles");
+    expect(resolveExercise3D("Dumbbell Goblet Squat", "standing-hip-circles")).toBeUndefined();
   });
 
   it("shows a single reviewed pose and Ascend ownership", () => {

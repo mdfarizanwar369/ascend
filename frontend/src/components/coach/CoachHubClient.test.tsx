@@ -80,7 +80,9 @@ describe("3D exercise owner pilot", () => {
     expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
     fireEvent.click(preview);
-    expect(screen.getAllByRole("option")).toHaveLength(71);
+    expect(screen.getAllByRole("option")).toHaveLength(129);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "romanian deadlift" } });
+    expect(screen.getByRole("option", { name: "Dumbbell Romanian Deadlift" })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "face pull" } });
     expect(screen.getByRole("option", { name: "Cable Face Pull" })).toBeInTheDocument();
     const previewRegion = screen.getByRole("region", { name: "3D exercise pilot" });
