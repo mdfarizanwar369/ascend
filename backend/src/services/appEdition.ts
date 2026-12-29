@@ -6,7 +6,7 @@ import { env } from "../config/env";
 // This is a restriction on the native iOS client, never an authentication grant.
 // An iPhone browser or installed PWA has neither the native marker nor this header.
 const editionContext = new AsyncLocalStorage<boolean>();
-const nativeContext = new AsyncLocalStorage<boolean>();
+const nativeContext = new AsyncLocalStorage<{ ios: boolean; zoeLibrary: boolean }>();
 export const IOS_FREE_UNAVAILABLE = "This feature is not included in this version of Ascend. You can continue using the free tracking tools.";
 
 export function isIosNativeRequest(req: Pick<Request, "get">) {
@@ -21,7 +21,10 @@ export function isIosFreeRequest(req: Pick<Request, "get">) {
   return isIosNativeRequest(req) && !subscriptions;
 }
 
-export function isIosNativeEdition() { return isIosFreeEdition() || nativeContext.getStore() === true; }
+export function isIosNativeEdition() { return isIosFreeEdition() || nativeContext.getStore()?.ios === true; }
+
+// A client capability selects presentation and planners. Auth and subscription checks still apply.
+export function isIosZoeLibraryEdition() { return nativeContext.getStore()?.zoeLibrary === true; }
 
 export function isIosFreeEdition() {
   return editionContext.getStore() === true;
@@ -38,7 +41,9 @@ export function withAppEdition<T>(iosFree: boolean, action: () => T): T {
 }
 
 export const appEditionMiddleware: RequestHandler = (req, res, next) => {
-  nativeContext.run(isIosNativeRequest(req), () => withAppEdition(isIosFreeRequest(req), () => {
+  const ios = isIosNativeRequest(req);
+  const zoeLibrary = ios && /(?:^|\s)AscendZoeLibrary\/1(?:\s|$)/.test(req.get("User-Agent") ?? "");
+  nativeContext.run({ ios, zoeLibrary }, () => withAppEdition(isIosFreeRequest(req), () => {
     if (isIosNativeEdition() && /^\/subscriptions\/(checkout|billing-portal|demo-activate|google-play)(\/|$)/i.test(req.path)) {
       return res.status(403).json({ error: "Use Apple subscriptions in this app.", code: "IOS_APPLE_BILLING" });
     }

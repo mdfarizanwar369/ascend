@@ -610,6 +610,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   const iosApp = useIosApp();
   const [nativePaid, setNativePaid] = useState(false);
   const [exerciseVisualsEnabled, setExerciseVisualsEnabled] = useState(false);
+  const [exerciseLibraryEnabled, setExerciseLibraryEnabled] = useState(false);
   const [workoutEngineV2Enabled, setWorkoutEngineV2Enabled] = useState(false);
   const [planLoggingPilotEnabled, setPlanLoggingPilotEnabled] = useState(false);
   const [programmePilotEnabled, setProgrammePilotEnabled] = useState(false);
@@ -637,9 +638,10 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   useEffect(() => {
     let active = true;
     void getWorkoutVisualAccess()
-      .then(async ({ enabled, workoutEngineV2Enabled, planLoggingPilotEnabled, beginnerProgrammePilotEnabled, canReadAdaptiveProgramme }) => {
+      .then(async ({ enabled, workoutEngineV2Enabled, planLoggingPilotEnabled, exerciseLibraryEnabled, beginnerProgrammePilotEnabled, canReadAdaptiveProgramme }) => {
         if (active) {
           setExerciseVisualsEnabled(enabled === true);
+          setExerciseLibraryEnabled(exerciseLibraryEnabled === true);
           setProgrammeReadable(canReadAdaptiveProgramme === true);
           setWorkoutEngineV2Enabled(workoutEngineV2Enabled === true);
           setPlanLoggingPilotEnabled(planLoggingPilotEnabled === true);
@@ -702,7 +704,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   const completedCount = useMemo(() => checkedExercises.size, [checkedExercises]);
   const allExercisesCompleted = Boolean(workout && workout.exercises.length > 0 && completedCount === workout.exercises.length);
   const canSaveWorkout = allExercisesCompleted || (workout?.experienceVersion === 2 && completedCount > 0);
-  const exercise3DPilotEnabled = verifiedExercise3DOwnerUid !== null && verifiedExercise3DOwnerUid === workoutDraftOwnerUid;
+  const exercise3DPilotEnabled = exerciseLibraryEnabled || verifiedExercise3DOwnerUid !== null && verifiedExercise3DOwnerUid === workoutDraftOwnerUid;
 
   useEffect(() => {
     if (!workoutDraftOwnerUid) return;
@@ -1364,7 +1366,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         </section>
 
         <div className="space-y-3 py-4">
-          {exercise3DPilotEnabled ? <Exercise3DPilotPreview /> : null}
+          {exercise3DPilotEnabled ? <Exercise3DPilotPreview ownerPreview={!exerciseLibraryEnabled} /> : null}
           {adaptiveProgrammeAvailable && (!programme || programme.status === "ended") ? (
             <AdaptiveProgrammeSetupForm ownerPilot={exercise3DPilotEnabled} busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
           ) : null}

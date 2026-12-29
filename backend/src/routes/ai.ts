@@ -1,4 +1,4 @@
-import { isIosFreeEdition, isIosNativeEdition } from "../services/appEdition";
+import { isIosFreeEdition, isIosNativeEdition, isIosZoeLibraryEdition } from "../services/appEdition";
 import { randomUUID } from "node:crypto";
 import { requireAiConsent } from "../middleware/aiConsent";
 import { withAiWorkLease } from "../services/aiWorkLeaseService";
@@ -960,8 +960,8 @@ aiRouter.post("/ai/workout/programme", requireAuth, todayPriorityRateLimit, (req
     const { action, setup } = z.object({
       action: z.enum(["start", "pause", "resume", "leave"]), setup: adaptiveProgrammeSetupSchema.optional()
     }).strict().parse(req.body);
-    if (setup?.ownerExerciseEquipment !== undefined && user.isPlatformOwner !== true) {
-      return res.status(403).json({ error: "These exercises are available only in the owner's preview." });
+    if (setup?.ownerExerciseEquipment !== undefined && user.isPlatformOwner !== true && !isIosZoeLibraryEdition()) {
+      return res.status(403).json({ error: "The expanded exercise library is unavailable in this version." });
     }
     if (setup && (action !== "start" || !adaptiveProgrammeAvailable(user.id, user.isPlatformOwner))) {
       return res.status(403).json({ error: "This programme is available only to invited pilot members." });
@@ -1037,22 +1037,20 @@ aiRouter.post("/ai/workout/today/swap", requireAuth, todayPriorityRateLimit, asy
 });
 
 aiRouter.get("/ai/workout/visual-access", requireAuth, async (req, res) => {
+  const exerciseLibraryEnabled = isIosZoeLibraryEdition();
+  const workoutV2 = workoutEngineV2Enabled({
+    globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2 || exerciseLibraryEnabled,
+    ownerPilotEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT,
+    isPlatformOwner: req.user!.isPlatformOwner,
+    provider: env.AI_PROVIDER
+  });
   res.json({
     beginnerProgrammePilotEnabled: beginnerProgrammePilotAvailable(req.user!),
     ...(canReadAdaptiveProgramme(req.user!.id, req.user!.isPlatformOwner) ? { canReadAdaptiveProgramme: true } : {}),
+    ...(exerciseLibraryEnabled ? { exerciseLibraryEnabled: true } : {}),
     enabled: hasExerciseVisualAccess(req.user!),
-    planLoggingPilotEnabled: workoutEngineV2Enabled({
-      globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2,
-      ownerPilotEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT,
-      isPlatformOwner: req.user!.isPlatformOwner,
-      provider: env.AI_PROVIDER
-    }),
-    workoutEngineV2Enabled: workoutEngineV2Enabled({
-      globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2,
-      ownerPilotEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT,
-      isPlatformOwner: req.user!.isPlatformOwner,
-      provider: env.AI_PROVIDER
-    })
+    planLoggingPilotEnabled: workoutV2,
+    workoutEngineV2Enabled: workoutV2
   });
 });
 
@@ -1069,8 +1067,9 @@ aiRouter.post("/ai/workout", requireAuth, requireAiConsent, aiRateLimit, async (
   try {
     const input = workoutPlannerSchema.parse(req.body);
     const ownerExercisePilot = input.ownerExercisePilot;
-    if (ownerExercisePilot && req.user!.isPlatformOwner !== true) {
-      return res.status(403).json({ error: "These exercises are available only in the owner's preview." });
+    const exerciseLibraryEnabled = isIosZoeLibraryEdition();
+    if (ownerExercisePilot && req.user!.isPlatformOwner !== true && !exerciseLibraryEnabled) {
+      return res.status(403).json({ error: "The expanded exercise library is unavailable in this version." });
     }
     const dailyLimited = await usesIosDailyWorkout(req.user!.id);
     if (canReadBeginnerProgramme(req.user!)) {
@@ -1085,8 +1084,8 @@ aiRouter.post("/ai/workout", requireAuth, requireAiConsent, aiRateLimit, async (
     const programme = beginnerProgrammePilotAvailable(req.user!) && input.programmeMode !== "one_off"
       ? await getBeginnerProgramme(req.user!.id) : null;
     const routine = programme?.status === "active" && (!programme.adaptive || adaptiveProgrammeAvailable(req.user!.id, req.user!.isPlatformOwner));
-    const workoutV2 = routine || workoutEngineV2Enabled({ globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2, ownerPilotEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT || Boolean(ownerExercisePilot), isPlatformOwner: req.user!.isPlatformOwner, provider: env.AI_PROVIDER });
-    if (ownerExercisePilot && !workoutV2) return res.status(503).json({ error: "The owner's workout preview is unavailable right now." });
+    const workoutV2 = routine || workoutEngineV2Enabled({ globallyEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2 || exerciseLibraryEnabled, ownerPilotEnabled: env.COACH_ZOE_WORKOUT_ENGINE_V2_OWNER_PILOT || Boolean(ownerExercisePilot), isPlatformOwner: req.user!.isPlatformOwner, provider: env.AI_PROVIDER });
+    if (ownerExercisePilot && !workoutV2) return res.status(503).json({ error: "The expanded exercise library is unavailable right now." });
     const generate = async (programmeContext?: BeginnerProgrammeSummary) => {
       const [coachAccess, profileResult, latestWeightResult, recentFoodResult, recentBurnResult, recentPlanResult, athleteResult, bodyScanResult, recentMessagesResult, healthSyncSummary, momentumResult] =
         await Promise.all([
