@@ -75,6 +75,7 @@ export function Exercise3DPlayer({ id, name, ready, onStateChange }: {
     <div hidden={!ready} className="space-y-2">
       <canvas key={body} ref={canvasRef} role="img" aria-label={`${name} 3D demonstration`} className="block h-64 w-full touch-none rounded-lg bg-slate-200 sm:h-80" />
       <p className="text-xs text-zinc-400">Drag to rotate. Pinch or scroll to zoom.</p>
+      {name === "Walk Intervals" || name === "Walk-Jog Intervals" ? <p className="text-xs text-zinc-400">Movement preview. Follow the interval times in your workout.</p> : null}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={button} onClick={() => {
           const player = playerRef.current;
@@ -88,7 +89,7 @@ export function Exercise3DPlayer({ id, name, ready, onStateChange }: {
           setSlow(!slow);
         }}>Half speed</button>
       </div>
-      <label className="block text-xs text-zinc-300">
+      {exercise.mistakes.length ? <label className="block text-xs text-zinc-300">
         Form
         <select className={select} value={form} onChange={event => {
           const value = event.target.value;
@@ -98,7 +99,7 @@ export function Exercise3DPlayer({ id, name, ready, onStateChange }: {
           <option value="">Correct form</option>
           {exercise.mistakes.map(mistake => <option key={mistake.id} value={mistake.id}>Mistake: {mistake.label}</option>)}
         </select>
-      </label>
+      </label> : null}
       <label className="block text-xs text-zinc-300">
         Model
         <select className={select} value={body} onChange={event => {
