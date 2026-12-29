@@ -1,4 +1,7 @@
 import type { ExerciseVisual } from "./exerciseVisuals";
+import { ownerExercisePriorityVisuals, talkToFitPoster as poster } from "./ownerExercisePriorityVisuals";
+
+export { ownerExercisePriorityVisuals } from "./ownerExercisePriorityVisuals";
 
 export const ownerExerciseEquipment = [
   ["adjustable_bench", "Flat and incline bench"],
@@ -17,7 +20,33 @@ export const ownerExerciseEquipment = [
   ["t_bar", "Chest-supported T-bar row"],
   ["kettlebell", "Kettlebell and space to swing"],
   ["carry_space", "Clear walking space"],
-  ["stair_climber", "Stair climber"]
+  ["stair_climber", "Stair climber"],
+  ["belt_squat", "Belt squat station"],
+  ["pendulum_squat", "Pendulum squat machine"],
+  ["angled_leg_press", "45-degree leg press"],
+  ["low_step", "Stable low step"],
+  ["back_extension_bench", "45-degree back extension bench"],
+  ["nordic_anchor", "Nordic curl anchor and knee pad"],
+  ["sliders", "Towels or sliders and a smooth floor"],
+  ["stability_ball", "Stability ball"],
+  ["cable_ankle_cuff", "Low cable with ankle cuff"],
+  ["mini_band", "Mini loop band"],
+  ["upright_support", "Stable upright support or rail"],
+  ["clear_wall", "Clear wall"],
+  ["incline_chest_press", "Incline chest press machine"],
+  ["lateral_raise_machine", "Lateral raise machine"],
+  ["seated_cable_row", "Seated cable row station"],
+  ["neutral_pulldown", "Lat pulldown with neutral-grip handle"],
+  ["cable_straight_bar", "Cable with straight bar"],
+  ["pull_up_band", "Pull-up assistance band and stable step"],
+  ["cable_v_bar", "Cable with V-bar"],
+  ["ab_crunch_machine", "Abdominal crunch machine"],
+  ["captains_chair", "Captain’s chair"],
+  ["incline_treadmill", "Incline treadmill"],
+  ["treadmill", "Treadmill with safety clip"],
+  ["jump_rope", "Jump rope and clearance"],
+  ["air_bike", "Air bike"],
+  ["spin_bike", "Spin bike"]
 ] as const;
 
 export type OwnerExerciseEquipment = (typeof ownerExerciseEquipment)[number][0];
@@ -25,10 +54,6 @@ export type OwnerExercisePilotSetup = {
   equipment: OwnerExerciseEquipment[];
   experience: "new" | "comfortable";
 };
-
-const exercise3DAssetRoot = "/exercise-visuals/talktofit-v2.2.4";
-
-const poster = (clip: string) => ({ kind: "single" as const, main: `${exercise3DAssetRoot}/posters/${clip}.webp` });
 
 export const exercise3DOwnerVisuals = [
   {
@@ -338,5 +363,6 @@ export const exercise3DOwnerVisuals = [
     images: poster("stair-climber"),
     instructions: "Start at a comfortable setting and step steadily onto each tread. Stand tall and use the rails lightly for balance.",
     cue: "Set the pace so you can stay upright and place each foot securely."
-  }
+  },
+  ...ownerExercisePriorityVisuals
 ] as const satisfies readonly ExerciseVisual[];

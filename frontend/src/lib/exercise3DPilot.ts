@@ -1,9 +1,11 @@
-import { normalizeExerciseVisualName, PILOT_EXERCISE_VISUALS } from "@ascend/shared";
+import { normalizeExerciseVisualName, ownerExercisePriorityVisuals, PILOT_EXERCISE_VISUALS } from "@ascend/shared";
 import type { Exercise3DId } from "@/lib/exercise3DAssets";
 import { exercise3DOwnerVisuals } from "./exercise3DOwnerVisuals";
 
 // Match Ascend's reviewed movement and equipment to TalktoFit's pinned clip IDs.
+const priorityClipIds: Exercise3DId[] = ownerExercisePriorityVisuals.map(visual => visual.id);
 const clipsByVisualId: Partial<Record<string, Exercise3DId>> = {
+  ...Object.fromEntries(priorityClipIds.map(id => [id, id])),
   "bodyweight-squat": "bodyweight-squat",
   "glute-bridge": "glute-bridge",
   "bird-dog": "bird-dog",

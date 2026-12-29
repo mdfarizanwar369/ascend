@@ -1,7 +1,8 @@
 import { exercise3DOwnerVisuals, type OwnerExerciseEquipment } from "@ascend/shared";
 import type { CatalogExercise } from "./workoutPlanQualityService";
+import { ownerExercisePriorityRules } from "./ownerExercisePriorityRules";
 
-type PilotRules = Omit<CatalogExercise, "name" | "note"> & { needs: readonly OwnerExerciseEquipment[] };
+export type PilotRules = Omit<CatalogExercise, "name" | "note"> & { needs: readonly OwnerExerciseEquipment[] };
 type PilotId = (typeof exercise3DOwnerVisuals)[number]["id"];
 
 const rules = {
@@ -32,7 +33,8 @@ const rules = {
   "ez-bar-skullcrusher": { pattern: "accessory", kit: ["gym"], needs: ["ez_bar", "adjustable_bench"], reps: "8-12", target: "triceps", advanced: true },
   "hanging-leg-raise": { pattern: "core", kit: ["gym", "pullup_bar"], needs: ["pull_up_bar"], reps: "4-8", advanced: true },
   "high-to-low-cable-chop": { pattern: "core", kit: ["gym"], needs: ["cable_handle"], reps: "8-10 each side" },
-  "stair-climber": { pattern: "cardio", kit: ["gym"], needs: ["stair_climber"], duration: "5-8 min" }
+  "stair-climber": { pattern: "cardio", kit: ["gym"], needs: ["stair_climber"], duration: "5-8 min" },
+  ...ownerExercisePriorityRules
 } satisfies Record<PilotId, PilotRules>;
 
 export const OWNER_EXERCISE_PILOT_CATALOG: Array<CatalogExercise & Pick<PilotRules, "needs">> =

@@ -80,16 +80,18 @@ describe("3D exercise owner pilot", () => {
     const label = "Include new exercises in the owner pilot";
     if (owner) {
       fireEvent.click(await screen.findByLabelText(label));
-      fireEvent.change(screen.getByLabelText("Lifting experience"), { target: { value: "comfortable" } });
+      fireEvent.change(screen.getByLabelText("Training experience"), { target: { value: "comfortable" } });
       fireEvent.click(screen.getByText("Equipment for the new exercises"));
       fireEvent.click(screen.getByLabelText("Barbell and plates"));
+      fireEvent.change(screen.getByRole("searchbox", { name: "Find equipment" }), { target: { value: "belt squat" } });
+      fireEvent.click(screen.getByLabelText("Belt squat station"));
     } else {
       expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     }
     fireEvent.click(screen.getByRole("button", { name: "Full Gym" }));
     expect(mocks.generate).toHaveBeenCalledWith({
       location: "gym", goal: "strength", equipment: "Full Gym", timeAvailable: "45",
-      ...(owner ? { ownerExercisePilot: { equipment: ["barbell"], experience: "comfortable" } } : {})
+      ...(owner ? { ownerExercisePilot: { equipment: ["barbell", "belt_squat"], experience: "comfortable" } } : {})
     });
   });
 
@@ -102,7 +104,7 @@ describe("3D exercise owner pilot", () => {
     expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
     fireEvent.click(preview);
-    expect(screen.getAllByRole("option")).toHaveLength(157);
+    expect(screen.getAllByRole("option")).toHaveLength(206);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "romanian deadlift" } });
     expect(screen.getByRole("option", { name: "Dumbbell Romanian Deadlift" })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "front squat" } });

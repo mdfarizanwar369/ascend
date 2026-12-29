@@ -22,12 +22,13 @@ async function exampleReply(context: unknown) {
 }
 
 describe("Zoe adaptive programme", () => {
-  it("makes all 28 exercises reachable on a suitable owner plan and preserves timed prescriptions", async () => {
+  it("makes all 77 exercises reachable on a suitable owner plan and preserves timed prescriptions", async () => {
     const plan = await createAdaptiveProgramme({
       ...setup, timeAvailable: "45", ownerExerciseEquipment: ownerExerciseEquipment.map(([id]) => id)
     }, async context => {
       const slots = (context as { sessions: Array<{ slots: Array<{ choices: string[] }> }> }).sessions.flatMap(session => session.slots);
       const choices = new Set(slots.flatMap(slot => slot.choices));
+      expect(exercise3DOwnerVisuals).toHaveLength(77);
       for (const visual of exercise3DOwnerVisuals) expect(choices.has(visual.canonicalName), visual.canonicalName).toBe(true);
       return exampleReply(context);
     });
@@ -38,7 +39,10 @@ describe("Zoe adaptive programme", () => {
   it("keeps advanced and unconfirmed equipment out of a new lifter's programme", async () => {
     await createAdaptiveProgramme({ ...setup, timeAvailable: "45", experience: "new", ownerExerciseEquipment: ["barbell", "pull_up_bar"] },
       async context => {
-        expect((context as { eligiblePilotExercises: string[] }).eligiblePilotExercises).toEqual(["Reverse Crunch"]);
+        expect((context as { eligiblePilotExercises: string[] }).eligiblePilotExercises).toEqual([
+          "Reverse Crunch", "Alternating Bodyweight Lateral Lunge", "Fire Hydrant", "Dumbbell Rear Delt Fly",
+          "Dumbbell Shrug", "Bicycle Crunch", "Open-Book Rotation", "90/90 Hip Switch"
+        ]);
         return exampleReply(context);
       });
   });
