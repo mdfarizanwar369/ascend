@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FoodLogClient } from "./FoodLogClient";
 
 const api = vi.hoisted(() => ({
+  lookupFoodBarcode: vi.fn(),
   estimateFoodFromDataUrl: vi.fn(),
   estimateFoodFromText: vi.fn(),
   getFoodLogs: vi.fn(),
@@ -28,6 +29,7 @@ const foodShare = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/ascendApi", () => ({
+  lookupFoodBarcode: api.lookupFoodBarcode,
   estimateFoodFromDataUrl: api.estimateFoodFromDataUrl,
   estimateFoodFromText: api.estimateFoodFromText,
   deleteFoodLog: api.deleteFoodLog,
@@ -98,6 +100,52 @@ beforeEach(() => {
 });
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe("owner barcode pilot", () => {
+  it("keeps the usual food capture options for members", async () => {
+    render(<FoodLogClient />);
+    expect(await screen.findByRole("button", { name: "Take photo" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Type meal" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Scan barcode" })).not.toBeInTheDocument();
+  });
+
+  it("scales verified product data and saves it through the existing review flow", async () => {
+    api.getMe.mockResolvedValue({ user: { id: "owner-1", is_platform_owner: true } });
+    api.lookupFoodBarcode.mockResolvedValue({
+      status: "found",
+      product: {
+        barcode: "9556001317254", name: "Test malt drink", brand: null, unit: "g", servingAmount: 30,
+        per100: { calories: 400, proteinG: 10, carbsG: 70, fatG: 9 }
+      }
+    });
+    render(<FoodLogClient />);
+    fireEvent.click(await screen.findByRole("button", { name: "Scan barcode" }));
+    fireEvent.change(screen.getByLabelText("Barcode numbers"), { target: { value: "9556001317254" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    expect(await screen.findByRole("link", { name: "Open Food Facts" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Amount consumed (g)"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review meal" }));
+    expect(api.saveFoodLog).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save meal" }));
+    await waitFor(() => expect(api.saveFoodLog).toHaveBeenCalledWith(expect.objectContaining({
+      estimatedFoodName: "Test malt drink", calories: 200, proteinG: 5, carbsG: 35, fatG: 4.5, aiEstimateRaw: undefined
+    })));
+  });
+
+  it("lets the owner continue with photo or text after an incomplete match", async () => {
+    api.getMe.mockResolvedValue({ user: { id: "owner-1", is_platform_owner: true } });
+    api.lookupFoodBarcode.mockResolvedValue({ status: "incomplete" });
+    render(<FoodLogClient />);
+    fireEvent.click(await screen.findByRole("button", { name: "Scan barcode" }));
+    fireEvent.change(screen.getByLabelText("Barcode numbers"), { target: { value: "9556001317254" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    expect(await screen.findByText(/missing usable nutrition data/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Take photo" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Type meal" }));
+    expect(screen.getByLabelText("What did you eat?")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Food barcode scanner" })).not.toBeInTheDocument();
+  });
+});
 
 describe("iPhone meal actions", () => {
   it("opens a description ready to edit without consuming AI allowance", async () => {
