@@ -2,9 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { Camera, Pencil } from "lucide-react";
+import Image from "next/image";
+import { Camera, Pencil, Sparkles } from "lucide-react";
 import type { SavedFoodBarcodeLabel } from "@ascend/shared";
-import { saveFoodBarcodeLabel } from "@/lib/ascendApi";
+import { readFoodNutritionLabel, saveFoodBarcodeLabel } from "@/lib/ascendApi";
 import { emptyLabelDraft, parseNutritionLabelText, readLabelNumber } from "@/lib/nutritionLabel";
 
 const fieldClass = "min-h-11 w-full rounded-xl border border-line bg-ink px-3 text-base text-white outline-none focus:border-lime";
@@ -34,13 +35,23 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
     fatG: String(savedLabel.nutrition.fatG)
   } : { ...emptyLabelDraft });
   const [message, setMessage] = useState("");
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState<"device" | "zoe" | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+  const [asPrepared, setAsPrepared] = useState(false);
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLFormElement>(null);
   const operation = useRef<AbortController | null>(null);
 
   useEffect(() => () => operation.current?.abort(), []);
+  useEffect(() => {
+    if (!photo) return;
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   useEffect(() => {
     if (editing) editorRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [editing]);
@@ -63,8 +74,10 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
   function closeEditor() {
     operation.current?.abort();
     operation.current = null;
-    setReading(false);
+    setReading(null);
     setEditing(false);
+    setPhoto(null);
+    setPreview("");
     setMessage("");
   }
 
@@ -74,23 +87,67 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
     if (!file || operation.current) return;
     const request = new AbortController();
     operation.current = request;
-    setReading(true);
+    setPhoto(file);
+    setReading("device");
     setMessage("Reading the label on your phone…");
     try {
       const { readFoodLabelPhoto } = await import("@/lib/foodLabelOcr");
       const text = await readFoodLabelPhoto(file, request.signal);
       if (request.signal.aborted) return;
       const detected = parseNutritionLabelText(text);
-      setDraft(detected);
-      setMessage(fields.some(({ key }) => detected[key])
-        ? "Check the detected values and fill in anything missing."
-        : "No clear values found. Retake the photo or enter the numbers from the package.");
+      if (detected.basisUnit && fields.some(({ key }) => detected[key])) {
+        setDraft(detected);
+        setAsPrepared(false);
+        setMessage("Check the detected values and fill in anything missing.");
+      } else {
+        setMessage("Your phone couldn’t read the panel clearly. Try Zoe on this photo, or enter the values yourself.");
+      }
     } catch {
-      if (!request.signal.aborted) setMessage("The label couldn’t be read. Retake the photo or enter the numbers.");
+      if (!request.signal.aborted) setMessage("Your phone couldn’t read this photo. Try Zoe or choose another photo.");
     } finally {
       if (operation.current === request) {
         operation.current = null;
-        setReading(false);
+        setReading(null);
+      }
+    }
+  }
+
+  async function readWithZoe() {
+    if (!photo || reading === "zoe" || saving) return;
+    operation.current?.abort();
+    const request = new AbortController();
+    operation.current = request;
+    setReading("zoe");
+    setMessage("Zoe is reading the nutrition panel…");
+    try {
+      const { prepareFoodLabelPhoto } = await import("@/lib/foodLabelOcr");
+      const imageDataUrl = await prepareFoodLabelPhoto(photo);
+      if (request.signal.aborted) return;
+      const { reading: result } = await readFoodNutritionLabel(imageDataUrl, request.signal);
+      if (request.signal.aborted) return;
+      if (!result.basisUnit || fields.every(({ key }) => result[key] === null)) {
+        setMessage("Zoe couldn’t identify the numbers and serving basis clearly. Try another photo or enter them below.");
+        return;
+      }
+      const display = (value: number | null) => value === null ? "" : String(value);
+      setDraft({
+        basisUnit: result.basisUnit,
+        basisAmount: display(result.basisAmount),
+        calories: display(result.calories),
+        proteinG: display(result.proteinG),
+        carbsG: display(result.carbsG),
+        fatG: display(result.fatG)
+      });
+      setAsPrepared(result.asPrepared);
+      setMessage(result.asPrepared
+        ? "These values are for the prepared food. Check the label before saving."
+        : "Check Zoe’s reading against the package and fill in anything missing.");
+    } catch (error) {
+      if (!request.signal.aborted) setMessage(error instanceof Error ? error.message : "Zoe couldn’t read the label. You can still enter the values.");
+    } finally {
+      if (operation.current === request) {
+        operation.current = null;
+        setReading(null);
       }
     }
   }
@@ -103,9 +160,16 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
     setSaving(true);
     setMessage("");
     try {
-      const result = await saveFoodBarcodeLabel({ barcode, name: name.trim(), basisAmount, basisUnit: draft.basisUnit, nutrition }, request.signal);
+      const suffix = " (as prepared)";
+      const product = name.trim();
+      const labelName = asPrepared && !product.toLowerCase().endsWith(suffix)
+        ? product.slice(0, 180 - suffix.length).trimEnd() + suffix
+        : product;
+      const result = await saveFoodBarcodeLabel({ barcode, name: labelName, basisAmount, basisUnit: draft.basisUnit, nutrition }, request.signal);
       if (!request.signal.aborted) {
         setEditing(false);
+        setPhoto(null);
+        setPreview("");
         onSave(result.label);
       }
     } catch {
@@ -121,6 +185,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
   return (
     <div className="space-y-3">
       <input ref={inputRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Nutrition label photo" onChange={readPhoto} />
+      <input ref={uploadRef} type="file" accept="image/*" className="hidden" aria-label="Nutrition label photo library" onChange={readPhoto} />
       {!editing ? <div className="flex flex-wrap gap-2">
         {savedLabel ? (
           <button type="button" className={buttonClass} onClick={() => setEditing(true)}><Pencil size={16} /> Edit saved label</button>
@@ -137,9 +202,22 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
             <button type="button" className={buttonClass} disabled={saving} onClick={closeEditor}>Cancel</button>
           </div>
           <p className="text-xs leading-5 text-zinc-400">Photograph one nutrition panel close up. Check its serving basis and all four numbers before saving.</p>
-          <button type="button" className={buttonClass} disabled={reading || saving} onClick={openCamera}><Camera size={16} /> Take label photo</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={buttonClass} disabled={Boolean(reading) || saving} onClick={openCamera}><Camera size={16} /> Take label photo</button>
+            <button type="button" className={buttonClass} disabled={Boolean(reading) || saving} onClick={() => uploadRef.current?.click()}>Choose photo</button>
+          </div>
+          {photo && preview ? (
+            <div className="space-y-2">
+              <Image src={preview} alt="Your nutrition label" unoptimized width={300} height={200}
+                className="max-h-48 w-auto rounded-lg object-contain" />
+              <button type="button" className={buttonClass} disabled={reading === "zoe" || saving} onClick={() => void readWithZoe()}>
+                <Sparkles size={16} /> Read this photo with Zoe
+              </button>
+              <p className="text-xs text-zinc-400">This sends the label photo to Ascend’s AI provider.</p>
+            </div>
+          ) : null}
           {message ? <p role="status" className="text-sm text-zinc-300">{message}</p> : null}
-          <fieldset disabled={reading || saving} className="space-y-3">
+          <fieldset disabled={Boolean(reading) || saving} className="space-y-3">
             <label className="block space-y-1 text-sm text-zinc-200" htmlFor={`${id}-name`}>
               <span>Product name</span>
               <input id={`${id}-name`} className={fieldClass} maxLength={180} value={name} onChange={(event) => setName(event.target.value)} />

@@ -33,4 +33,26 @@ describe("nutrition label photos", () => {
       Fat < 1 g 0.2 g
     `)).toEqual({ basisAmount: "100", basisUnit: "g", calories: "420", proteinG: "", carbsG: "70", fatG: "" });
   });
+
+  it("reads a single Malay serving and ignores the calories-from-fat row", () => {
+    expect(parseNutritionLabelText(`
+      Saiz Hidangan: 63g (2 keping)
+      Tenaga 179%cal
+      | Tenaga Dari Lemak 21kcal
+      Jumlah Llemak 2.3g
+      Karbohidrat 331g
+      Protein 5.8g
+    `)).toEqual({ basisAmount: "63", basisUnit: "g", calories: "179", proteinG: "5.8", carbsG: "", fatG: "2.3" });
+  });
+
+  it("leaves a prepared label to review rather than assigning dry-food values", () => {
+    const draft = parseNutritionLabelText(`
+      Average values (after preparation)
+      Per 100g
+      Energy 78 kcal
+      Protein 1.8g
+    `);
+    expect(draft.basisUnit).toBe("");
+    expect(draft.calories).toBe("");
+  });
 });

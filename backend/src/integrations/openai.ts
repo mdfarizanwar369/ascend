@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { assertAiProviderConsent } from "../services/aiConsentService";
 import { createHash } from "crypto";
-import { FoodEstimate, LOCAL_FOODS, PILOT_EXERCISE_VISUALS, WorkoutCaptureDraft, WorkoutCaptureSourceMode } from "@ascend/shared";
+import { FoodEstimate, FoodNutritionLabelReading, LOCAL_FOODS, PILOT_EXERCISE_VISUALS, WorkoutCaptureDraft, WorkoutCaptureSourceMode } from "@ascend/shared";
 import { env } from "../config/env";
 import { assertFoodAiAllowance, getCachedFoodEstimate, imageHashFromDataUrl, logAiUsage, saveFoodEstimateCache } from "../services/aiUsageService";
 import { normalizeWithLocalFoodDatabase } from "../services/localFoodService";
@@ -25,6 +25,7 @@ import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES } from "../utils/images";
 import { fetchPublicHttpUrl, readResponseBufferLimited } from "../utils/outboundUrl";
 import { AiWorkBusyError, createAiProviderGate, withAiWorkLease } from "../services/aiWorkLeaseService";
 import { workoutResponseSchema } from "./workoutResponseSchema";
+import { foodLabelVisionPrompt, foodLabelVisionResponseSchema, validateFoodLabelReading } from "./foodLabelVision";
 
 const openaiClient = env.OPENAI_API_KEY ? new OpenAI({ apiKey: env.OPENAI_API_KEY }) : null;
 const geminiBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
@@ -1163,6 +1164,42 @@ function classifyFoodAiError(error: unknown): FoodAiError {
 function shouldUseFoodFallback(estimate: FoodEstimate) {
   if (estimate.analysisVersion === "portion_aware_v1" && estimate.items?.length && estimate.calories > 0) return false;
   return estimate.confidence <= 0.35 && /mixed|snack plate|meal or snack plate|food item/i.test(estimate.foodName);
+}
+
+export async function readFoodNutritionLabel(imageDataUrl: string, context: {
+  userId: string;
+  gymId?: string | null;
+  timezoneOffsetMinutes?: number;
+}): Promise<FoodNutritionLabelReading> {
+  if (!providerConfigured()) throw new Error("Food label AI is unavailable.");
+  return withAiWorkLease(`food-ai:${context.userId}`, async () => {
+    await assertFoodAiAllowance(context.userId, context.timezoneOffsetMinutes);
+    const image = dataUrlToGeminiPart(imageDataUrl);
+    if (!image) throw new Error("Invalid label photo.");
+    const provider = env.AI_PROVIDER;
+    const model = provider === "gemini" ? env.GEMINI_MODEL : env.OPENAI_MODEL;
+    const result = provider === "gemini"
+      ? await callGeminiWithOptions([{ text: foodLabelVisionPrompt }, image], 2048, {
+          models: [model], attemptsPerModel: 1, timeoutMs: 22_000, thinkingLevel: "low",
+          responseMimeType: "application/json", responseSchema: foodLabelVisionResponseSchema
+        })
+      : await providerGate("provider:openai", async () => {
+          await assertAiProviderConsent("openai");
+          const response = await openaiClient!.responses.create({
+            model,
+            input: [{ role: "user", content: [
+              { type: "input_text", text: foodLabelVisionPrompt },
+              { type: "input_image", image_url: imageDataUrl, detail: "high" }
+            ] }]
+          }, { timeout: 22_000, maxRetries: 0 });
+          return { text: response.output_text };
+        });
+    await logAiUsage({
+      userId: context.userId, gymId: context.gymId, eventType: "food_image_analysis",
+      provider, model, status: "success", metadata: { source: "barcode_label" }
+    });
+    return validateFoodLabelReading(parseJsonObject(result.text));
+  });
 }
 
 export async function estimateFoodFromImage(imageUrl: string, context: Parameters<typeof estimateFoodFromImageReserved>[1] = {}) {
