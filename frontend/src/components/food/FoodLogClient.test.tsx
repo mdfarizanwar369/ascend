@@ -4,6 +4,7 @@ import { FoodLogClient } from "./FoodLogClient";
 
 const api = vi.hoisted(() => ({
   lookupFoodBarcode: vi.fn(),
+  readFoodNutritionLabel: vi.fn(),
   saveFoodBarcodeLabel: vi.fn(),
   estimateFoodFromDataUrl: vi.fn(),
   estimateFoodFromText: vi.fn(),
@@ -31,6 +32,7 @@ const foodShare = vi.hoisted(() => ({
 
 vi.mock("@/lib/ascendApi", () => ({
   lookupFoodBarcode: api.lookupFoodBarcode,
+  readFoodNutritionLabel: api.readFoodNutritionLabel,
   saveFoodBarcodeLabel: api.saveFoodBarcodeLabel,
   estimateFoodFromDataUrl: api.estimateFoodFromDataUrl,
   estimateFoodFromText: api.estimateFoodFromText,
@@ -55,6 +57,10 @@ vi.mock("@/lib/mealSpeech", () => ({
 }));
 
 vi.mock("@/lib/nativeImagePicker", () => ({ pickNativeImage: vi.fn() }));
+vi.mock("@/lib/foodLabelOcr", () => ({
+  prepareFoodLabelPhoto: vi.fn().mockResolvedValue("data:image/jpeg;base64,/9j/"),
+  readFoodLabelPhoto: vi.fn()
+}));
 vi.mock("@/lib/foodShareCard", () => ({ renderFoodShareCard: foodShare.renderFoodShareCard }));
 vi.mock("@/lib/ascendStoryShare", () => ({ shareAscendImage: foodShare.shareAscendImage }));
 vi.mock("@/lib/dataSync", () => ({ forgetDashboardRecord: vi.fn(), rememberSavedFoodLog: vi.fn() }));
@@ -180,6 +186,43 @@ describe("owner barcode pilot", () => {
     expect(await screen.findByText("From your saved nutrition label.")).toBeVisible();
     fireEvent.change(screen.getByLabelText("Amount consumed (servings)"), { target: { value: "0.5" } });
     expect(screen.getByText(/90 kcal.*1.5 g protein/)).toBeVisible();
+  });
+
+  it("starts Zoe after label capture and only saves the values the owner confirms", async () => {
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL = () => "blob:label-photo";
+      static revokeObjectURL = () => undefined;
+    });
+    const label = { barcode: "9556001317254", name: "Pilot bread", basisAmount: 63, basisUnit: "g",
+      nutrition: { calories: 179, proteinG: 5.8, carbsG: 33.1, fatG: 2.3 } };
+    api.getMe.mockResolvedValue({ user: { id: "owner-1", is_platform_owner: true } });
+    api.lookupFoodBarcode.mockResolvedValue({ status: "incomplete", productName: label.name });
+    api.readFoodNutritionLabel.mockResolvedValueOnce({
+      reading: { basisAmount: label.basisAmount, basisUnit: label.basisUnit, ...label.nutrition, asPrepared: false }
+    });
+    api.saveFoodBarcodeLabel.mockResolvedValue({ label });
+    render(<FoodLogClient />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Scan barcode$/ }));
+    fireEvent.change(screen.getByLabelText("Barcode numbers"), { target: { value: label.barcode } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    const scan = await screen.findByRole("button", { name: "Scan nutrition label" });
+    expect(scan).toHaveAccessibleDescription(/AI provider.*automatically/);
+    fireEvent.click(scan);
+    expect(api.readFoodNutritionLabel).not.toHaveBeenCalled();
+
+    const photo = new File(["test"], "label.jpg", { type: "image/jpeg" });
+    fireEvent.change(screen.getByLabelText(/^Nutrition label photo$/), { target: { files: [photo] } });
+    await screen.findByText(/Check Zoe’s reading/);
+    expect(api.readFoodNutritionLabel).toHaveBeenCalledExactlyOnceWith("data:image/jpeg;base64,/9j/", expect.any(AbortSignal));
+    expect(screen.getByLabelText("Label calories (kcal)")).toHaveValue("179");
+    expect(api.saveFoodBarcodeLabel).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Label fat (g)"), { target: { value: "2.4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save label" }));
+    await screen.findByText("Nutrition label saved for next time.");
+    expect(api.saveFoodBarcodeLabel).toHaveBeenCalledWith(
+      { ...label, nutrition: { ...label.nutrition, fatG: 2.4 } }, expect.any(AbortSignal)
+    );
   });
 });
 
