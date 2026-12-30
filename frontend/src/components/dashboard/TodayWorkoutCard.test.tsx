@@ -1,3 +1,4 @@
+import type { AdaptiveProgrammeProgress } from "@ascend/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DailyWorkout } from "@/lib/ascendApi";
@@ -5,6 +6,17 @@ import type { WorkoutSessionDraft } from "@/lib/workoutSessionDraft";
 import { TodayWorkoutCard } from "./TodayWorkoutCard";
 
 afterEach(cleanup);
+
+it("opens the next adaptive session from Today and links a finished programme to its review", () => {
+  const adaptiveProgramme: AdaptiveProgrammeProgress = { week: 2, totalWeeks: 4, sessionsPerWeek: 4, nextSession: "Lower A", goal: "strength", finished: false,
+    sessions: [], comparisons: [] };
+  const { rerender } = render(<TodayWorkoutCard dailyWorkout={null} draft={null} completedWorkout={null} adaptiveProgramme={adaptiveProgramme} />);
+  expect(screen.getByText("Lower A")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /start next workout/i })).toHaveAttribute("href", "/coach?workout=1");
+  rerender(<TodayWorkoutCard dailyWorkout={null} draft={null} completedWorkout={null} adaptiveProgramme={{ ...adaptiveProgramme, finished: true, week: 4 }} />);
+  expect(screen.getByRole("link", { name: /review programme/i })).toHaveAttribute("href", "/coach#my-programme");
+});
+
 
 const dailyWorkout: DailyWorkout = {
   workoutCompletionKey: "today-key",
