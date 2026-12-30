@@ -143,8 +143,8 @@ export function FoodBarcodePanel({ onUse, onClose }: {
         setMessage("");
       } else {
         setMessage(result.status === "not_found"
-          ? "Product not found. Try a meal photo or describe what you ate."
-          : "This product is missing usable nutrition data. Try a meal photo or describe what you ate.");
+          ? "Product not found. Scan the nutrition panel on the package."
+          : "This product is missing usable nutrition data. Scan the nutrition panel on the package.");
       }
     } catch {
       if (!request.signal.aborted) {

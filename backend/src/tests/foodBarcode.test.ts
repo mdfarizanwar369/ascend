@@ -7,6 +7,11 @@ import { readFoodBarcodeProduct } from "../services/foodBarcodeService";
 
 const upstream = vi.hoisted(() => vi.fn());
 const savedLabels = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn() }));
+const readLabel = vi.hoisted(() => vi.fn());
+vi.mock("../integrations/openai", () => ({ readFoodNutritionLabel: readLabel }));
+vi.mock("../middleware/aiConsent", () => ({
+  requireAiConsent: ((req, res, next) => req.header("x-test-consent") ? next() : res.sendStatus(403)) satisfies RequestHandler
+}));
 vi.mock("../services/foodBarcodeService", async (importOriginal) => ({
   ...await importOriginal<typeof import("../services/foodBarcodeService")>(),
   lookupFoodBarcode: upstream
@@ -119,5 +124,30 @@ describe("barcode lookup access", () => {
     expect(await (await lookup("owner")).json()).toEqual({ status: "saved_label", label });
     expect(savedLabels.read).toHaveBeenLastCalledWith("test-account", code);
     expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("only reads a valid photo with owner access and AI consent, and returns an unsaved draft", async () => {
+    const imageDataUrl = "data:image/jpeg;base64,/9j/";
+    function read(role?: string, consent = true, image = imageDataUrl) {
+      return fetch(`${url}/label/read`, {
+        method: "POST", headers: { "Content-Type": "application/json",
+          ...(role ? { "x-test-role": role } : {}), ...(consent ? { "x-test-consent": "yes" } : {}) },
+        body: JSON.stringify({ imageDataUrl: image, timezoneOffsetMinutes: -480 })
+      });
+    }
+    expect((await read()).status).toBe(401);
+    expect((await read("member")).status).toBe(403);
+    expect((await read("owner", false)).status).toBe(403);
+    expect((await read("owner", true, "invalid")).status).toBe(400);
+    expect(readLabel).not.toHaveBeenCalled();
+
+    const reading = { basisAmount: 63, basisUnit: "g", calories: 179, proteinG: 5.8, carbsG: 33.1, fatG: 2.3, asPrepared: false };
+    readLabel.mockResolvedValueOnce(reading);
+    savedLabels.save.mockClear();
+    const response = await read("owner");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ reading });
+    expect(readLabel).toHaveBeenCalledWith(imageDataUrl, { userId: "test-account", gymId: undefined, timezoneOffsetMinutes: -480 });
+    expect(savedLabels.save).not.toHaveBeenCalled();
   });
 });

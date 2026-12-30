@@ -12,11 +12,17 @@ async function labelImage(file: File) {
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Photo processing is unavailable");
+    context.fillStyle = "white";
+    context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvas;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export async function prepareFoodLabelPhoto(file: File) {
+  return (await labelImage(file)).toDataURL("image/jpeg", 0.9);
 }
 
 export async function readFoodLabelPhoto(file: File, signal: AbortSignal) {

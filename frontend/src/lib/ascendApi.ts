@@ -1,6 +1,7 @@
 import {
   CoachingMode,
   FoodBarcodeLookup,
+  FoodNutritionLabelReading,
   FoodEstimate,
   SavedFoodBarcodeLabel,
   GoalType,
@@ -1201,6 +1202,14 @@ export function saveFoodBarcodeLabel(label: SavedFoodBarcodeLabel, signal?: Abor
     method: "PUT",
     body: JSON.stringify(label),
     signal
+  });
+}
+
+export function readFoodNutritionLabel(imageDataUrl: string, signal?: AbortSignal) {
+  return authed<{ reading: FoodNutritionLabelReading }>("/food-logs/barcode/label/read", {
+    method: "POST",
+    signal,
+    body: JSON.stringify({ imageDataUrl, timezoneOffsetMinutes: new Date().getTimezoneOffset() })
   });
 }
 

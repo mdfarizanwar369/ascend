@@ -27,6 +27,16 @@ export type SavedFoodBarcodeLabel = {
   nutrition: FoodBarcodeNutrition;
 };
 
+export type FoodNutritionLabelReading = {
+  basisAmount: number | null;
+  basisUnit: SavedFoodBarcodeLabel["basisUnit"] | null;
+  calories: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+  asPrepared: boolean;
+};
+
 export function normalizeFoodBarcode(value: string) {
   const barcode = value.trim();
   if (!/^(?:\d{8}|\d{12,14})$/.test(barcode) || /^0+$/.test(barcode)) return null;

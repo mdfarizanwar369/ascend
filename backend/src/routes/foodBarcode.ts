@@ -1,10 +1,16 @@
 import { normalizeFoodBarcode } from "@ascend/shared";
 import { Router } from "express";
 import { z } from "zod";
+import { readFoodNutritionLabel } from "../integrations/openai";
+import { requireAiConsent } from "../middleware/aiConsent";
 import { requireAuth, requirePlatformOwner } from "../middleware/auth";
-import { foodBarcodeRateLimit } from "../middleware/rateLimits";
+import { aiRateLimit, foodBarcodeRateLimit } from "../middleware/rateLimits";
+import { AiConsentRequiredError } from "../services/aiConsentService";
+import { FoodAiLimitError } from "../services/aiUsageService";
+import { AiWorkBusyError } from "../services/aiWorkLeaseService";
 import { lookupFoodBarcode } from "../services/foodBarcodeService";
 import { findOwnerBarcodeLabel, saveOwnerBarcodeLabel } from "../services/ownerBarcodeLabels";
+import { imageDataUrlSchema } from "../utils/images";
 
 export const foodBarcodeRouter = Router();
 
@@ -20,6 +26,11 @@ const ownerLabelSchema = z.object({
     fatG: z.number().nonnegative().max(2000)
   })
 }).refine((label) => label.basisUnit !== "serving" || label.basisAmount === 1);
+
+const labelPhotoSchema = z.object({
+  imageDataUrl: imageDataUrlSchema,
+  timezoneOffsetMinutes: z.number().int().min(-840).max(840).default(0)
+});
 
 foodBarcodeRouter.post("/food-logs/barcode", requireAuth, requirePlatformOwner, foodBarcodeRateLimit, async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -43,5 +54,23 @@ foodBarcodeRouter.put("/food-logs/barcode/label", requireAuth, requirePlatformOw
     return res.json({ label });
   } catch (error) {
     next(error);
+  }
+});
+
+foodBarcodeRouter.post("/food-logs/barcode/label/read", requireAuth, requirePlatformOwner, requireAiConsent, aiRateLimit, async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  const parsed = labelPhotoSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Choose a valid label photo under 5 MB." });
+  try {
+    const reading = await readFoodNutritionLabel(parsed.data.imageDataUrl, {
+      userId: req.user!.id,
+      gymId: req.user!.gymId,
+      timezoneOffsetMinutes: parsed.data.timezoneOffsetMinutes
+    });
+    return res.json({ reading });
+  } catch (error) {
+    if (error instanceof AiConsentRequiredError || error instanceof AiWorkBusyError) return next(error);
+    if (error instanceof FoodAiLimitError) return res.status(429).json({ error: error.message });
+    return res.status(503).json({ error: "Zoe couldn’t read this photo right now. You can still enter the label numbers." });
   }
 });
