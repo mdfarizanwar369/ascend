@@ -4,6 +4,7 @@ import type { RequestHandler } from "express";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFoodBarcodeProduct } from "../services/foodBarcodeService";
+import { validateFoodLabelPanelReading } from "../integrations/foodLabelVision";
 
 const upstream = vi.hoisted(() => vi.fn());
 const savedLabels = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn() }));
@@ -58,6 +59,14 @@ describe("barcode data", () => {
     expect(readFoodBarcodeProduct(code, { status: 1, code, product })).toEqual({ status: "incomplete", productName: "Test snack" });
     expect(readFoodBarcodeProduct(code, { status: 1, code: "012345678905", product })).toEqual({ status: "incomplete" });
     expect(readFoodBarcodeProduct(code, { status: 0 })).toEqual({ status: "not_found" });
+  });
+
+  it("keeps a valid panel when the numbers are unreadable, and ignores invalid bounds", () => {
+    const blank = { basisAmount: null, basisUnit: null, calories: null, proteinG: null, carbsG: null, fatG: null, asPrepared: false };
+    expect(validateFoodLabelPanelReading({ ...blank, panelBox: [300, 100, 550, 400] }))
+      .toEqual({ ...blank, panelBox: [300, 100, 550, 400] });
+    expect(validateFoodLabelPanelReading({ ...blank, panelBox: [550, 100, 300, 400] })).toEqual(blank);
+    expect(validateFoodLabelPanelReading({ ...blank, panelBox: [0, 0, 1100, 400] })).toEqual(blank);
   });
 });
 
@@ -132,7 +141,7 @@ describe("barcode lookup access", () => {
       return fetch(`${url}/label/read`, {
         method: "POST", headers: { "Content-Type": "application/json",
           ...(role ? { "x-test-role": role } : {}), ...(consent ? { "x-test-consent": "yes" } : {}) },
-        body: JSON.stringify({ imageDataUrl: image, timezoneOffsetMinutes: -480 })
+        body: JSON.stringify({ imageDataUrl: image, timezoneOffsetMinutes: -480, findPanel: true })
       });
     }
     expect((await read()).status).toBe(401);
@@ -147,7 +156,7 @@ describe("barcode lookup access", () => {
     const response = await read("owner");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ reading });
-    expect(readLabel).toHaveBeenCalledWith(imageDataUrl, { userId: "test-account", gymId: undefined, timezoneOffsetMinutes: -480 });
+    expect(readLabel).toHaveBeenCalledWith(imageDataUrl, { userId: "test-account", gymId: undefined, timezoneOffsetMinutes: -480, findPanel: true });
     expect(savedLabels.save).not.toHaveBeenCalled();
   });
 });

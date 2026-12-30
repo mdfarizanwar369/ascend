@@ -57,9 +57,9 @@ vi.mock("@/lib/mealSpeech", () => ({
 }));
 
 vi.mock("@/lib/nativeImagePicker", () => ({ pickNativeImage: vi.fn() }));
-vi.mock("@/lib/foodLabelOcr", () => ({
-  prepareFoodLabelPhoto: vi.fn().mockResolvedValue("data:image/jpeg;base64,/9j/"),
-  readFoodLabelPhoto: vi.fn()
+vi.mock("@/lib/foodLabelOcr", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/foodLabelOcr")>(),
+  prepareFoodLabelPhoto: vi.fn(async (_file: File, crop?: unknown) => crop ? "data:image/jpeg;base64,/9j/AA==" : "data:image/jpeg;base64,/9j/"),
 }));
 vi.mock("@/lib/foodShareCard", () => ({ renderFoodShareCard: foodShare.renderFoodShareCard }));
 vi.mock("@/lib/ascendStoryShare", () => ({ shareAscendImage: foodShare.shareAscendImage }));
@@ -188,7 +188,7 @@ describe("owner barcode pilot", () => {
     expect(screen.getByText(/90 kcal.*1.5 g protein/)).toBeVisible();
   });
 
-  it("starts Zoe after label capture and only saves the values the owner confirms", async () => {
+  it("automatically zooms in on a small panel and only saves the values the owner confirms", async () => {
     vi.stubGlobal("URL", class extends URL {
       static createObjectURL = () => "blob:label-photo";
       static revokeObjectURL = () => undefined;
@@ -197,9 +197,10 @@ describe("owner barcode pilot", () => {
       nutrition: { calories: 179, proteinG: 5.8, carbsG: 33.1, fatG: 2.3 } };
     api.getMe.mockResolvedValue({ user: { id: "owner-1", is_platform_owner: true } });
     api.lookupFoodBarcode.mockResolvedValue({ status: "incomplete", productName: label.name });
-    api.readFoodNutritionLabel.mockResolvedValueOnce({
-      reading: { basisAmount: label.basisAmount, basisUnit: label.basisUnit, ...label.nutrition, asPrepared: false }
-    });
+    const reading = { basisAmount: label.basisAmount, basisUnit: label.basisUnit, ...label.nutrition, asPrepared: false };
+    api.readFoodNutritionLabel
+      .mockResolvedValueOnce({ reading: { ...reading, calories: 173, panelBox: [300, 300, 500, 550] } })
+      .mockResolvedValueOnce({ reading });
     api.saveFoodBarcodeLabel.mockResolvedValue({ label });
     render(<FoodLogClient />);
     fireEvent.click(await screen.findByRole("button", { name: /^Scan barcode$/ }));
@@ -213,7 +214,10 @@ describe("owner barcode pilot", () => {
     const photo = new File(["test"], "label.jpg", { type: "image/jpeg" });
     fireEvent.change(screen.getByLabelText(/^Nutrition label photo$/), { target: { files: [photo] } });
     await screen.findByText(/Check Zoe’s reading/);
-    expect(api.readFoodNutritionLabel).toHaveBeenCalledExactlyOnceWith("data:image/jpeg;base64,/9j/", expect.any(AbortSignal));
+    expect(api.readFoodNutritionLabel).toHaveBeenCalledTimes(2);
+    expect(api.readFoodNutritionLabel).toHaveBeenNthCalledWith(1, "data:image/jpeg;base64,/9j/", expect.any(AbortSignal), true);
+    expect(api.readFoodNutritionLabel).toHaveBeenNthCalledWith(2, "data:image/jpeg;base64,/9j/AA==", expect.any(AbortSignal));
+    expect(screen.getByAltText("Cropped nutrition panel")).toBeVisible();
     expect(screen.getByLabelText("Label calories (kcal)")).toHaveValue("179");
     expect(api.saveFoodBarcodeLabel).not.toHaveBeenCalled();
 

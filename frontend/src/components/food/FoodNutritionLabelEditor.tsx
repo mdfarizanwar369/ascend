@@ -6,7 +6,7 @@ import Image from "next/image";
 import { Camera, Pencil } from "lucide-react";
 import type { SavedFoodBarcodeLabel } from "@ascend/shared";
 import { readFoodNutritionLabel, saveFoodBarcodeLabel } from "@/lib/ascendApi";
-import { emptyLabelDraft, parseNutritionLabelText, readLabelNumber } from "@/lib/nutritionLabel";
+import { emptyLabelDraft, parseNutritionLabelText, preferCroppedFoodLabelReading, readLabelNumber } from "@/lib/nutritionLabel";
 
 const fieldClass = "min-h-11 w-full rounded-xl border border-line bg-ink px-3 text-base text-white outline-none focus:border-lime";
 const buttonClass = "ascend-pressable inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-white disabled:opacity-50";
@@ -39,6 +39,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
   const [readerStatus, setReaderStatus] = useState<"device" | "zoe" | "failed" | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
+  const [croppedPreview, setCroppedPreview] = useState("");
   const [asPrepared, setAsPrepared] = useState(false);
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -85,6 +86,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
     setEditing(false);
     setPhoto(null);
     setPreview("");
+    setCroppedPreview("");
     setMessage("");
   }
 
@@ -93,6 +95,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
     event.target.value = "";
     if (!file || operation.current) return;
     setPhoto(file);
+    setCroppedPreview("");
     void readLabel(file, "zoe");
   }
 
@@ -104,7 +107,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
     setMessage(reader === "zoe" ? "Zoe is reading the nutrition panel…" : "Reading the label on your phone…");
     let offerDeviceRead = false;
     try {
-      const { prepareFoodLabelPhoto, readFoodLabelPhoto } = await import("@/lib/foodLabelOcr");
+      const { getFoodLabelCrop, prepareFoodLabelPhoto, readFoodLabelPhoto } = await import("@/lib/foodLabelOcr");
       if (request.signal.aborted) return;
       if (reader === "device") {
         const text = await readFoodLabelPhoto(file, request.signal);
@@ -121,8 +124,26 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
       }
       const imageDataUrl = await prepareFoodLabelPhoto(file);
       if (request.signal.aborted) return;
-      const { reading: result } = await readFoodNutritionLabel(imageDataUrl, request.signal);
+      const { reading: full } = await readFoodNutritionLabel(imageDataUrl, request.signal, true);
       if (request.signal.aborted) return;
+      let result = full;
+      const crop = full.panelBox ? getFoodLabelCrop(full.panelBox) : null;
+      if (crop) {
+        setMessage("Zoe is zooming in on the nutrition panel…");
+        try {
+          const croppedImageDataUrl = await prepareFoodLabelPhoto(file, crop);
+          if (request.signal.aborted) return;
+          const { reading: cropped } = await readFoodNutritionLabel(croppedImageDataUrl, request.signal);
+          if (request.signal.aborted) return;
+          if (preferCroppedFoodLabelReading(full, cropped)) {
+            result = cropped;
+            setCroppedPreview(croppedImageDataUrl);
+          }
+        } catch {
+          if (request.signal.aborted) return;
+          // A failed zoom must not discard the full-photo draft.
+        }
+      }
       if (!result.basisUnit || fields.every(({ key }) => result[key] === null)) {
         offerDeviceRead = true;
         setMessage("Zoe couldn’t identify the numbers and serving basis clearly. Try another photo or enter them below.");
@@ -172,6 +193,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
         setEditing(false);
         setPhoto(null);
         setPreview("");
+        setCroppedPreview("");
         onSave(result.label);
       }
     } catch {
@@ -213,7 +235,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
           </div>
           <p id={`${id}-photo-disclosure`} className="text-xs text-zinc-400">{photoDisclosure}</p>
           {photo && preview ? (
-            <Image src={preview} alt="Your nutrition label" unoptimized width={300} height={200}
+            <Image src={croppedPreview || preview} alt={croppedPreview ? "Cropped nutrition panel" : "Your nutrition label"} unoptimized width={300} height={200}
               className="max-h-48 w-auto rounded-lg object-contain" />
           ) : null}
           {message ? <p role="status" className="text-sm text-zinc-300">{message}</p> : null}

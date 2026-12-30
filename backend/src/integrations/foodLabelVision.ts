@@ -22,6 +22,18 @@ export const foodLabelVisionResponseSchema = {
   required: Object.keys(properties)
 };
 
+export const foodLabelPanelPrompt = `${foodLabelVisionPrompt}
+Also return panelBox, the bounding rectangle of the main nutrition facts panel. Enclose its serving-size headings, nutrient names and all value columns, even if some text is too small to read. Use the exact input image orientation. Coordinates must be integers in the order [top, left, bottom, right], normalized from 0 to 1000 relative to the full image. Return null if there is no identifiable nutrition facts panel. A front-of-pack badge, ingredient list or mineral-only panel is insufficient.`;
+
+export const foodLabelPanelResponseSchema = {
+  type: "OBJECT",
+  properties: {
+    ...properties,
+    panelBox: { type: "ARRAY", items: { type: "INTEGER" }, minItems: 4, maxItems: 4, nullable: true }
+  },
+  required: [...Object.keys(properties), "panelBox"]
+};
+
 const macro = z.number().min(0).max(2000).nullable().catch(null);
 const readingSchema = z.object({
   basisAmount: z.number().min(0.1).max(2000).nullable().catch(null),
@@ -42,4 +54,14 @@ export function validateFoodLabelReading(input: unknown) {
     basisAmount: null, basisUnit: null, calories: null, proteinG: null, carbsG: null, fatG: null,
     asPrepared: reading.asPrepared
   };
+}
+
+const coordinate = z.number().int().min(0).max(1000);
+const panelSchema = z.tuple([coordinate, coordinate, coordinate, coordinate])
+  .refine(([top, left, bottom, right]) => bottom > top && right > left);
+
+export function validateFoodLabelPanelReading(input: unknown) {
+  const reading = validateFoodLabelReading(input);
+  const parsed = z.object({ panelBox: panelSchema }).safeParse(input);
+  return parsed.success ? { ...reading, panelBox: parsed.data.panelBox } : reading;
 }

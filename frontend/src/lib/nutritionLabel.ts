@@ -1,4 +1,4 @@
-import type { FoodBarcodeNutrition, SavedFoodBarcodeLabel } from "@ascend/shared";
+import type { FoodBarcodeNutrition, FoodNutritionLabelReading, SavedFoodBarcodeLabel } from "@ascend/shared";
 
 export type LabelDraft = {
   basisAmount: string;
@@ -25,6 +25,15 @@ const rowNames: Record<NutritionField, RegExp> = {
   carbsG: /^(?:(?:total\s+)?carbohydrates?|(?:jumlah\s+)?karbohidrat)\b/i,
   fatG: /^(?:(?:total\s*)?fat|(?:jumlah\s*)?l?lemak)\b(?!\s*(?:saturated|trans|tepu|tak\s+tepu|monounsaturated|polyunsaturated))/i
 };
+
+export function preferCroppedFoodLabelReading(full: FoodNutritionLabelReading, cropped: FoodNutritionLabelReading) {
+  if (!cropped.basisUnit || !cropped.basisAmount) return false;
+  if (full.basisUnit && (full.basisUnit !== cropped.basisUnit || full.basisAmount !== cropped.basisAmount
+    || full.asPrepared !== cropped.asPrepared)) return false;
+  const fields = Object.keys(rowNames) as NutritionField[];
+  const cropCount = fields.filter((field) => cropped[field] !== null).length;
+  return cropCount > 0 && cropCount >= fields.filter((field) => full[field] !== null).length;
+}
 
 export function readLabelNumber(value: string) {
   const text = value.trim();
