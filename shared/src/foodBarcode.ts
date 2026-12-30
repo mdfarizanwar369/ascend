@@ -27,6 +27,9 @@ export type SavedFoodBarcodeLabel = {
   nutrition: FoodBarcodeNutrition;
 };
 
+/** Panel bounds as [top, left, bottom, right] in thousandths of the image. */
+export type FoodNutritionLabelPanelBox = [number, number, number, number];
+
 export type FoodNutritionLabelReading = {
   basisAmount: number | null;
   basisUnit: SavedFoodBarcodeLabel["basisUnit"] | null;
@@ -35,6 +38,7 @@ export type FoodNutritionLabelReading = {
   carbsG: number | null;
   fatG: number | null;
   asPrepared: boolean;
+  panelBox?: FoodNutritionLabelPanelBox;
 };
 
 export function normalizeFoodBarcode(value: string) {

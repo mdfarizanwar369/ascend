@@ -25,7 +25,10 @@ import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES } from "../utils/images";
 import { fetchPublicHttpUrl, readResponseBufferLimited } from "../utils/outboundUrl";
 import { AiWorkBusyError, createAiProviderGate, withAiWorkLease } from "../services/aiWorkLeaseService";
 import { workoutResponseSchema } from "./workoutResponseSchema";
-import { foodLabelVisionPrompt, foodLabelVisionResponseSchema, validateFoodLabelReading } from "./foodLabelVision";
+import {
+  foodLabelPanelPrompt, foodLabelPanelResponseSchema, foodLabelVisionPrompt, foodLabelVisionResponseSchema,
+  validateFoodLabelPanelReading, validateFoodLabelReading
+} from "./foodLabelVision";
 
 const openaiClient = env.OPENAI_API_KEY ? new OpenAI({ apiKey: env.OPENAI_API_KEY }) : null;
 const geminiBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
@@ -1170,6 +1173,7 @@ export async function readFoodNutritionLabel(imageDataUrl: string, context: {
   userId: string;
   gymId?: string | null;
   timezoneOffsetMinutes?: number;
+  findPanel?: boolean;
 }): Promise<FoodNutritionLabelReading> {
   if (!providerConfigured()) throw new Error("Food label AI is unavailable.");
   return withAiWorkLease(`food-ai:${context.userId}`, async () => {
@@ -1178,17 +1182,19 @@ export async function readFoodNutritionLabel(imageDataUrl: string, context: {
     if (!image) throw new Error("Invalid label photo.");
     const provider = env.AI_PROVIDER;
     const model = provider === "gemini" ? env.GEMINI_MODEL : env.OPENAI_MODEL;
+    const prompt = context.findPanel ? foodLabelPanelPrompt : foodLabelVisionPrompt;
+    const responseSchema = context.findPanel ? foodLabelPanelResponseSchema : foodLabelVisionResponseSchema;
     const result = provider === "gemini"
-      ? await callGeminiWithOptions([{ text: foodLabelVisionPrompt }, image], 2048, {
+      ? await callGeminiWithOptions([{ text: prompt }, image], 2048, {
           models: [model], attemptsPerModel: 1, timeoutMs: 22_000, thinkingLevel: "low",
-          responseMimeType: "application/json", responseSchema: foodLabelVisionResponseSchema
+          responseMimeType: "application/json", responseSchema
         })
       : await providerGate("provider:openai", async () => {
           await assertAiProviderConsent("openai");
           const response = await openaiClient!.responses.create({
             model,
             input: [{ role: "user", content: [
-              { type: "input_text", text: foodLabelVisionPrompt },
+              { type: "input_text", text: prompt },
               { type: "input_image", image_url: imageDataUrl, detail: "high" }
             ] }]
           }, { timeout: 22_000, maxRetries: 0 });
@@ -1198,7 +1204,8 @@ export async function readFoodNutritionLabel(imageDataUrl: string, context: {
       userId: context.userId, gymId: context.gymId, eventType: "food_image_analysis",
       provider, model, status: "success", metadata: { source: "barcode_label" }
     });
-    return validateFoodLabelReading(parseJsonObject(result.text));
+    const reading = parseJsonObject(result.text);
+    return context.findPanel ? validateFoodLabelPanelReading(reading) : validateFoodLabelReading(reading);
   });
 }
 

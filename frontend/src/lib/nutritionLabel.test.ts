@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { parseNutritionLabelText } from "./nutritionLabel";
+import { parseNutritionLabelText, preferCroppedFoodLabelReading } from "./nutritionLabel";
+import { getFoodLabelCrop } from "./foodLabelOcr";
 
 describe("nutrition label photos", () => {
+  it("pads small panels without exceeding the photo bounds or zooming in on close-ups", () => {
+    expect(getFoodLabelCrop([10, 20, 210, 320])).toEqual([0, 0, 254, 386]);
+    expect(getFoodLabelCrop([50, 30, 950, 950])).toBeNull();
+    expect(getFoodLabelCrop([300, 330, 250, 580])).toBeNull();
+  });
+
+  it("keeps the full reading when a crop loses cells or interprets the serving differently", () => {
+    const full = { basisAmount: 100, basisUnit: "g" as const, calories: 457, proteinG: 2.3, carbsG: 76, fatG: 16, asPrepared: false };
+    expect(preferCroppedFoodLabelReading(full, { ...full, proteinG: 2, carbsG: 76.3 })).toBe(true);
+    expect(preferCroppedFoodLabelReading(full, { ...full, proteinG: null })).toBe(false);
+    expect(preferCroppedFoodLabelReading(full, { ...full, basisAmount: 18 })).toBe(false);
+    expect(preferCroppedFoodLabelReading(full, { ...full, asPrepared: true })).toBe(false);
+  });
   it("keeps a per-serving label with kcal in the heading, Malay macros and real zeroes", () => {
     expect(parseNutritionLabelText(`
       Fakta Pemakanan
