@@ -157,7 +157,7 @@ describe("owner barcode pilot", () => {
     api.saveFoodBarcodeLabel.mockResolvedValue({ label });
     render(<FoodLogClient />);
     async function scan() {
-      fireEvent.click(await screen.findByRole("button", { name: "Scan barcode", exact: true }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Scan barcode$/ }));
       fireEvent.change(screen.getByLabelText("Barcode numbers"), { target: { value: label.barcode } });
       fireEvent.click(screen.getByRole("button", { name: "Look up" }));
     }
