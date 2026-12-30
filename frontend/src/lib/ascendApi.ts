@@ -2,6 +2,7 @@ import {
   CoachingMode,
   FoodBarcodeLookup,
   FoodEstimate,
+  SavedFoodBarcodeLabel,
   GoalType,
   MotivationAnchor,
   NutritionTargetInput,
@@ -1191,6 +1192,14 @@ export function lookupFoodBarcode(barcode: string, signal?: AbortSignal) {
   return authed<FoodBarcodeLookup>("/food-logs/barcode", {
     method: "POST",
     body: JSON.stringify({ barcode }),
+    signal
+  });
+}
+
+export function saveFoodBarcodeLabel(label: SavedFoodBarcodeLabel, signal?: AbortSignal) {
+  return authed<{ label: SavedFoodBarcodeLabel }>("/food-logs/barcode/label", {
+    method: "PUT",
+    body: JSON.stringify(label),
     signal
   });
 }

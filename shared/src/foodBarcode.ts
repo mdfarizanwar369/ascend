@@ -16,7 +16,16 @@ export type FoodBarcodeProduct = {
 
 export type FoodBarcodeLookup =
   | { status: "found"; product: FoodBarcodeProduct }
-  | { status: "not_found" | "incomplete" };
+  | { status: "saved_label"; label: SavedFoodBarcodeLabel }
+  | { status: "not_found" | "incomplete"; productName?: string };
+
+export type SavedFoodBarcodeLabel = {
+  barcode: string;
+  name: string;
+  basisAmount: number;
+  basisUnit: "g" | "ml" | "serving";
+  nutrition: FoodBarcodeNutrition;
+};
 
 export function normalizeFoodBarcode(value: string) {
   const barcode = value.trim();
@@ -26,13 +35,13 @@ export function normalizeFoodBarcode(value: string) {
   return total % 10 === 0 ? barcode : null;
 }
 
-export function scaleFoodBarcodeNutrition(per100: FoodBarcodeNutrition, amount: number): FoodBarcodeNutrition {
-  const multiplier = amount / 100;
+export function scaleFoodBarcodeNutrition(nutrition: FoodBarcodeNutrition, amount: number, basisAmount = 100): FoodBarcodeNutrition {
+  const multiplier = amount / basisAmount;
   const grams = (value: number) => Math.round(value * multiplier * 10) / 10;
   return {
-    calories: Math.round(per100.calories * multiplier),
-    proteinG: grams(per100.proteinG),
-    carbsG: grams(per100.carbsG),
-    fatG: grams(per100.fatG)
+    calories: Math.round(nutrition.calories * multiplier),
+    proteinG: grams(nutrition.proteinG),
+    carbsG: grams(nutrition.carbsG),
+    fatG: grams(nutrition.fatG)
   };
 }

@@ -34,6 +34,7 @@ android/gradle/gradle-daemon-jvm.properties
 ios/App/build/
 ios/App/DerivedData/
 ios/App/App/public/
+frontend/public/food-label-ocr/
 ios/App/App/capacitor.config.json
 ios/App/App/GoogleService-Info.plist
 ios/App/Pods/

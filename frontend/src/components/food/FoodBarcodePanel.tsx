@@ -6,10 +6,11 @@ import { Barcode, Camera, ImagePlus, X } from "lucide-react";
 import {
   normalizeFoodBarcode,
   scaleFoodBarcodeNutrition,
-  type FoodBarcodeProduct,
+  type FoodBarcodeLookup,
   type FoodEstimate
 } from "@ascend/shared";
 import { lookupFoodBarcode } from "@/lib/ascendApi";
+import { FoodNutritionLabelEditor } from "./FoodNutritionLabelEditor";
 
 async function loadBarcodeReader() {
   const [{ BrowserMultiFormatOneDReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([
@@ -105,7 +106,7 @@ export function FoodBarcodePanel({ onUse, onClose }: {
   const [cameraOpen, setCameraOpen] = useState(cameraAvailable);
   const [barcode, setBarcode] = useState("");
   const [message, setMessage] = useState("");
-  const [product, setProduct] = useState<FoodBarcodeProduct | null>(null);
+  const [result, setResult] = useState<FoodBarcodeLookup | null>(null);
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -124,7 +125,7 @@ export function FoodBarcodePanel({ onUse, onClose }: {
       return;
     }
     setCameraOpen(false);
-    setProduct(null);
+    setResult(null);
     setBarcode(normalized);
     setLoading(true);
     setMessage("Looking up the product…");
@@ -133,9 +134,12 @@ export function FoodBarcodePanel({ onUse, onClose }: {
     try {
       const result = await lookupFoodBarcode(normalized, request.signal);
       if (request.signal.aborted) return;
+      setResult(result);
       if (result.status === "found") {
-        setProduct(result.product);
         setAmount(String(result.product.servingAmount ?? 100));
+        setMessage("");
+      } else if (result.status === "saved_label") {
+        setAmount(String(result.label.basisAmount));
         setMessage("");
       } else {
         setMessage(result.status === "not_found"
@@ -143,7 +147,10 @@ export function FoodBarcodePanel({ onUse, onClose }: {
           : "This product is missing usable nutrition data. Try a meal photo or describe what you ate.");
       }
     } catch {
-      if (!request.signal.aborted) setMessage("Barcode lookup is unavailable. Try again, take a meal photo, or describe your meal.");
+      if (!request.signal.aborted) {
+        setResult({ status: "not_found" });
+        setMessage("Barcode lookup is unavailable. Scan the nutrition label or use your usual meal entry options.");
+      }
     } finally {
       lookup.current = null;
       if (!request.signal.aborted) setLoading(false);
@@ -156,7 +163,7 @@ export function FoodBarcodePanel({ onUse, onClose }: {
     if (!file || lookup.current) return;
     const request = ++photoRequest.current;
     setCameraOpen(false);
-    setProduct(null);
+    setResult(null);
     setLoading(true);
     setMessage("Reading the barcode photo…");
     const url = URL.createObjectURL(file);
@@ -177,8 +184,15 @@ export function FoodBarcodePanel({ onUse, onClose }: {
     void findProduct(barcode);
   }
 
+  const product = result?.status === "found" ? result.product : null;
+  const savedLabel = result?.status === "saved_label" ? result.label : undefined;
+  const lookupMissing = result?.status === "not_found" || result?.status === "incomplete";
+  const productName = savedLabel?.name ?? product?.name;
+  const unit = savedLabel?.basisUnit ?? product?.unit;
+  const sourceNutrition = savedLabel?.nutrition ?? product?.per100;
   const quantity = Number(amount.replace(",", "."));
-  const nutrition = product && quantity > 0 && quantity <= 2000 ? scaleFoodBarcodeNutrition(product.per100, quantity) : null;
+  const nutrition = sourceNutrition && quantity > 0 && quantity <= 2000
+    ? scaleFoodBarcodeNutrition(sourceNutrition, quantity, savedLabel?.basisAmount) : null;
 
   return (
     <section aria-label="Food barcode scanner" className="ascend-inset mt-3 space-y-3 rounded-2xl p-4">
@@ -197,7 +211,7 @@ export function FoodBarcodePanel({ onUse, onClose }: {
         {cameraOpen ? (
           <button type="button" className={actionClass} onClick={() => setCameraOpen(false)}>Stop camera</button>
         ) : cameraAvailable ? (
-          <button type="button" className={actionClass} disabled={loading} onClick={() => { setProduct(null); setMessage(""); setCameraOpen(true); }}>
+          <button type="button" className={actionClass} disabled={loading} onClick={() => { setResult(null); setMessage(""); setCameraOpen(true); }}>
             <Camera size={16} /> Open camera
           </button>
         ) : null}
@@ -213,34 +227,42 @@ export function FoodBarcodePanel({ onUse, onClose }: {
           <input id="food-barcode-value" className={inputClass} inputMode="numeric" autoComplete="off"
             value={barcode} maxLength={14} disabled={loading} onFocus={() => setCameraOpen(false)} onChange={(event) => {
               setBarcode(event.target.value.replace(/\D/g, ""));
-              setProduct(null);
+              setResult(null);
               setMessage("");
             }} />
           <button type="submit" className={actionClass} disabled={loading || !barcode}>Look up</button>
         </div>
       </form>
       {message ? <p role="status" className="text-sm leading-5 text-zinc-300">{message}</p> : null}
-      {product ? (
+      {productName ? (
         <div className="space-y-3 rounded-xl border border-line bg-surface p-3">
           <div>
-            <p className="break-words font-semibold text-white">{product.name}</p>
-            {product.brand ? <p className="text-sm text-zinc-400">{product.brand}</p> : null}
+            <p className="break-words font-semibold text-white">{productName}</p>
+            {product?.brand ? <p className="text-sm text-zinc-400">{product.brand}</p> : null}
           </div>
-          <label htmlFor="food-barcode-amount" className="block text-sm text-zinc-200">Amount consumed ({product.unit})</label>
+          <label htmlFor="food-barcode-amount" className="block text-sm text-zinc-200">Amount consumed ({unit === "serving" ? "servings" : unit})</label>
           <input id="food-barcode-amount" className={inputClass} inputMode="decimal" value={amount}
             onChange={(event) => setAmount(event.target.value)} />
           {nutrition ? <p aria-live="polite" className="text-sm text-zinc-200">
             {nutrition.calories} kcal · {nutrition.proteinG} g protein · {nutrition.carbsG} g carbs · {nutrition.fatG} g fat
           </p> : null}
-          <p className="text-xs leading-5 text-zinc-400">
+          {product ? <p className="text-xs leading-5 text-zinc-400">
             Source <a className="text-lime underline" href={`https://world.openfoodfacts.org/product/${product.barcode}`} target="_blank" rel="noreferrer">Open Food Facts</a>.
             Check the pack label and the amount you ate.
-          </p>
+          </p> : <p className="text-xs leading-5 text-zinc-400">From your saved nutrition label.</p>}
           <button className="ascend-pressable min-h-11 w-full rounded-xl bg-lime font-semibold text-ink disabled:opacity-50" type="button" disabled={!nutrition}
-            onClick={() => nutrition && onUse({ foodName: product.name, ...nutrition, confidence: 1, notes: "" })}>
+            onClick={() => nutrition && onUse({ foodName: productName, ...nutrition, confidence: 1, notes: "" })}>
             Review meal
           </button>
         </div>
+      ) : null}
+      {lookupMissing || savedLabel ? (
+        <FoodNutritionLabelEditor key={barcode} barcode={barcode} savedLabel={savedLabel}
+          productName={lookupMissing ? result.productName : undefined} onSave={(label) => {
+            setResult({ status: "saved_label", label });
+            setAmount(String(label.basisAmount));
+            setMessage("Nutrition label saved for next time.");
+          }} />
       ) : null}
     </section>
   );

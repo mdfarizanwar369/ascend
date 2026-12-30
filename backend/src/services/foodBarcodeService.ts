@@ -45,6 +45,8 @@ export function readFoodBarcodeProduct(barcode: string, payload: unknown): FoodB
   }
 
   const name = (product.product_name_en?.trim() || product.product_name?.trim() || "").slice(0, 180);
+  const productName = name && !/^\d+$/.test(name) ? name : undefined;
+  const incomplete = { status: "incomplete" as const, productName };
   const brand = product.brands?.trim().slice(0, 100) || null;
   const values = product.nutriments ?? {};
   const energyKj = nutrient(values["energy-kj_100g"] ?? values.energy_100g, 4184);
@@ -52,11 +54,11 @@ export function readFoodBarcodeProduct(barcode: string, payload: unknown): FoodB
   const proteinG = nutrient(values.proteins_100g, 100);
   const carbsG = nutrient(values.carbohydrates_100g, 100);
   const fatG = nutrient(values.fat_100g, 100);
-  if (!name || /^\d+$/.test(name) || calories === null || proteinG === null || carbsG === null || fatG === null) {
-    return { status: "incomplete" };
+  if (!productName || calories === null || proteinG === null || carbsG === null || fatG === null) {
+    return incomplete;
   }
   if (proteinG + carbsG + fatG > 105 || (calories === 0 && proteinG + carbsG + fatG >= 1)) {
-    return { status: "incomplete" };
+    return incomplete;
   }
 
   const serving = amountWithUnit(product.serving_size ?? "");

@@ -6,9 +6,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFoodBarcodeProduct } from "../services/foodBarcodeService";
 
 const upstream = vi.hoisted(() => vi.fn());
+const savedLabels = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn() }));
 vi.mock("../services/foodBarcodeService", async (importOriginal) => ({
   ...await importOriginal<typeof import("../services/foodBarcodeService")>(),
   lookupFoodBarcode: upstream
+}));
+vi.mock("../services/ownerBarcodeLabels", () => ({
+  findOwnerBarcodeLabel: savedLabels.read,
+  saveOwnerBarcodeLabel: savedLabels.save
 }));
 vi.mock("../middleware/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../middleware/auth")>();
@@ -45,7 +50,7 @@ describe("barcode data", () => {
 
   it("leaves missing nutrients and mismatched barcodes for the fallback flow", () => {
     const product = { product_name: "Test snack", nutriments: { "energy-kcal_100g": 250, proteins_100g: 4 } };
-    expect(readFoodBarcodeProduct(code, { status: 1, code, product })).toEqual({ status: "incomplete" });
+    expect(readFoodBarcodeProduct(code, { status: 1, code, product })).toEqual({ status: "incomplete", productName: "Test snack" });
     expect(readFoodBarcodeProduct(code, { status: 1, code: "012345678905", product })).toEqual({ status: "incomplete" });
     expect(readFoodBarcodeProduct(code, { status: 0 })).toEqual({ status: "not_found" });
   });
@@ -63,6 +68,7 @@ describe("barcode lookup access", () => {
     await new Promise<void>((resolve) => server.once("listening", resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/food-logs/barcode`;
     close = () => new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+    savedLabels.read.mockResolvedValue(null);
   });
   afterAll(async () => close?.());
 
@@ -89,5 +95,29 @@ describe("barcode lookup access", () => {
     const unavailable = await lookup("owner");
     expect(unavailable.status).toBe(503);
     expect((await unavailable.json()).error).toMatch(/meal photo or text/);
+  });
+
+  it("saves an owner-confirmed label and returns it on the next scan before the external lookup", async () => {
+    const label = { barcode: code, name: "Pilot snack", basisAmount: 1, basisUnit: "serving",
+      nutrition: { calories: 150, proteinG: 2, carbsG: 20, fatG: 7 } };
+    function save(role?: string, body: unknown = label) {
+      return fetch(`${url}/label`, {
+        method: "PUT", headers: { "Content-Type": "application/json", ...(role ? { "x-test-role": role } : {}) },
+        body: JSON.stringify(body)
+      });
+    }
+    expect((await save()).status).toBe(401);
+    expect((await save("member")).status).toBe(403);
+    expect((await save("owner", { ...label, basisAmount: 100 })).status).toBe(400);
+    expect(savedLabels.save).not.toHaveBeenCalled();
+    savedLabels.save.mockResolvedValueOnce(label);
+    expect(await (await save("owner")).json()).toEqual({ label });
+    expect(savedLabels.save).toHaveBeenCalledWith("test-account", label);
+
+    upstream.mockClear();
+    savedLabels.read.mockResolvedValueOnce(label);
+    expect(await (await lookup("owner")).json()).toEqual({ status: "saved_label", label });
+    expect(savedLabels.read).toHaveBeenLastCalledWith("test-account", code);
+    expect(upstream).not.toHaveBeenCalled();
   });
 });
