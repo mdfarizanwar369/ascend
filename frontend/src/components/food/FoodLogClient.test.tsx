@@ -215,8 +215,8 @@ describe("owner barcode pilot", () => {
     fireEvent.change(screen.getByLabelText(/^Nutrition label photo$/), { target: { files: [photo] } });
     await screen.findByText(/Check Zoe’s reading/);
     expect(api.readFoodNutritionLabel).toHaveBeenCalledTimes(2);
-    expect(api.readFoodNutritionLabel).toHaveBeenNthCalledWith(1, "data:image/jpeg;base64,/9j/", expect.any(AbortSignal), true);
-    expect(api.readFoodNutritionLabel).toHaveBeenNthCalledWith(2, "data:image/jpeg;base64,/9j/AA==", expect.any(AbortSignal));
+    expect(api.readFoodNutritionLabel).toHaveBeenNthCalledWith(1, "data:image/jpeg;base64,/9j/", expect.any(AbortSignal), { findPanel: true });
+    expect(api.readFoodNutritionLabel).toHaveBeenNthCalledWith(2, "data:image/jpeg;base64,/9j/AA==", expect.any(AbortSignal), { cropped: true });
     expect(screen.getByAltText("Cropped nutrition panel")).toBeVisible();
     expect(screen.getByLabelText("Label calories (kcal)")).toHaveValue("179");
     expect(api.saveFoodBarcodeLabel).not.toHaveBeenCalled();

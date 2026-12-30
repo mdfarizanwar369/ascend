@@ -57,6 +57,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("Gemini nutrition label reads", () => {
+  it.each([
+    ["gemini-3.6-flash", { cropped: true }, "minimal"],
+    ["gemini-3.6-flash", { findPanel: true }, "low"],
+    ["gemini-3.6-flash", {}, "low"],
+    ["gemini-3.8-flash", { cropped: true }, "low"]
+  ] as const)("uses the expected thinking level for %s with %j", async (model, options, thinkingLevel) => {
+    const label = { basisAmount: 100, basisUnit: "g", calories: 457, proteinG: 2, carbsG: 76.3, fatG: 16, asPrepared: false };
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(geminiResponse(JSON.stringify(label)));
+    vi.stubGlobal("fetch", fetchMock);
+    const { readFoodNutritionLabel } = await loadProvider(model);
+
+    await expect(readFoodNutritionLabel("data:image/jpeg;base64,/9j/", { userId: "demo-user", ...options }))
+      .resolves.toEqual(label);
+    const { generationConfig } = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(generationConfig.thinkingConfig).toEqual({ thinkingLevel });
+  });
+});
+
 describe("typed food Gemini estimates", () => {
   it("leaves enough output budget after reasoning for complete nutrition JSON", async () => {
     const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
