@@ -8,7 +8,7 @@ import { useConfirmRemoval } from "@/components/tracking/useConfirmRemoval";
 
 import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Camera, Check, ChevronDown, ChevronUp, ImagePlus, Mic, Pencil, Save, Share2, SlidersHorizontal, Sparkles, Square, Trash2, Utensils } from "lucide-react";
+import { Barcode, CalendarDays, Camera, Check, ChevronDown, ChevronUp, ImagePlus, Mic, Pencil, Save, Share2, SlidersHorizontal, Sparkles, Square, Trash2, Utensils } from "lucide-react";
 import {
   aggregatePortionNutrition,
   calculateAdaptiveNutritionTargets,
@@ -39,6 +39,7 @@ import { localDateKey } from "@/lib/date";
 import { DelightEmptyState } from "@/components/Delight";
 import { pickNativeImage } from "@/lib/nativeImagePicker";
 import { FoodSharePreview } from "@/components/food/FoodSharePreview";
+import { FoodBarcodePanel } from "@/components/food/FoodBarcodePanel";
 import { FoodShareCardData, FoodShareFormat, renderFoodShareCard } from "@/lib/foodShareCard";
 import {
   cancelMealSpeechRecognition,
@@ -514,6 +515,8 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
   const [wasEdited, setWasEdited] = useState(false);
   const [aiFailed, setAiFailed] = useState(false);
   const [showManualEntry, setShowManualEntry] = useState(false);
+  const [showBarcode, setShowBarcode] = useState(false);
+  const [barcodeMeal, setBarcodeMeal] = useState(false);
   const [showEstimateEditor, setShowEstimateEditor] = useState(false);
   const [showPortionEditor, setShowPortionEditor] = useState(false);
   const [showPortionDiagnostics, setShowPortionDiagnostics] = useState(false);
@@ -778,7 +781,9 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
     throw lastError instanceof Error ? lastError : new Error("AI estimate failed.");
   }, []);
 
-  function startManualEntry() {
+  function startManualEntry(barcodeEstimate?: FoodEstimate) {
+    setShowBarcode(false);
+    setBarcodeMeal(Boolean(barcodeEstimate));
     setManualMode(true);
     setAiFailed(false);
     setPreviewUrl(null);
@@ -786,8 +791,8 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
     setSelectedFile(null);
     setManualMealText("");
     setSaveError("");
-    setWasEdited(true);
-    setEstimate({ ...manualEstimate(), notes: "" });
+    setWasEdited(!barcodeEstimate);
+    setEstimate(barcodeEstimate ?? { ...manualEstimate(), notes: "" });
     setShowEstimateEditor(true);
     window.requestAnimationFrame(() => foodNameInputRef.current?.focus());
   }
@@ -876,6 +881,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
 
   async function openCameraPicker() {
     if (isEstimating || isSaving) return;
+    setShowBarcode(false);
     try {
       const nativeFile = await pickNativeImage("camera");
       if (nativeFile) {
@@ -891,6 +897,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
 
   async function openGalleryPicker() {
     if (isEstimating || isSaving) return;
+    setShowBarcode(false);
     try {
       const nativeFile = await pickNativeImage("gallery");
       if (nativeFile) {
@@ -959,6 +966,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
       setStatus("Type what you ate first, for example chicken rice or 2 eggs and toast.");
       return;
     }
+    setShowBarcode(false);
     setIsEstimating(true);
     setAiFailed(false);
     setEstimate(null);
@@ -1002,6 +1010,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
   }
 
   async function handleMealSpeech() {
+    setShowBarcode(false);
     if (isListeningForMeal) {
       setMealSpeechMessage("Finishing your meal description...");
       await stopMealSpeechRecognition().catch(() => {
@@ -1188,7 +1197,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
           </button>
           <button
             type="button"
-            onClick={() => setView("history")}
+            onClick={() => { setShowBarcode(false); setView("history"); }}
             className={`ascend-pressable h-11 rounded-[0.65rem] text-sm font-semibold ${view === "history" ? "bg-lime text-ink" : "text-zinc-300"}`}
           >
             Meal History
@@ -1607,11 +1616,21 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
                 </button>
               </div>
 
+              {user?.is_platform_owner && !showBarcode ? (
+                <button type="button" onClick={() => setShowBarcode(true)} disabled={isEstimating || isSaving || isListeningForMeal}
+                  className="ascend-pressable mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line text-sm font-semibold text-white disabled:opacity-50">
+                  <Barcode size={18} /> Scan barcode
+                </button>
+              ) : null}
+              {user?.is_platform_owner && showBarcode ? (
+                <FoodBarcodePanel onUse={startManualEntry} onClose={() => setShowBarcode(false)} />
+              ) : null}
+
               <div className={`mt-3 grid gap-2 ${mealSpeechAvailable ? "grid-cols-2" : "grid-cols-1"}`}>
                 <button
                   type="button"
                   disabled={isListeningForMeal}
-                  onClick={() => setShowManualEntry((current) => !current)}
+                  onClick={() => { setShowBarcode(false); setShowManualEntry((current) => !current); }}
                   className="ascend-pressable flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-zinc-300 disabled:opacity-50"
                 >
                   <Utensils size={17} />
@@ -1634,7 +1653,7 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
                 ) : null}
               </div>
 
-              {ios && <button type="button" onClick={startManualEntry} disabled={isEstimating || isListeningForMeal || isSaving}
+              {ios && <button type="button" onClick={() => startManualEntry()} disabled={isEstimating || isListeningForMeal || isSaving}
                 className="ascend-pressable flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line text-sm font-semibold">
                 <Pencil size={16} /> Manual entry
               </button>}
@@ -1687,8 +1706,8 @@ export function FoodLogClient({ initialView = "log", initialMeal = "lunch", init
               <div className="flex items-center gap-3 border-b border-line p-4">
                 <div className="grid h-11 w-11 place-items-center rounded-lg bg-lime/10 text-lime"><Utensils size={21} /></div>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{manualMode ? "Manual entry" : aiFailed ? "Meal details needed" : "Meal identified"}</p>
-                  <h2 className="mt-1 break-words text-lg font-semibold">{manualMode ? "Add meal details" : estimate.foodName || (aiFailed ? "Add meal details" : "Review this meal")}</h2>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{manualMode ? barcodeMeal ? "Barcode match" : "Manual entry" : aiFailed ? "Meal details needed" : "Meal identified"}</p>
+                  <h2 className="mt-1 break-words text-lg font-semibold">{estimate.foodName || (manualMode || aiFailed ? "Add meal details" : "Review this meal")}</h2>
                 </div>
               </div>
             )}

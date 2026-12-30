@@ -1,0 +1,93 @@
+import { normalizeFoodBarcode } from "@ascend/shared";
+import express from "express";
+import type { RequestHandler } from "express";
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { readFoodBarcodeProduct } from "../services/foodBarcodeService";
+
+const upstream = vi.hoisted(() => vi.fn());
+vi.mock("../services/foodBarcodeService", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../services/foodBarcodeService")>(),
+  lookupFoodBarcode: upstream
+}));
+vi.mock("../middleware/auth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../middleware/auth")>();
+  const requireAuth: RequestHandler = (req, res, next) => {
+    const role = req.header("x-test-role");
+    if (!role) return res.sendStatus(401);
+    req.user = {
+      id: "test-account", firebaseUid: "test-uid", email: "test@example.invalid",
+      primaryRole: "client", roles: ["client"], isPlatformOwner: role === "owner"
+    };
+    next();
+  };
+  return { ...actual, requireAuth };
+});
+
+const code = "9556001317254";
+
+describe("barcode data", () => {
+  it("checks the retail barcode checksum and preserves leading zeros", () => {
+    expect(normalizeFoodBarcode(" 012345678905 ")).toBe("012345678905");
+    expect(normalizeFoodBarcode(code)).toBe(code);
+    expect(normalizeFoodBarcode("9556001317255")).toBeNull();
+    expect(normalizeFoodBarcode("0000000000000")).toBeNull();
+  });
+
+  it("reads the unprepared nutrition and a volume serving", () => {
+    expect(readFoodBarcodeProduct(code, { status: 1, code, product: {
+      product_name: "Test drink", serving_size: "1 cup (250 ml)", quantity: "1 L",
+      nutriments: { "energy-kcal_100g": 40, proteins_100g: 0, carbohydrates_100g: 10, fat_100g: 0, "energy-kcal_prepared_100g": 1 }
+    } })).toMatchObject({
+      status: "found", product: { unit: "ml", servingAmount: 250, per100: { calories: 40, proteinG: 0, carbsG: 10, fatG: 0 } }
+    });
+  });
+
+  it("leaves missing nutrients and mismatched barcodes for the fallback flow", () => {
+    const product = { product_name: "Test snack", nutriments: { "energy-kcal_100g": 250, proteins_100g: 4 } };
+    expect(readFoodBarcodeProduct(code, { status: 1, code, product })).toEqual({ status: "incomplete" });
+    expect(readFoodBarcodeProduct(code, { status: 1, code: "012345678905", product })).toEqual({ status: "incomplete" });
+    expect(readFoodBarcodeProduct(code, { status: 0 })).toEqual({ status: "not_found" });
+  });
+});
+
+describe("barcode lookup access", () => {
+  let url = "";
+  let close: (() => Promise<void>) | undefined;
+
+  beforeAll(async () => {
+    const { foodBarcodeRouter } = await import("../routes/foodBarcode");
+    const app = express();
+    app.use(express.json(), foodBarcodeRouter);
+    const server = app.listen(0);
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/food-logs/barcode`;
+    close = () => new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+  });
+  afterAll(async () => close?.());
+
+  function lookup(role?: string, barcode = code) {
+    return fetch(url, {
+      method: "POST", headers: { "Content-Type": "application/json", ...(role ? { "x-test-role": role } : {}) },
+      body: JSON.stringify({ barcode })
+    });
+  }
+
+  it("rejects anonymous users, members, and invalid owner input before any upstream request", async () => {
+    expect((await lookup()).status).toBe(401);
+    expect((await lookup("member")).status).toBe(403);
+    expect((await lookup("owner", "9556001317255")).status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("allows owner lookups and sends a retryable fallback when the source is unavailable", async () => {
+    upstream.mockResolvedValueOnce({ status: "not_found" }).mockRejectedValueOnce(new Error("Provider unavailable"));
+    const result = await lookup("owner");
+    expect(result.headers.get("Cache-Control")).toBe("no-store");
+    expect(await result.json()).toEqual({ status: "not_found" });
+    expect(upstream).toHaveBeenCalledWith(code);
+    const unavailable = await lookup("owner");
+    expect(unavailable.status).toBe(503);
+    expect((await unavailable.json()).error).toMatch(/meal photo or text/);
+  });
+});

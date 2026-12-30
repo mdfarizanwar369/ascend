@@ -1,5 +1,6 @@
 import {
   CoachingMode,
+  FoodBarcodeLookup,
   FoodEstimate,
   GoalType,
   MotivationAnchor,
@@ -1184,6 +1185,14 @@ export type FoodAiPerformanceReport = {
 
 export function getFoodAiAllowance() {
   return authed<{ allowance: FoodAiAllowance }>(`/food-logs/ai-allowance?timezoneOffsetMinutes=${new Date().getTimezoneOffset()}`);
+}
+
+export function lookupFoodBarcode(barcode: string, signal?: AbortSignal) {
+  return authed<FoodBarcodeLookup>("/food-logs/barcode", {
+    method: "POST",
+    body: JSON.stringify({ barcode }),
+    signal
+  });
 }
 
 export function estimateFood(imageUrl: string) {
