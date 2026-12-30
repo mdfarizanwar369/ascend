@@ -30,7 +30,8 @@ const ownerLabelSchema = z.object({
 const labelPhotoSchema = z.object({
   imageDataUrl: imageDataUrlSchema,
   timezoneOffsetMinutes: z.number().int().min(-840).max(840).default(0),
-  findPanel: z.boolean().optional()
+  findPanel: z.boolean().optional(),
+  cropped: z.boolean().optional()
 });
 
 foodBarcodeRouter.post("/food-logs/barcode", requireAuth, requirePlatformOwner, foodBarcodeRateLimit, async (req, res) => {
@@ -67,7 +68,8 @@ foodBarcodeRouter.post("/food-logs/barcode/label/read", requireAuth, requirePlat
       userId: req.user!.id,
       gymId: req.user!.gymId,
       timezoneOffsetMinutes: parsed.data.timezoneOffsetMinutes,
-      findPanel: parsed.data.findPanel
+      findPanel: parsed.data.findPanel,
+      cropped: parsed.data.cropped
     });
     return res.json({ reading });
   } catch (error) {

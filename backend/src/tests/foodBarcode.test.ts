@@ -137,16 +137,17 @@ describe("barcode lookup access", () => {
 
   it("only reads a valid photo with owner access and AI consent, and returns an unsaved draft", async () => {
     const imageDataUrl = "data:image/jpeg;base64,/9j/";
-    function read(role?: string, consent = true, image = imageDataUrl) {
+    function read(role?: string, consent = true, image = imageDataUrl, cropped = false) {
       return fetch(`${url}/label/read`, {
         method: "POST", headers: { "Content-Type": "application/json",
           ...(role ? { "x-test-role": role } : {}), ...(consent ? { "x-test-consent": "yes" } : {}) },
-        body: JSON.stringify({ imageDataUrl: image, timezoneOffsetMinutes: -480, findPanel: true })
+        body: JSON.stringify({ imageDataUrl: image, timezoneOffsetMinutes: -480, ...(cropped ? { cropped: true } : { findPanel: true }) })
       });
     }
     expect((await read()).status).toBe(401);
     expect((await read("member")).status).toBe(403);
     expect((await read("owner", false)).status).toBe(403);
+    expect((await read("member", true, imageDataUrl, true)).status).toBe(403);
     expect((await read("owner", true, "invalid")).status).toBe(400);
     expect(readLabel).not.toHaveBeenCalled();
 
@@ -156,7 +157,13 @@ describe("barcode lookup access", () => {
     const response = await read("owner");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ reading });
-    expect(readLabel).toHaveBeenCalledWith(imageDataUrl, { userId: "test-account", gymId: undefined, timezoneOffsetMinutes: -480, findPanel: true });
+    expect(readLabel).toHaveBeenCalledWith(imageDataUrl, { userId: "test-account", gymId: undefined, timezoneOffsetMinutes: -480, findPanel: true, cropped: undefined });
+
+    readLabel.mockResolvedValueOnce(reading);
+    const croppedResponse = await read("owner", true, imageDataUrl, true);
+    expect(croppedResponse.status).toBe(200);
+    expect(await croppedResponse.json()).toEqual({ reading });
+    expect(readLabel).toHaveBeenLastCalledWith(imageDataUrl, { userId: "test-account", gymId: undefined, timezoneOffsetMinutes: -480, findPanel: undefined, cropped: true });
     expect(savedLabels.save).not.toHaveBeenCalled();
   });
 });

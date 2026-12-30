@@ -58,7 +58,7 @@ type GeminiCallOptions = {
   models?: string[];
   attemptsPerModel?: number;
   timeoutMs?: number;
-  thinkingLevel?: "low" | "medium" | "high";
+  thinkingLevel?: "minimal" | "low" | "medium" | "high";
   responseMimeType?: "application/json" | "text/plain";
   responseSchema?: Record<string, unknown>;
   performanceTrace?: FoodAiPerformanceTrace | null;
@@ -1174,6 +1174,7 @@ export async function readFoodNutritionLabel(imageDataUrl: string, context: {
   gymId?: string | null;
   timezoneOffsetMinutes?: number;
   findPanel?: boolean;
+  cropped?: boolean;
 }): Promise<FoodNutritionLabelReading> {
   if (!providerConfigured()) throw new Error("Food label AI is unavailable.");
   return withAiWorkLease(`food-ai:${context.userId}`, async () => {
@@ -1184,9 +1185,10 @@ export async function readFoodNutritionLabel(imageDataUrl: string, context: {
     const model = provider === "gemini" ? env.GEMINI_MODEL : env.OPENAI_MODEL;
     const prompt = context.findPanel ? foodLabelPanelPrompt : foodLabelVisionPrompt;
     const responseSchema = context.findPanel ? foodLabelPanelResponseSchema : foodLabelVisionResponseSchema;
+    const thinkingLevel = context.cropped && !context.findPanel && model === "gemini-3.6-flash" ? "minimal" : "low";
     const result = provider === "gemini"
       ? await callGeminiWithOptions([{ text: prompt }, image], 2048, {
-          models: [model], attemptsPerModel: 1, timeoutMs: 22_000, thinkingLevel: "low",
+          models: [model], attemptsPerModel: 1, timeoutMs: 22_000, thinkingLevel,
           responseMimeType: "application/json", responseSchema
         })
       : await providerGate("provider:openai", async () => {

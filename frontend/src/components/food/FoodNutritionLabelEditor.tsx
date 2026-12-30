@@ -124,7 +124,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
       }
       const imageDataUrl = await prepareFoodLabelPhoto(file);
       if (request.signal.aborted) return;
-      const { reading: full } = await readFoodNutritionLabel(imageDataUrl, request.signal, true);
+      const { reading: full } = await readFoodNutritionLabel(imageDataUrl, request.signal, { findPanel: true });
       if (request.signal.aborted) return;
       let result = full;
       const crop = full.panelBox ? getFoodLabelCrop(full.panelBox) : null;
@@ -133,7 +133,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
         try {
           const croppedImageDataUrl = await prepareFoodLabelPhoto(file, crop);
           if (request.signal.aborted) return;
-          const { reading: cropped } = await readFoodNutritionLabel(croppedImageDataUrl, request.signal);
+          const { reading: cropped } = await readFoodNutritionLabel(croppedImageDataUrl, request.signal, { cropped: true });
           if (request.signal.aborted) return;
           if (preferCroppedFoodLabelReading(full, cropped)) {
             result = cropped;

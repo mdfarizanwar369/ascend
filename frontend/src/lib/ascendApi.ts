@@ -1205,11 +1205,15 @@ export function saveFoodBarcodeLabel(label: SavedFoodBarcodeLabel, signal?: Abor
   });
 }
 
-export function readFoodNutritionLabel(imageDataUrl: string, signal?: AbortSignal, findPanel?: boolean) {
+export function readFoodNutritionLabel(
+  imageDataUrl: string,
+  signal?: AbortSignal,
+  options?: { findPanel?: boolean; cropped?: boolean }
+) {
   return authed<{ reading: FoodNutritionLabelReading }>("/food-logs/barcode/label/read", {
     method: "POST",
     signal,
-    body: JSON.stringify({ imageDataUrl, timezoneOffsetMinutes: new Date().getTimezoneOffset(), findPanel })
+    body: JSON.stringify({ imageDataUrl, timezoneOffsetMinutes: new Date().getTimezoneOffset(), ...options })
   });
 }
 
