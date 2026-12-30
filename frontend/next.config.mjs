@@ -74,6 +74,14 @@ const nextConfig = {
         ]
       },
       {
+        source: "/food-label-ocr/v7/:file",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }]
+      },
+      {
+        source: "/food-label-ocr/v7/worker.min.js",
+        headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'" }]
+      },
+      {
         source: "/__/auth/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },

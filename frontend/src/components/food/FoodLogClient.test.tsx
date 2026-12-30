@@ -4,6 +4,7 @@ import { FoodLogClient } from "./FoodLogClient";
 
 const api = vi.hoisted(() => ({
   lookupFoodBarcode: vi.fn(),
+  saveFoodBarcodeLabel: vi.fn(),
   estimateFoodFromDataUrl: vi.fn(),
   estimateFoodFromText: vi.fn(),
   getFoodLogs: vi.fn(),
@@ -30,6 +31,7 @@ const foodShare = vi.hoisted(() => ({
 
 vi.mock("@/lib/ascendApi", () => ({
   lookupFoodBarcode: api.lookupFoodBarcode,
+  saveFoodBarcodeLabel: api.saveFoodBarcodeLabel,
   estimateFoodFromDataUrl: api.estimateFoodFromDataUrl,
   estimateFoodFromText: api.estimateFoodFromText,
   deleteFoodLog: api.deleteFoodLog,
@@ -140,10 +142,44 @@ describe("owner barcode pilot", () => {
     fireEvent.change(screen.getByLabelText("Barcode numbers"), { target: { value: "9556001317254" } });
     fireEvent.click(screen.getByRole("button", { name: "Look up" }));
     expect(await screen.findByText(/missing usable nutrition data/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Scan nutrition label" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Take photo" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Type meal" }));
     expect(screen.getByLabelText("What did you eat?")).toBeVisible();
     expect(screen.queryByRole("region", { name: "Food barcode scanner" })).not.toBeInTheDocument();
+  });
+
+  it("lets the owner confirm label values and keeps the same product available on the next scan", async () => {
+    const label = { barcode: "9556001317254", name: "Owner pilot snack", basisAmount: 1, basisUnit: "serving",
+      nutrition: { calories: 180, proteinG: 3, carbsG: 28, fatG: 6 } };
+    api.getMe.mockResolvedValue({ user: { id: "owner-1", is_platform_owner: true } });
+    api.lookupFoodBarcode.mockResolvedValueOnce({ status: "not_found" }).mockResolvedValueOnce({ status: "saved_label", label });
+    api.saveFoodBarcodeLabel.mockResolvedValue({ label });
+    render(<FoodLogClient />);
+    async function scan() {
+      fireEvent.click(await screen.findByRole("button", { name: "Scan barcode", exact: true }));
+      fireEvent.change(screen.getByLabelText("Barcode numbers"), { target: { value: label.barcode } });
+      fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    }
+    await scan();
+    fireEvent.click(await screen.findByRole("button", { name: "Enter label numbers" }));
+    fireEvent.change(screen.getByLabelText("Product name"), { target: { value: label.name } });
+    fireEvent.change(screen.getByLabelText("Numbers are per"), { target: { value: "serving" } });
+    fireEvent.change(screen.getByLabelText("Label calories (kcal)"), { target: { value: "180" } });
+    fireEvent.change(screen.getByLabelText("Label protein (g)"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Label carbs (g)"), { target: { value: "28" } });
+    expect(screen.getByRole("button", { name: "Confirm and save label" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Label fat (g)"), { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save label" }));
+    expect(await screen.findByText("Nutrition label saved for next time.")).toBeVisible();
+    expect(api.saveFoodBarcodeLabel).toHaveBeenCalledWith(label, expect.any(AbortSignal));
+    expect(api.saveFoodLog).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close barcode scanner" }));
+    await scan();
+    expect(await screen.findByText("From your saved nutrition label.")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Amount consumed (servings)"), { target: { value: "0.5" } });
+    expect(screen.getByText(/90 kcal.*1.5 g protein/)).toBeVisible();
   });
 });
 
