@@ -228,6 +228,58 @@ describe("owner barcode pilot", () => {
       { ...label, nutrition: { ...label.nutrition, fatG: 2.4 } }, expect.any(AbortSignal)
     );
   });
+
+  it("shows conflicting servings and fills a whole draft from the owner's choice before saving", async () => {
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL = () => "blob:label-photo";
+      static revokeObjectURL = () => undefined;
+    });
+    const full = { basisAmount: 100, basisUnit: "g", calories: 634, proteinG: 24.6, carbsG: 25.6, fatG: 48.1, asPrepared: false };
+    const cropped = { basisAmount: 32, basisUnit: "g", calories: 203, proteinG: 7.9, carbsG: 8.2, fatG: 15.4, asPrepared: false };
+    const label = { barcode: "9551023100006", name: "Peanut butter", basisAmount: 32, basisUnit: "g",
+      nutrition: { calories: 203, proteinG: 7.9, carbsG: 8.2, fatG: 15.5 } };
+    api.getMe.mockResolvedValue({ user: { id: "owner-1", is_platform_owner: true } });
+    api.lookupFoodBarcode.mockResolvedValue({ status: "incomplete", productName: label.name });
+    api.readFoodNutritionLabel
+      .mockResolvedValueOnce({ reading: { ...full, panelBox: [300, 300, 500, 550] } })
+      .mockResolvedValueOnce({ reading: cropped });
+    api.saveFoodBarcodeLabel.mockResolvedValue({ label });
+    render(<FoodLogClient />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Scan barcode$/ }));
+    fireEvent.change(screen.getByLabelText("Barcode numbers"), { target: { value: label.barcode } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Scan nutrition label" }));
+    fireEvent.change(screen.getByLabelText(/^Nutrition label photo$/), {
+      target: { files: [new File(["test"], "label.jpg", { type: "image/jpeg" })] }
+    });
+
+    const fullChoice = await screen.findByRole("radio", { name: "Per 100 g, Full photo" });
+    const cropChoice = screen.getByRole("radio", { name: "Per 32 g, Zoomed photo" });
+    expect(fullChoice).toHaveAccessibleDescription(/634 kcal.*24.6 g.*25.6 g.*48.1 g/);
+    expect(cropChoice).toHaveAccessibleDescription(/203 kcal.*7.9 g.*8.2 g.*15.4 g/);
+    expect(fullChoice).not.toBeChecked();
+    expect(cropChoice).not.toBeChecked();
+    const confirm = screen.getByRole("button", { name: "Confirm and save label" });
+    expect(confirm).toBeDisabled();
+    fireEvent.submit(screen.getByRole("form", { name: "Review nutrition label" }));
+    expect(api.saveFoodBarcodeLabel).not.toHaveBeenCalled();
+
+    fireEvent.click(fullChoice);
+    expect(screen.getByLabelText("Label amount (g)")).toHaveValue("100");
+    expect(screen.getByLabelText("Label carbs (g)")).toHaveValue("25.6");
+    fireEvent.click(cropChoice);
+    expect(screen.getByLabelText("Label amount (g)")).toHaveValue("32");
+    expect(screen.getByLabelText("Label calories (kcal)")).toHaveValue("203");
+    expect(screen.getByLabelText("Label protein (g)")).toHaveValue("7.9");
+    expect(screen.getByLabelText("Label carbs (g)")).toHaveValue("8.2");
+    expect(screen.getByLabelText("Label fat (g)")).toHaveValue("15.4");
+    expect(api.saveFoodBarcodeLabel).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Label fat (g)"), { target: { value: "15.5" } });
+    fireEvent.click(confirm);
+    await screen.findByText("Nutrition label saved for next time.");
+    expect(api.saveFoodBarcodeLabel).toHaveBeenCalledExactlyOnceWith(label, expect.any(AbortSignal));
+    expect(api.saveFoodLog).not.toHaveBeenCalled();
+  });
 });
 
 describe("iPhone meal actions", () => {

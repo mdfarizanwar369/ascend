@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import Image from "next/image";
 import { Camera, Pencil } from "lucide-react";
-import type { SavedFoodBarcodeLabel } from "@ascend/shared";
+import type { FoodNutritionLabelReading, SavedFoodBarcodeLabel } from "@ascend/shared";
 import { readFoodNutritionLabel, saveFoodBarcodeLabel } from "@/lib/ascendApi";
 import { emptyLabelDraft, parseNutritionLabelText, preferCroppedFoodLabelReading, readLabelNumber } from "@/lib/nutritionLabel";
 
@@ -12,11 +12,19 @@ const fieldClass = "min-h-11 w-full rounded-xl border border-line bg-ink px-3 te
 const buttonClass = "ascend-pressable inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-white disabled:opacity-50";
 const photoDisclosure = "Ascend sends the label photo to its AI provider so Zoe can read it automatically.";
 const fields = [
-  { key: "calories", title: "Label calories (kcal)", maximum: 20_000 },
-  { key: "proteinG", title: "Label protein (g)", maximum: 2000 },
-  { key: "carbsG", title: "Label carbs (g)", maximum: 2000 },
-  { key: "fatG", title: "Label fat (g)", maximum: 2000 }
+  { key: "calories", title: "Calories", unit: "kcal", maximum: 20_000 },
+  { key: "proteinG", title: "Protein", unit: "g", maximum: 2000 },
+  { key: "carbsG", title: "Carbs", unit: "g", maximum: 2000 },
+  { key: "fatG", title: "Fat", unit: "g", maximum: 2000 }
 ] as const;
+const readingSources = [
+  { key: "full", title: "Full photo" },
+  { key: "cropped", title: "Zoomed photo" }
+] as const;
+type ReadingSource = typeof readingSources[number]["key"];
+type ServingConflict = Record<ReadingSource, FoodNutritionLabelReading> & {
+  selected: ReadingSource | "manual" | null;
+};
 
 export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onSave }: {
   barcode: string;
@@ -40,6 +48,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [croppedPreview, setCroppedPreview] = useState("");
+  const [servingConflict, setServingConflict] = useState<ServingConflict | null>(null);
   const [asPrepared, setAsPrepared] = useState(false);
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,6 +68,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
   }, [editing]);
 
   const reading = readerStatus === "device" || readerStatus === "zoe";
+  const awaitingServingChoice = servingConflict?.selected === null;
   const basisAmount = draft.basisUnit === "serving" ? 1 : readLabelNumber(draft.basisAmount);
   const nutrition = {
     calories: readLabelNumber(draft.calories),
@@ -66,7 +76,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
     carbsG: readLabelNumber(draft.carbsG),
     fatG: readLabelNumber(draft.fatG)
   };
-  const canSave = name.trim().length > 0 && draft.basisUnit && basisAmount >= 0.1 && basisAmount <= 2000
+  const canSave = !awaitingServingChoice && name.trim().length > 0 && draft.basisUnit && basisAmount >= 0.1 && basisAmount <= 2000
     && fields.every(({ key, maximum }) => nutrition[key] >= 0 && nutrition[key] <= maximum);
 
   function openCamera() {
@@ -87,6 +97,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
     setPhoto(null);
     setPreview("");
     setCroppedPreview("");
+    setServingConflict(null);
     setMessage("");
   }
 
@@ -96,7 +107,24 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
     if (!file || operation.current) return;
     setPhoto(file);
     setCroppedPreview("");
+    setServingConflict(null);
     void readLabel(file, "zoe");
+  }
+
+  function applyReading(result: FoodNutritionLabelReading) {
+    const display = (value: number | null) => value === null ? "" : String(value);
+    setDraft({
+      basisUnit: result.basisUnit ?? "",
+      basisAmount: display(result.basisAmount),
+      calories: display(result.calories),
+      proteinG: display(result.proteinG),
+      carbsG: display(result.carbsG),
+      fatG: display(result.fatG)
+    });
+    setAsPrepared(result.asPrepared);
+    setMessage(result.asPrepared
+      ? "These values are for the prepared food. Check the label before saving."
+      : "Check Zoe’s reading against the package and fill in anything missing.");
   }
 
   async function readLabel(file: File, reader: "zoe" | "device") {
@@ -135,6 +163,15 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
           if (request.signal.aborted) return;
           const { reading: cropped } = await readFoodNutritionLabel(croppedImageDataUrl, request.signal, { cropped: true });
           if (request.signal.aborted) return;
+          if (full.basisUnit && full.basisAmount !== null && cropped.basisUnit && cropped.basisAmount !== null
+            && (full.basisUnit !== cropped.basisUnit || full.basisAmount !== cropped.basisAmount)) {
+            setServingConflict({ full, cropped, selected: null });
+            setDraft({ ...emptyLabelDraft });
+            setAsPrepared(false);
+            setCroppedPreview(croppedImageDataUrl);
+            setMessage("");
+            return;
+          }
           if (preferCroppedFoodLabelReading(full, cropped)) {
             result = cropped;
             setCroppedPreview(croppedImageDataUrl);
@@ -149,19 +186,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
         setMessage("Zoe couldn’t identify the numbers and serving basis clearly. Try another photo or enter them below.");
         return;
       }
-      const display = (value: number | null) => value === null ? "" : String(value);
-      setDraft({
-        basisUnit: result.basisUnit,
-        basisAmount: display(result.basisAmount),
-        calories: display(result.calories),
-        proteinG: display(result.proteinG),
-        carbsG: display(result.carbsG),
-        fatG: display(result.fatG)
-      });
-      setAsPrepared(result.asPrepared);
-      setMessage(result.asPrepared
-        ? "These values are for the prepared food. Check the label before saving."
-        : "Check Zoe’s reading against the package and fill in anything missing.");
+      applyReading(result);
     } catch (error) {
       if (!request.signal.aborted) {
         offerDeviceRead = reader === "zoe";
@@ -194,6 +219,7 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
         setPhoto(null);
         setPreview("");
         setCroppedPreview("");
+        setServingConflict(null);
         onSave(result.label);
       }
     } catch {
@@ -238,11 +264,49 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
             <Image src={croppedPreview || preview} alt={croppedPreview ? "Cropped nutrition panel" : "Your nutrition label"} unoptimized width={300} height={200}
               className="max-h-48 w-auto rounded-lg object-contain" />
           ) : null}
+          {servingConflict ? (
+            <fieldset disabled={saving} className="space-y-2 rounded-xl border border-line p-3">
+              <legend className="px-1 text-sm font-semibold text-white">Which serving size matches the label?</legend>
+              <p role="status" className="text-xs leading-5 text-zinc-300">Zoe found two serving sizes. Compare them with the package.</p>
+              <div className="grid grid-cols-2 gap-2">
+                {readingSources.map(({ key, title }) => {
+                  const option = servingConflict[key];
+                  const size = option.basisUnit === "serving" ? "Per serving" : `Per ${option.basisAmount} ${option.basisUnit}`;
+                  return (
+                    <label key={key} className="flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border border-line p-2 has-[:checked]:border-lime">
+                      <input type="radio" name={`${id}-serving-choice`} className="mt-1 shrink-0 accent-lime"
+                        aria-label={`${size}, ${title}${option.asPrepared ? ", as prepared" : ""}`}
+                        aria-describedby={`${id}-${key}-nutrition`}
+                        checked={servingConflict.selected === key} onChange={() => {
+                          setServingConflict({ ...servingConflict, selected: key });
+                          applyReading(option);
+                        }} />
+                      <span className="grid min-w-0 gap-0.5 text-xs text-zinc-300">
+                        <span>{title}</span>
+                        <span className="text-sm font-semibold text-white">{size}</span>
+                        {option.asPrepared ? <span>As prepared</span> : null}
+                        <span id={`${id}-${key}-nutrition`} className="grid gap-0.5">
+                          {fields.map(({ key: field, title: nutrient, unit }) => (
+                            <span key={field}>{nutrient} {option[field] === null ? "unreadable" : `${option[field]} ${unit}`}</span>
+                          ))}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              {awaitingServingChoice ? (
+                <button type="button" className={buttonClass} onClick={() => setServingConflict({ ...servingConflict, selected: "manual" })}>
+                  Enter label numbers manually
+                </button>
+              ) : null}
+            </fieldset>
+          ) : null}
           {message ? <p role="status" className="text-sm text-zinc-300">{message}</p> : null}
           {readerStatus === "failed" && photo ? (
             <button type="button" className={buttonClass} disabled={saving} onClick={() => void readLabel(photo, "device")}>Try reading on this phone</button>
           ) : null}
-          <fieldset disabled={reading || saving} className="space-y-3">
+          <fieldset hidden={awaitingServingChoice} disabled={awaitingServingChoice || reading || saving} className="space-y-3">
             <label className="block space-y-1 text-sm text-zinc-200" htmlFor={`${id}-name`}>
               <span>Product name</span>
               <input id={`${id}-name`} className={fieldClass} maxLength={180} value={name} onChange={(event) => setName(event.target.value)} />
@@ -270,17 +334,17 @@ export function FoodNutritionLabelEditor({ barcode, productName, savedLabel, onS
               ) : null}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {fields.map(({ key, title }) => (
+              {fields.map(({ key, title, unit }) => (
                 <label key={key} className="block space-y-1 text-sm text-zinc-200" htmlFor={`${id}-${key}`}>
-                  <span>{title}</span>
+                  <span>Label {title.toLowerCase()} ({unit})</span>
                   <input id={`${id}-${key}`} className={fieldClass} inputMode="decimal" value={draft[key]}
                     onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
                 </label>
               ))}
             </div>
-            <button className="ascend-pressable min-h-11 w-full rounded-xl bg-lime font-semibold text-ink disabled:opacity-50"
-              type="submit" disabled={!canSave}>{saving ? "Saving…" : "Confirm and save label"}</button>
           </fieldset>
+          <button className="ascend-pressable min-h-11 w-full rounded-xl bg-lime font-semibold text-ink disabled:opacity-50"
+            type="submit" disabled={!canSave || reading || saving}>{saving ? "Saving…" : "Confirm and save label"}</button>
         </form>
       ) : null}
     </div>
