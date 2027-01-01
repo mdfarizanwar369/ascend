@@ -16,7 +16,7 @@ import type { WorkoutDebriefView } from "@ascend/shared";
 import { estimateWorkoutDurationMinutes, preserveTimedSwapDuration, resolveExerciseVisual, resolveV2WorkoutExerciseVisual } from "@ascend/shared";
 import { ExerciseVisualCard } from "@/components/coach/ExerciseVisualCard";
 import { Exercise3DPilotPreview } from "@/components/coach/Exercise3DPilotPreview";
-import { resolveExercise3D, resolveOwnerExercise3DVisual } from "@/lib/exercise3DPilot";
+import { getExerciseComparisonOption, resolveExercise3D, resolveOwnerExercise3DVisual } from "@/lib/exercise3DPilot";
 import {
   CoachChatMode,
   GeneratedWorkout,
@@ -231,6 +231,15 @@ function OptionButton({ imageUrl, label, onClick }: { imageUrl?: string; label: 
   );
 }
 
+function workoutCardVisual(name: string, version: GeneratedWorkout["experienceVersion"], pilot: boolean) {
+  const workoutVisual = version === 2 ? resolveV2WorkoutExerciseVisual(name) : resolveExerciseVisual(name);
+  const ownerVisual = pilot ? resolveOwnerExercise3DVisual(name) : undefined;
+  const pilotVisual = ownerVisual ? { status: "resolved" as const, exercise: ownerVisual }
+    : pilot && workoutVisual.status !== "resolved" && version !== 2 ? resolveV2WorkoutExerciseVisual(name) : workoutVisual;
+  const exercise3D = pilot && pilotVisual.status === "resolved" ? resolveExercise3D(name, pilotVisual.exercise.id) : undefined;
+  return { visual: exercise3D ? pilotVisual : workoutVisual, exercise3D, ownerVisual };
+}
+
 function WorkoutPlannerCard({
   answers,
   checkedExercises,
@@ -248,6 +257,7 @@ function WorkoutPlannerCard({
   exerciseVisualsEnabled,
   exercise3DPilotEnabled,
   comparisonEnabled,
+  returnExerciseIndex,
   workoutEngineV2Enabled,
   allowRegenerate = true,
   isDismissing,
@@ -272,6 +282,7 @@ function WorkoutPlannerCard({
   exerciseVisualsEnabled: boolean;
   exercise3DPilotEnabled: boolean;
   comparisonEnabled: boolean;
+  returnExerciseIndex?: number;
   workoutEngineV2Enabled: boolean;
   allowRegenerate?: boolean;
   isDismissing: boolean;
@@ -283,7 +294,10 @@ function WorkoutPlannerCard({
   const ios = useIosApp();
   const nextStep = !answers.location ? "location" : !answers.timeAvailable ? "time" : !answers.goal ? "goal" : !answers.equipment ? "equipment" : "done";
   const equipmentOptions = answers.location ? (workoutEngineV2Enabled ? equipmentByLocationV2 : equipmentByLocation)[answers.location] : [];
-  const [expandedExerciseIndex, setExpandedExerciseIndex] = useState<number | null>(0);
+  const [expandedExerciseIndex, setExpandedExerciseIndex] = useState<number | null>(returnExerciseIndex ?? 0);
+  useEffect(() => {
+    if (returnExerciseIndex !== undefined) setExpandedExerciseIndex(returnExerciseIndex);
+  }, [returnExerciseIndex]);
   const [confirmDismiss, setConfirmDismiss] = useState(false);
   useEffect(() => { if (!showExistingChoice || workoutSaved) setConfirmDismiss(false); }, [showExistingChoice, workoutSaved]);
   const completionPercent = workout?.exercises.length ? Math.round((checkedExercises.size / workout.exercises.length) * 100) : 0;
@@ -429,16 +443,7 @@ function WorkoutPlannerCard({
             {workout.exercises.map((exercise, index) => {
               const complete = checkedExercises.has(index);
               const expanded = expandedExerciseIndex === index;
-              const workoutVisual = workout.experienceVersion === 2
-                ? resolveV2WorkoutExerciseVisual(exercise.name)
-                : resolveExerciseVisual(exercise.name);
-              const ownerVisual = exercise3DPilotEnabled ? resolveOwnerExercise3DVisual(exercise.name) : undefined;
-              const existingPilotVisual = exercise3DPilotEnabled && workoutVisual.status !== "resolved" && workout.experienceVersion !== 2
-                ? resolveV2WorkoutExerciseVisual(exercise.name)
-                : workoutVisual;
-              const pilotVisual = ownerVisual ? { status: "resolved" as const, exercise: ownerVisual } : existingPilotVisual;
-              const exercise3D = exercise3DPilotEnabled && pilotVisual.status === "resolved" ? resolveExercise3D(exercise.name, pilotVisual.exercise.id) : undefined;
-              const visual = exercise3D ? pilotVisual : workoutVisual;
+              const { visual, ownerVisual, exercise3D } = workoutCardVisual(exercise.name, workout.experienceVersion, exercise3DPilotEnabled);
               const showVisual = exerciseVisualsEnabled || workout.experienceVersion === 2 || Boolean(exercise3D);
               const reportVisual = exerciseVisualsEnabled && !ownerVisual;
               const hasValidSwap = exercise.alternatives?.some(candidate => !workout.exercises.some((other, otherIndex) =>
@@ -490,7 +495,8 @@ function WorkoutPlannerCard({
                     <div className={exercise3D ? "sm:ml-[52px]" : "ml-[52px]"}>
                       <ExerciseVisualCard key={visual.exercise.id} exercise={visual.exercise}
                         variationOf={workout.experienceVersion === 2 && !ownerVisual ? exercise.name : undefined}
-                        reportingEnabled={reportVisual} exercise3D={exercise3D} comparisonEnabled={comparisonEnabled} />
+                        reportingEnabled={reportVisual} exercise3D={exercise3D} comparisonEnabled={comparisonEnabled}
+                        comparisonSource={index} restoreFocus={returnExerciseIndex === index} />
                     </div>
                   ) : null}
                   {workout.beginnerProgramme?.adaptive?.targets.filter(target => target.exercise === exercise.name).map(target => (
@@ -610,7 +616,7 @@ function WorkoutPlannerCard({
   );
 }
 
-export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean }) {
+export function CoachHubClient({ openWorkout = false, compareExercise, compareStep }: { openWorkout?: boolean; compareExercise?: string; compareStep?: number }) {
   const freeEdition = useIosFreeEdition();
   const iosApp = useIosApp();
   const [nativePaid, setNativePaid] = useState(false);
@@ -712,6 +718,11 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   const canSaveWorkout = allExercisesCompleted || (workout?.experienceVersion === 2 && completedCount > 0);
   const exercise3DPilotEnabled = exerciseLibraryEnabled || verifiedExercise3DOwnerUid !== null && verifiedExercise3DOwnerUid === workoutDraftOwnerUid;
   const comparisonEnabled = verifiedComparisonOwnerUid !== null && verifiedComparisonOwnerUid === workoutDraftOwnerUid;
+  const returnExercise = comparisonEnabled ? getExerciseComparisonOption(compareExercise)?.id : undefined;
+  const returnMove = compareStep === undefined ? undefined : workout?.exercises[compareStep];
+  const returnExerciseIndex = returnExercise && returnMove && workout && plannerOpen &&
+    workoutCardVisual(returnMove.name, workout.experienceVersion, exercise3DPilotEnabled).exercise3D === returnExercise ? compareStep : undefined;
+  const returnLibraryExercise = returnExerciseIndex === undefined ? returnExercise : undefined;
 
   useEffect(() => {
     if (!workoutDraftOwnerUid) return;
@@ -1374,8 +1385,8 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         </section>
 
         <div className="space-y-3 py-4">
-          {exercise3DPilotEnabled ? <Exercise3DPilotPreview ownerPreview={!exerciseLibraryEnabled}
-            comparisonEnabled={comparisonEnabled} /> : null}
+          {exercise3DPilotEnabled ? <Exercise3DPilotPreview key={returnLibraryExercise ?? "library"} ownerPreview={!exerciseLibraryEnabled}
+            comparisonEnabled={comparisonEnabled} returnExercise={returnLibraryExercise} /> : null}
           {adaptiveProgrammeAvailable && (!programme || programme.status === "ended") ? (
             <AdaptiveProgrammeSetupForm ownerPilot={exercise3DPilotEnabled} busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
           ) : null}
@@ -1472,6 +1483,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
               exerciseVisualsEnabled={exerciseVisualsEnabled}
               exercise3DPilotEnabled={exercise3DPilotEnabled}
               comparisonEnabled={comparisonEnabled}
+              returnExerciseIndex={returnExerciseIndex}
               workoutEngineV2Enabled={workoutEngineV2Enabled}
               allowRegenerate={!iosFree && !workout?.beginnerProgramme}
               reuseSetup={reuseProgrammeSetup}

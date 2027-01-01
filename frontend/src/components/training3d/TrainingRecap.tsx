@@ -16,8 +16,14 @@ const emptyCoverage = summarizeTrainingCoverage(noSessions);
 type Coverage = ReturnType<typeof summarizeTrainingCoverage>;
 type Preview = Coverage & { workouts: number; truncated: boolean };
 
+function trainedSide(counts: Coverage["muscles"]) {
+  const balance = trainingMuscles.reduce((total, group) => total + (group.view === "back" ? counts[group.id] : -counts[group.id]), 0);
+  return balance > 0 ? "back" : "front";
+}
+
 export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { week: TrainingWeek3D | null; preview?: Preview; coaching?: boolean }) {
-  const [selectedDay, setSelectedDay] = useState<string | null>(week?.selectedDay ?? null);
+  const savedWorkout = week?.selectedWorkout;
+  const [selection, setSelection] = useState(savedWorkout ? "workout" : week?.selectedDay ?? "week");
   const [muscle, setMuscle] = useState<TrainingMuscle | null>(null);
   const [angleOverride, setAngle] = useState<"front" | "back" | null>(null);
 
@@ -35,17 +41,17 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
       const day = shiftTrainingDay(week.weekStart, index);
       const sessions = groups.get(day) ?? noSessions;
       const coverage = sessions.length ? summarizeTrainingCoverage(sessions) : emptyCoverage;
-      const frontSets = trainingMuscles.reduce((sum, group) => sum + (group.view === "front" ? coverage.muscles[group.id] : 0), 0);
-      const backSets = trainingMuscles.reduce((sum, group) => sum + (group.view === "back" ? coverage.muscles[group.id] : 0), 0);
-      const view = backSets > frontSets ? "back" : "front";
-      return { day, label, view, sessions, coverage } as const;
+      return { day, label, view: trainedSide(coverage.muscles), sessions, coverage } as const;
     });
   }, [week]);
 
-  const selected = timeline.find(({ day }) => day === selectedDay);
-  const angle = angleOverride ?? selected?.view ?? "front";
-  const sessions = selected?.sessions ?? allSessions;
-  const { muscles: counts, sets, unmappedSets, uncountedExercises } = selected?.coverage ?? (week ? recap : preview ?? emptyCoverage);
+  const selected = timeline.find(({ day }) => day === selection);
+  const workout = selection === "workout" ? savedWorkout : undefined;
+  const savedWorkoutCoverage = useMemo(() => savedWorkout ? summarizeTrainingCoverage([savedWorkout]) : emptyCoverage, [savedWorkout]);
+  const coverage = workout ? savedWorkoutCoverage : selected?.coverage ?? (week ? recap : preview ?? emptyCoverage);
+  const { muscles: counts, sets, unmappedSets, uncountedExercises } = coverage;
+  const sessions = workout ? [workout] : selected?.sessions ?? allSessions;
+  const angle = angleOverride ?? selected?.view ?? (workout ? trainedSide(counts) : "front");
   const workouts = week ? sessions.length : preview?.workouts ?? 0;
   const ranked = [...trainingMuscles].sort((left, right) => counts[right.id] - counts[left.id]);
   const highest = Math.max(1, ...Object.values(counts));
@@ -55,13 +61,13 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
     { label: sets === 1 ? "Logged set" : "Logged sets", value: sets },
     { label: "Muscle groups", value: ranked.filter(({ id }) => counts[id] > 0).length },
   ];
-  const sessionTitle = selected
+  const sessionTitle = workout?.title ?? (selected
     ? selected.sessions.length === 1 ? selected.sessions[0].title : trainingDayLabel(selected.day)
-    : null;
+    : null);
 
-  function selectDay(day: typeof selected) {
-    setSelectedDay(day?.day ?? null);
-    setAngle(day?.view ?? "front");
+  function selectPeriod(period: string) {
+    setSelection(period);
+    setAngle(null);
     setMuscle(null);
   }
 
@@ -98,31 +104,38 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
   return (
     <div className="grid min-w-0 gap-3 text-[#eff7f3]">
       {week ? (
-        <div role="group" aria-label="Workout day" className="min-w-0 overflow-x-auto rounded-xl border border-[#2c3737] bg-[#111718] p-1">
-          <div className="grid min-w-[22rem] grid-cols-8">
-            <button type="button" aria-pressed={!selected} onClick={() => selectDay(undefined)}
-              className={`${periodButton} ${!selected ? "border-[#83f5bb] bg-[#17372b] text-[#b7ffdb]" : "border-transparent text-[#bbcbc6] hover:border-[#476557]"}`}>
-              Week
-            </button>
-            {timeline.map(day => {
-              const active = selected?.day === day.day;
-              const logged = day.sessions.length > 0;
-              return (
-                <button key={day.day} type="button" aria-label={`${day.label}, ${trainingDayLabel(day.day)}${logged ? ", workouts logged" : ""}`}
-                  aria-pressed={active} onClick={() => selectDay(day)}
-                  className={`${periodButton} pb-1 pt-0.5 ${active ? "border-[#83f5bb] bg-[#17372b] text-[#b7ffdb]" : "border-transparent text-[#bbcbc6] hover:border-[#476557]"}`}>
-                  {!coaching ? day.label : null}
-                  <span className={`flex w-full justify-center ${logged ? "" : "opacity-60"}`}>
-                    <TrainingCoverageAtlas counts={day.coverage.muscles} view={day.view} mini />
-                  </span>
-                  {coaching ? day.label : null}
-                </button>
-              );
-            })}
+        <div role="group" aria-label="Workout day" className="flex min-w-0 items-stretch gap-1.5 rounded-xl border border-[#2c3737] bg-[#111718] p-1">
+          {savedWorkout ? <button type="button" aria-pressed={Boolean(workout)} onClick={() => selectPeriod("workout")}
+            className={`${periodButton} w-20 shrink-0 px-2 ${workout ? "border-[#83f5bb] bg-[#17372b] text-[#b7ffdb]" : "border-transparent text-[#bbcbc6] hover:border-[#476557]"}`}>
+            Saved workout
+          </button> : null}
+          <button type="button" aria-pressed={selection === "week"} onClick={() => selectPeriod("week")}
+            className={`${periodButton} w-11 shrink-0 ${selection === "week" ? "border-[#83f5bb] bg-[#17372b] text-[#b7ffdb]" : "border-transparent text-[#bbcbc6] hover:border-[#476557]"}`}>
+            Week
+          </button>
+          <div className="min-w-0 flex-1 overflow-x-auto">
+            <div className="grid min-w-[19.25rem] grid-cols-7">
+              {timeline.map(day => {
+                const active = selected?.day === day.day;
+                const logged = day.sessions.length > 0;
+                return (
+                  <button key={day.day} type="button" aria-label={`${day.label}, ${trainingDayLabel(day.day)}${logged ? ", workouts logged" : ""}`}
+                    aria-pressed={active} onClick={() => selectPeriod(day.day)}
+                    className={`${periodButton} pb-1 pt-0.5 ${active ? "border-[#83f5bb] bg-[#17372b] text-[#b7ffdb]" : "border-transparent text-[#bbcbc6] hover:border-[#476557]"}`}>
+                    {!coaching ? day.label : null}
+                    <span className={`flex w-full justify-center ${logged ? "" : "opacity-60"}`}>
+                      <TrainingCoverageAtlas counts={day.coverage.muscles} view={day.view} mini />
+                    </span>
+                    {coaching ? day.label : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       ) : null}
 
+      {workout ? <p className="text-sm font-semibold text-[#d6e7df]">{workout.title} · {trainingDayLabel(workout.day)}</p> : null}
       <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1.13fr)_minmax(0,0.87fr)]">
         <TrainingCoverage3D counts={counts} muscle={muscle} angle={angle} onAngleChange={setAngle}
           coaching={coaching} periodTitle={sessionTitle}

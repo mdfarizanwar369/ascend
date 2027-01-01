@@ -14,17 +14,32 @@ type Props = {
   reportingEnabled?: boolean;
   exercise3D?: Exercise3DId;
   comparisonEnabled?: boolean;
+  comparisonSource?: "library" | number;
+  restoreFocus?: boolean;
 };
 
-export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = true, exercise3D, comparisonEnabled = false }: Props) {
+export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = true, exercise3D, comparisonEnabled = false, comparisonSource, restoreFocus = false }: Props) {
   const [failed, setFailed] = useState(false);
   const [reported, setReported] = useState(false);
   const [state3D, setState3D] = useState<Exercise3DState>("closed");
   const failureReported = useRef(false);
   const watchButton = useRef<HTMLButtonElement>(null);
+  const compareLink = useRef<HTMLAnchorElement>(null);
   const show3D = Boolean(exercise3D) && state3D === "ready";
   const loading3D = Boolean(exercise3D) && state3D === "loading";
   const demoSource = exercise3D?.startsWith("ascend-v1-") ? "Ascend" : "TalktoFit";
+  const comparisonQuery = new URLSearchParams({ view: "compare", exercise: exercise3D ?? "" });
+  if (comparisonSource === "library") comparisonQuery.set("from", "library");
+  if (typeof comparisonSource === "number") {
+    comparisonQuery.set("from", "workout");
+    comparisonQuery.set("step", String(comparisonSource));
+  }
+
+  useEffect(() => {
+    if (!restoreFocus || !compareLink.current) return;
+    compareLink.current.focus({ preventScroll: true });
+    compareLink.current.scrollIntoView({ block: "center" });
+  }, [restoreFocus]);
 
   useEffect(() => {
     if (!exercise3D || !watchButton.current || typeof IntersectionObserver === "undefined") return;
@@ -71,7 +86,7 @@ export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = t
         <button ref={watchButton} type="button" className="min-h-11 rounded-lg border border-line px-3 text-xs font-semibold text-zinc-100" onClick={() => setState3D(show3D || loading3D ? "closed" : "loading")}>
           {show3D ? "Show illustrations" : loading3D ? "Cancel 3D" : state3D === "unavailable" ? "Retry 3D" : "Watch in 3D"}
         </button>
-        {comparisonEnabled ? <Link href={`/training-3d?view=compare&exercise=${encodeURIComponent(exercise3D)}`} prefetch={false}
+        {comparisonEnabled ? <Link ref={compareLink} href={`/training-3d?${comparisonQuery}`} prefetch={false}
           className="ml-2 inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-xs font-semibold text-lime">
           Compare with Zoe
         </Link> : null}

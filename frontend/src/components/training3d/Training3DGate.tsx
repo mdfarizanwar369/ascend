@@ -13,8 +13,9 @@ const ExerciseComparison = dynamic(() => import("./ExerciseComparison").then(mod
 type View = "week" | "compare";
 type Access = { uid: string; flags: Training3DAccess } | "pending" | "unavailable";
 
-export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrigin, emptyPreview = false }: {
+export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrigin, emptyPreview = false, compareOrigin, compareStep, fromOwner = false }: {
   view: View; initialExerciseId?: string; workoutId?: string; workoutOrigin?: "coach" | "log"; emptyPreview?: boolean;
+  compareOrigin?: "workout" | "library"; compareStep?: number; fromOwner?: boolean;
 }) {
   const [access, setAccess] = useState<Access>("pending");
   useEffect(() => {
@@ -64,12 +65,18 @@ export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrig
   const enabled = typeof access === "object" && (view === "week" ? access.flags.week : access.flags.squat);
   const fromCoach = view === "compare" || Boolean(workoutId && workoutOrigin === "coach");
   const fromLog = view === "week" && Boolean(workoutId && workoutOrigin === "log");
+  const returnToExercise = view === "compare" && compareOrigin && initialExerciseId;
+  const returnQuery = new URLSearchParams(returnToExercise ? { compareExercise: returnToExercise } : {});
+  if (returnToExercise && compareOrigin === "workout" && compareStep !== undefined) returnQuery.set("compareStep", String(compareStep));
+  const backHref = fromOwner ? "/admin" : returnToExercise ? `/coach?${returnQuery}` : fromCoach ? "/coach" : fromLog ? "/burn-log?mode=detailed" : "/journey";
+  const backLabel = fromOwner ? "Owner workspace" : returnToExercise ? compareOrigin === "library" ? "Exercise library" : "Exercise details"
+    : fromCoach ? "Coach Zoe" : fromLog ? "Workout log" : "Journey";
   return (
     <main className={`min-h-screen px-4 pb-10 text-white ${enabled && view === "week" ? "bg-[#101516] pt-2" : "ascend-page pt-5"}`}>
       <div className="mx-auto max-w-4xl">
         <div className="flex items-center justify-between gap-3">
-          <Link className="inline-flex min-h-11 items-center text-sm text-zinc-300" href={fromCoach ? "/coach" : fromLog ? "/burn-log?mode=detailed" : "/journey"}>
-            ← {fromCoach ? "Coach Zoe" : fromLog ? "Workout log" : "Journey"}
+          <Link className="inline-flex min-h-11 items-center text-sm text-zinc-300" href={backHref}>
+            ← {backLabel}
           </Link>
           {enabled && typeof access === "object" && view === "week" && access.flags.squat ? (
             <Link prefetch={false} href="/training-3d?view=compare" className="inline-flex min-h-11 items-center text-sm text-[#a5efc5]">Compare with Zoe</Link>

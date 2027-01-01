@@ -72,7 +72,7 @@ export function TrainingWeek({ workoutId, emptyPreview = false }: { workoutId?: 
           {request.workoutId ? <button type="button" onClick={() => load({})} className="ml-3 min-h-11 text-sm text-[#a5efc5]">View current week</button> : null}
         </div>
       ) : null}
-      {week && !loading && !failed && week.sessions.length === 0 ? (
+      {week && !loading && !failed && week.sessions.length === 0 && !week.selectedWorkout ? (
         <div className="rounded-xl border border-[#344343] bg-[#161d1e] p-4">
           {emptyPreview ? <p className="mb-2 text-xs font-medium text-[#a5efc5]">Empty-week preview</p> : null}
           <h2 className="font-semibold">No workouts logged this week</h2>
@@ -84,7 +84,7 @@ export function TrainingWeek({ workoutId, emptyPreview = false }: { workoutId?: 
           </div>
         </div>
       ) : null}
-      {week ? <div hidden={loading || failed}><TrainingRecap key={week.weekStart} week={week} /></div> : null}
+      {week ? <div hidden={loading || failed}><TrainingRecap key={`${week.weekStart}:${week.selectedWorkout?.id ?? "week"}`} week={week} /></div> : null}
     </section>
   );
 }

@@ -1076,7 +1076,6 @@ export function JourneyClient() {
               </span>
               <span aria-hidden="true" className="text-[#a5efc5]">→</span>
             </Link>
-            <Link href="/training-3d?preview=empty" prefetch={false} className="inline-flex min-h-11 items-center px-1 text-sm text-zinc-400">Preview empty week</Link>
           </div>
         ) : null}
 

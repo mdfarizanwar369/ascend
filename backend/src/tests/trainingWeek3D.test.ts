@@ -80,12 +80,17 @@ describe("training recap", () => {
     }
   });
 
-  it("selects the saved workout's reporting day and never looks up another user's workout", async () => {
-    const workout = row("saved", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 3 }] });
+  it("selects the exact saved workout alongside the rest of its week and never looks up another user's workout", async () => {
+    const workout = row("saved", { source: "ai_workout_capture", workoutTitle: "Push workout", exercises: [{ name: "Push-Up", completedSets: 3 }] });
+    const other = row("other", { source: "ai_workout_capture", exercises: [{ name: "Bodyweight Squat", completedSets: 5 }] });
     const now = new Date("2026-12-28T17:05:00Z");
     query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur" }] })
-      .mockResolvedValueOnce({ rows: [workout] }).mockResolvedValueOnce({ rows: [workout] });
-    expect(await getTrainingWeek3D("owner-id", undefined, now, "saved")).toMatchObject({ weekStart: today, selectedDay: today });
+      .mockResolvedValueOnce({ rows: [workout] }).mockResolvedValueOnce({ rows: [other, workout] });
+    const detail = await getTrainingWeek3D("owner-id", undefined, now, "saved");
+    expect(detail).toMatchObject({ weekStart: today, selectedDay: today,
+      selectedWorkout: { id: "saved", title: "Push workout", exercises: [{ name: "Push-Up", sets: 3 }] },
+    });
+    expect(detail?.sessions.map(session => session.id)).toEqual(["other", "saved"]);
     expect(query.mock.calls[1][0]).toContain("where user_id = $1 and id = $2");
     expect(query.mock.calls[1][1]).toEqual(["owner-id", "saved", "Asia/Kuala_Lumpur", now.toISOString()]);
     query.mockReset();

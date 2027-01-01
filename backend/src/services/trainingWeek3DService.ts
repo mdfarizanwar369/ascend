@@ -101,13 +101,13 @@ export function summarizeTrainingSessions(rows: TrainingWorkoutRow[]): TrainingW
   return sessions;
 }
 
-function workoutHasMappedSets(workout: TrainingWorkoutRow) {
+function savedWorkoutFor3D(workout: TrainingWorkoutRow) {
   const session = summarizeTrainingSessions([workout])[0];
-  return session?.exercises.some(exercise => exercise.sets !== null && exercise.muscles.length > 0) ?? false;
+  return session?.exercises.some(exercise => exercise.sets !== null && exercise.muscles.length > 0) ? session : undefined;
 }
 
 export function getTraining3DWorkoutId(isPlatformOwner: boolean, workout: { id: string; metadata: Record<string, unknown> }) {
-  return training3DAccess(isPlatformOwner).week && workoutHasMappedSets({ ...workout, day: "" }) ? workout.id : undefined;
+  return training3DAccess(isPlatformOwner).week && savedWorkoutFor3D({ ...workout, day: "" }) ? workout.id : undefined;
 }
 
 export async function getTrainingWeek3D(userId: string, requestedWeek?: string, now = new Date(), workoutId?: string): Promise<TrainingWeek3D | null> {
@@ -128,11 +128,12 @@ export async function getTrainingWeek3D(userId: string, requestedWeek?: string, 
        where user_id = $1 and id = $2 and event_name = 'burn_log' and created_at <= $4`,
       [userId, workoutId, timezone, now.toISOString()]
     );
-    if (!workout || !workoutHasMappedSets(workout)) return null;
+    const selectedWorkout = workout && savedWorkoutFor3D(workout);
+    if (!selectedWorkout) return null;
     const period = getTrainingWeekPeriod(timezone, mondayOf(workout.day), now);
     if (!period) return null;
     const week = await readTrainingWeekSessions(userId, timezone, period);
-    return { ...week, selectedDay: workout.day };
+    return { ...week, selectedDay: selectedWorkout.day, selectedWorkout };
   }
   const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
   if (!period) return null;
