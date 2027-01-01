@@ -12,16 +12,20 @@ afterEach(() => query.mockReset());
 
 describe("owner 3D access", () => {
   it("requires the platform owner even with both rollout switches on", () => {
-    const previous = [env.TRAINING_WEEK_3D_OWNER_PILOT, env.SQUAT_COMPARISON_OWNER_PILOT] as const;
+    const previous = [env.TRAINING_WEEK_3D_OWNER_PILOT, env.SQUAT_COMPARISON_OWNER_PILOT, env.TRAINING_POSE_REPLAY_OWNER_PILOT] as const;
     try {
       env.TRAINING_WEEK_3D_OWNER_PILOT = true;
       env.SQUAT_COMPARISON_OWNER_PILOT = true;
-      expect(training3DAccess(false)).toEqual({ week: false, squat: false });
-      expect(training3DAccess(true)).toEqual({ week: true, squat: true });
+      env.TRAINING_POSE_REPLAY_OWNER_PILOT = true;
+      expect(training3DAccess(false)).toEqual({ week: false, squat: false, replay: false });
+      expect(training3DAccess(true)).toEqual({ week: true, squat: true, replay: true });
       env.SQUAT_COMPARISON_OWNER_PILOT = false;
-      expect(training3DAccess(true)).toEqual({ week: true, squat: false });
+      expect(training3DAccess(true)).toEqual({ week: true, squat: false, replay: false });
+      env.SQUAT_COMPARISON_OWNER_PILOT = true;
+      env.TRAINING_POSE_REPLAY_OWNER_PILOT = false;
+      expect(training3DAccess(true)).toEqual({ week: true, squat: true, replay: false });
     } finally {
-      [env.TRAINING_WEEK_3D_OWNER_PILOT, env.SQUAT_COMPARISON_OWNER_PILOT] = previous;
+      [env.TRAINING_WEEK_3D_OWNER_PILOT, env.SQUAT_COMPARISON_OWNER_PILOT, env.TRAINING_POSE_REPLAY_OWNER_PILOT] = previous;
     }
   });
 });

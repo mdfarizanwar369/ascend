@@ -82,6 +82,29 @@ const nextConfig = {
         headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'" }]
       },
       {
+        source: "/pose-replay/v1/worker.js",
+        headers: [
+          { key: "Content-Security-Policy", value: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'" },
+          { key: "Cache-Control", value: "public, max-age=300, must-revalidate" }
+        ]
+      },
+      {
+        source: "/pose-replay/v1/compatibility.html",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'" },
+          { key: "Cache-Control", value: "private, no-store" }
+        ]
+      },
+      {
+        source: "/pose-replay/v1/wasm/:file",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }]
+      },
+      {
+        source: "/pose-replay/v1/pose_landmarker_full.task",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }]
+      },
+      {
         source: "/__/auth/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },

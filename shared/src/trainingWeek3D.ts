@@ -12,7 +12,7 @@ export const trainingMuscles = [
 ] as const;
 
 export type TrainingMuscle = typeof trainingMuscles[number]["id"];
-export type Training3DAccess = { week: boolean; squat: boolean };
+export type Training3DAccess = { week: boolean; squat: boolean; replay?: boolean };
 export type TrainingWeek3D = {
   weekStart: string;
   currentWeekStart: string;
