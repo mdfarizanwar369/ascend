@@ -5,8 +5,8 @@ import { exercise3DPilotVisuals, resolveExercise3D } from "@/lib/exercise3DPilot
 import type { Exercise3DId } from "@/lib/exercise3DAssets";
 import { ExerciseVisualCard } from "./ExerciseVisualCard";
 
-export function Exercise3DPilotPreview({ ownerPreview = true, comparisonEnabled = false, returnExercise }: {
-  ownerPreview?: boolean; comparisonEnabled?: boolean; returnExercise?: Exercise3DId;
+export function Exercise3DPilotPreview({ comparisonEnabled = false, returnExercise }: {
+  comparisonEnabled?: boolean; returnExercise?: Exercise3DId;
 }) {
   const [restoredExercise] = useState(() => returnExercise ? exercise3DPilotVisuals.find(visual =>
     [visual.canonicalName, ...visual.aliases].some(name => resolveExercise3D(name, visual.id) === returnExercise)) : undefined);
@@ -18,9 +18,9 @@ export function Exercise3DPilotPreview({ ownerPreview = true, comparisonEnabled 
   const exercise = matches.find(visual => visual.id === selected);
 
   return (
-    <section aria-label={ownerPreview ? "3D exercise pilot" : "Exercise library"} className="rounded-2xl border border-line bg-surface p-3">
+    <section aria-label="Exercise library" className="rounded-2xl border border-line bg-surface p-3">
       <button type="button" aria-expanded={open} className="min-h-11 w-full text-left text-sm font-semibold text-zinc-100" onClick={() => setOpen(!open)}>
-        {ownerPreview ? "Test 3D exercises" : "Exercise library"}
+        Exercise library
       </button>
       {open ? <>
         <label className="block text-xs text-zinc-300">

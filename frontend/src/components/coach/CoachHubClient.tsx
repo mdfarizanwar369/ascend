@@ -1385,7 +1385,7 @@ export function CoachHubClient({ openWorkout = false, compareExercise, compareSt
         </section>
 
         <div className="space-y-3 py-4">
-          {exercise3DPilotEnabled ? <Exercise3DPilotPreview key={returnLibraryExercise ?? "library"} ownerPreview={!exerciseLibraryEnabled}
+          {exercise3DPilotEnabled ? <Exercise3DPilotPreview key={returnLibraryExercise ?? "library"}
             comparisonEnabled={comparisonEnabled} returnExercise={returnLibraryExercise} /> : null}
           {adaptiveProgrammeAvailable && (!programme || programme.status === "ended") ? (
             <AdaptiveProgrammeSetupForm ownerPilot={exercise3DPilotEnabled} busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
