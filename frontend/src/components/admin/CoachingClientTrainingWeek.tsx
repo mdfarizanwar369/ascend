@@ -5,28 +5,13 @@ import { ArrowLeft, Box, ChevronLeft, ChevronRight, Search } from "lucide-react"
 import { trainingMuscles, type CoachingClientTrainingWeek, type TrainingMuscle } from "@ascend/shared";
 import { getCoachingClientTrainingWeek } from "@/lib/ascendApi";
 import { TrainingCoverage3D } from "@/components/training3d/TrainingCoverage3D";
+import { TrainingCoverageAtlas } from "@/components/training3d/TrainingCoverageAtlas";
 import { shiftTrainingDay, trainingDayLabel } from "@/components/training3d/trainingWeekDates";
 
 type Client = CoachingClientTrainingWeek["clients"][number];
 type WeekRequest = { weekStart?: string; page: number; search: string };
 const control = "ascend-pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-line px-3 text-sm font-semibold text-white disabled:opacity-40";
 const stageBackground = "bg-[radial-gradient(ellipse_at_50%_44%,#1b4c42_0%,#102c2a_43%,#0b171d_83%)]";
-// Two views per row, with the neutral pose first. Rendered from the bundled TalkToFit rig
-// under the notices in public/exercise-visuals/talktofit-v2.2.4.
-const atlasMuscles = ["quads", "glutes", "hamstrings", "calves", "back", "chest", "shoulders", "biceps", "triceps", "core"] as const;
-const atlasStyle = { backgroundImage: "url('/training-coverage/client-muscle-atlas-v1.webp')", backgroundSize: "100% 1100%" };
-
-function ClientMuscleMap({ counts }: { counts: Client["muscles"] }) {
-  return (
-    <span aria-hidden="true" className="relative block aspect-[330/246] w-full max-w-60">
-      <span className="absolute inset-0" style={atlasStyle} />
-      {atlasMuscles.map((id, index) => counts[id] > 0 ? (
-        <span key={id} className="absolute inset-0"
-          style={{ ...atlasStyle, backgroundPositionY: `${(index + 1) * 10}%`, opacity: Math.min(1, .42 + counts[id] * .09) }} />
-      ) : null)}
-    </span>
-  );
-}
 
 function ClientCard({ client, onOpen }: { client: Client; onOpen: () => void }) {
   const strongest = trainingMuscles.filter(({ id }) => client.muscles[id] > 0)
@@ -38,7 +23,7 @@ function ClientCard({ client, onOpen }: { client: Client; onOpen: () => void }) 
       <span className={`relative flex min-h-32 w-full items-end justify-center px-1 pt-4 sm:min-h-40 ${stageBackground}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(164,255,207,.07)_1px,transparent_1px),linear-gradient(90deg,rgba(164,255,207,.07)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:linear-gradient(transparent,#000_60%,transparent)]" />
         <Box aria-hidden="true" size={16} className="absolute right-2.5 top-2.5 text-[#b3f4d1]" />
-        <ClientMuscleMap counts={client.muscles} />
+        <TrainingCoverageAtlas counts={client.muscles} />
       </span>
       <span className="flex w-full flex-1 flex-col border-t border-[#24423b] px-2.5 pb-3 pt-2.5 sm:px-3.5">
         <span className="min-w-0 break-words text-sm font-semibold leading-tight text-[#ecfff7]">{client.name}</span>
