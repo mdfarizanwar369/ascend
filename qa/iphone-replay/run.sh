@@ -3,7 +3,9 @@ set -euo pipefail
 QA="$RUNNER_TEMP/iphone-qa"
 events="$QA/replay-events.json"
 xcrun simctl status_bar "$QA_UDID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState discharging --batteryLevel 100 || true
-xcrun simctl launch --stdout="$QA/native-stdout.log" --stderr="$QA/native-stderr.log" "$QA_UDID" fit.getascend.app
+launch=$(xcrun simctl launch --stdout="$QA/native-stdout.log" --stderr="$QA/native-stderr.log" "$QA_UDID" fit.getascend.app)
+printf '%s\n' "$launch"
+app_pid=${launch##*: }
 show_diagnostics() {
   for item in "$QA/native-stdout.log" "$QA/native-stderr.log"; do
     if [ -f "$item" ]; then tail -n 35 "$item"; fi
@@ -34,7 +36,7 @@ NODE
     fi
   fi
   if [ "$iteration" -eq 45 ] && [ ! -f "$events" ]; then
-    if ! xcrun simctl spawn "$QA_UDID" launchctl list | grep -F 'application.fit.getascend.app'; then
+    if ! kill -0 "$app_pid" 2>/dev/null; then
       show_diagnostics
       exit 1
     fi
