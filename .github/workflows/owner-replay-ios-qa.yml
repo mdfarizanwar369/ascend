@@ -43,10 +43,18 @@ jobs:
           run-id: 53096517653
           name: Ascend-iOS-simulator
           path: ${{ runner.temp }}/ios-artifact
-      - name: Boot iPhone and install the Ascend release simulator app
-        run: bash qa/iphone-replay/simulator.sh
-      - name: Start isolated Ascend with synthetic accounts and licensed test clips
-        run: bash qa/iphone-replay/stage.sh
+      - name: Prepare the installed simulator app and isolated Ascend server
+        run: |
+          bash qa/iphone-replay/simulator.sh &
+          simulator=$!
+          bash qa/iphone-replay/stage.sh &
+          stage=$!
+          simulator_status=0
+          stage_status=0
+          wait "$simulator" || simulator_status=$?
+          wait "$stage" || stage_status=$?
+          test "$simulator_status" -eq 0
+          test "$stage_status" -eq 0
       - name: Run replay and authorization tests in the installed app
         run: bash qa/iphone-replay/run.sh
       - uses: actions/upload-artifact@v4

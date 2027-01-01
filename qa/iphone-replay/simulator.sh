@@ -34,5 +34,23 @@ NODE
 /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' "$APP/Info.plist" || true
 /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$APP/Info.plist"
 codesign --force --sign - "$APP"
-xcrun simctl bootstatus "$UDID" -b
-xcrun simctl install "$UDID" "$APP"
+python3 - "$UDID" "$APP" <<'PY'
+import subprocess
+import sys
+import time
+
+device, app = sys.argv[1:]
+for attempt in range(1, 31):
+    try:
+        result = subprocess.run(["xcrun", "simctl", "install", device, app], timeout=20, capture_output=True, text=True)
+        if result.returncode == 0:
+            print("Installed the Ascend app in the iPhone simulator", flush=True)
+            break
+        if attempt == 1 or attempt % 5 == 0:
+            print(f"Simulator install attempt {attempt}\n{result.stderr.strip()}", flush=True)
+    except subprocess.TimeoutExpired:
+        print(f"Simulator install attempt {attempt} timed out", flush=True)
+    time.sleep(5)
+else:
+    sys.exit("Simulator never became ready for app installation")
+PY

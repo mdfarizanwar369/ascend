@@ -2,11 +2,17 @@
 set -euo pipefail
 QA="$RUNNER_TEMP/iphone-qa"
 mkdir -p "$QA"
+export HOMEBREW_NO_AUTO_UPDATE=1
 
 npm ci > "$QA/npm.log" 2>&1 &
 install=$!
 npm install --prefix "$QA/firebase" firebase-tools@15.24.0 --no-audit --no-fund > "$QA/firebase-install.log" 2>&1 &
 firebase_install=$!
+ffmpeg_install=
+if ! command -v ffmpeg >/dev/null; then
+  npm install --prefix "$QA/media" @ffmpeg-installer/darwin-arm64@4.1.5 --no-audit --no-fund > "$QA/ffmpeg-install.log" 2>&1 &
+  ffmpeg_install=$!
+fi
 if ! brew list --versions postgresql@17; then
   brew install postgresql@17
 fi
@@ -32,6 +38,10 @@ node qa/iphone-replay/stage.cjs
 (cd backend && PORT=4000 node dist/src/server.js) > "$QA/api.log" 2>&1 &
 
 mkdir -p frontend/public/iphone-qa-clips
+if [ -n "$ffmpeg_install" ]; then
+  wait "$ffmpeg_install" || { tail -n 20 "$QA/ffmpeg-install.log"; exit 1; }
+  export PATH="$QA/media/node_modules/@ffmpeg-installer/darwin-arm64:$PATH"
+fi
 get_clip() {
   local name=$1
   local url=$2

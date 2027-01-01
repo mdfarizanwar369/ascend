@@ -2,7 +2,7 @@
 set -euo pipefail
 QA="$RUNNER_TEMP/iphone-qa"
 events="$QA/replay-events.json"
-xcrun simctl status_bar "$QA_UDID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+xcrun simctl status_bar "$QA_UDID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100 || true
 xcrun simctl launch "$QA_UDID" fit.getascend.app
 count=0
 for iteration in {1..360}; do
