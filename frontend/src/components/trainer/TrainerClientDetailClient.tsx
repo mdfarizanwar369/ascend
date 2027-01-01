@@ -7,6 +7,7 @@ import {
   Activity,
   ArrowRight,
   BarChart3,
+  Box,
   Brain,
   CalendarClock,
   CheckCircle2,
@@ -221,14 +222,17 @@ function MetricTile({ label, value, detail }: { label: string; value: string; de
   );
 }
 
-function HandoverItem({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+function HandoverItem({ icon, label, value, action }: { icon: ReactNode; label: string; value: string; action?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-white/5 bg-ink/70 p-3">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-calm/15 text-calm">{icon}</span>
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-white">{value}</p>
-        <p className="text-xs text-zinc-500">{label}</p>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-white/5 bg-ink/70 p-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-calm/15 text-calm">{icon}</span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-white">{value}</p>
+          <p className="text-xs text-zinc-500">{label}</p>
+        </div>
       </div>
+      {action}
     </div>
   );
 }
@@ -295,6 +299,7 @@ export function TrainerClientDetailClient({ clientId, draftJustSaved = false, dr
 }) {
   const sessionCaptureEnabled = trainerSessionCaptureEnabled();
   const [client, setClient] = useState<ClientProfile | null>(null);
+  const [weekly3DClientId, setWeekly3DClientId] = useState<string | null>(null);
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageBody, setMessageBody] = useState("");
@@ -340,6 +345,7 @@ export function TrainerClientDetailClient({ clientId, draftJustSaved = false, dr
 
         if (!isMounted) return;
         setClient(profile.client);
+        setWeekly3DClientId(profile.weeklyClientTraining3D === true ? clientId : null);
         setStatus("");
 
         const [foods, nextMessages, weights, waters, burns, nextMissions, presence] = await Promise.allSettled([
@@ -721,7 +727,13 @@ export function TrainerClientDetailClient({ clientId, draftJustSaved = false, dr
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <HandoverItem icon={<Dumbbell size={18} />} label={recentCoachedSession ? "workouts since session" : "workouts in 7 days"} value={String(workoutsSinceHandover.length)} />
+          <HandoverItem icon={<Dumbbell size={18} />} label={recentCoachedSession ? "workouts since session" : "workouts in 7 days"} value={String(workoutsSinceHandover.length)}
+            action={weekly3DClientId === clientId ? (
+              <Link href={`/trainer/clients/${encodeURIComponent(clientId)}/weekly-3d`} prefetch={false}
+                className="ascend-pressable inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-lg border border-[#42725d] bg-[#162d24] px-2 text-xs font-semibold text-[#bcf8d7]">
+                <Box size={14} className="shrink-0" aria-hidden="true" />View Weekly 3D
+              </Link>
+            ) : null} />
           <HandoverItem icon={<Utensils size={18} />} label={recentCoachedSession ? "meals since session" : "food logs in 7 days"} value={String(foodLogsSinceHandover.length)} />
           <HandoverItem icon={<Sparkles size={18} />} label="today's insight" value={todaysCoachInsight ? "Delivered" : "Not yet"} />
           <HandoverItem icon={<Zap size={18} />} label="momentum" value={score === null || score === undefined ? "--" : `${score}/100`} />

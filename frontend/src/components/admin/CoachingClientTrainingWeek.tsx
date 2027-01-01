@@ -53,7 +53,7 @@ function ClientCoverage({ gymId, weekStart, client, onBack }: {
 
   useEffect(() => {
     const controller = new AbortController();
-    void getCoachingClientTrainingDetail(gymId, client.id, weekStart, controller.signal).then(detail => {
+    void getCoachingClientTrainingDetail(client.id, { gymId, weekStart }, controller.signal).then(detail => {
       if (!controller.signal.aborted) setWeek(detail);
     }).catch(() => {
       if (!controller.signal.aborted) setFailed(true);

@@ -37,7 +37,7 @@ import type { DailyActivitySummary, HealthActivityConnection, HealthActivityImpo
 import type { AdaptiveProgrammeProgress, AdaptiveProgrammeSetup, BeginnerProgrammePrescription, BeginnerProgrammeSummary, OwnerExercisePilotSetup } from "@ascend/shared";
 import type { PtBookingAction, PtBookingRole, PtBookingWeek, PtCalendarBlockInput, PtSessionWellbeing, PtTrainerOpenings } from "@ascend/shared";
 import type { ChallengeDetail, ChallengeList, ChallengeRole, ChallengeRules } from "@ascend/shared";
-import type { CoachingClientTrainingWeek, CoachingOverview } from "@ascend/shared";
+import type { CoachingClientTrainingDetail, CoachingClientTrainingWeek, CoachingOverview } from "@ascend/shared";
 export type { BeginnerProgrammeSummary } from "@ascend/shared";
 
 export interface ProgressComparison {
@@ -2281,6 +2281,7 @@ export function sendTrainerClientPraise(clientId: string) {
 
 export function getTrainerClient(clientId: string) {
   return authed<{
+    weeklyClientTraining3D?: boolean;
     client: {
       id: string;
       full_name: string;
@@ -2545,9 +2546,12 @@ export function getCoachingClientTrainingWeek(
   return authed<CoachingClientTrainingWeek>(`/admin/coaching-overview/training-week?${search}`, { signal, cache: "no-store" });
 }
 
-export function getCoachingClientTrainingDetail(gymId: string, clientId: string, weekStart: string, signal?: AbortSignal) {
-  const search = new URLSearchParams({ gymId, weekStart });
-  return authed<TrainingWeek3D>(`/admin/coaching-overview/training-week/clients/${encodeURIComponent(clientId)}?${search}`, { signal, cache: "no-store" });
+export function getCoachingClientTrainingDetail(clientId: string, params: { gymId?: string; weekStart?: string } = {}, signal?: AbortSignal) {
+  const search = new URLSearchParams();
+  if (params.gymId) search.set("gymId", params.gymId);
+  if (params.weekStart) search.set("weekStart", params.weekStart);
+  const query = search.size ? `?${search}` : "";
+  return authed<CoachingClientTrainingDetail>(`/admin/coaching-overview/training-week/clients/${encodeURIComponent(clientId)}${query}`, { signal, cache: "no-store" });
 }
 
 export function getAdminRevenue() {

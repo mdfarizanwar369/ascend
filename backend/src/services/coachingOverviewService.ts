@@ -41,18 +41,21 @@ export function canViewWeeklyClientTraining3D(isPlatformOwner: boolean) {
   return isPlatformOwner && env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT;
 }
 
-export async function getCoachingClientTrainingDetail(gymId: string, clientId: string, requestedWeek: string, now = new Date()) {
-  const { rows } = await query<{ timezone: string }>(`
-    select gym.timezone
-    from gyms gym
-    join users member on member.gym_id = gym.id
-    where gym.id = $1 and member.id = $2 and member.primary_role = 'client' and member.status = 'active'
-  `, [gymId, clientId]);
-  if (!rows[0]) return "client-not-found";
-  const timezone = validTimeZone(rows[0].timezone);
+export async function getCoachingClientTrainingDetail(gymId: string | undefined, clientId: string, requestedWeek?: string, now = new Date()) {
+  const { rows: [member] } = await query<{ gym_id: string | null; full_name: string; timezone: string | null }>(`
+    select member.gym_id, member.full_name, coalesce(gym.timezone, settings.timezone) as timezone
+    from users member
+    left join gyms gym on member.gym_id = gym.id
+    left join health_activity_settings settings on settings.user_id = member.id
+    where ($1::uuid is null or member.gym_id = $1)
+      and member.id = $2 and member.primary_role = 'client' and member.status = 'active'
+  `, [gymId ?? null, clientId]);
+  if (!member) return "client-not-found";
+  const timezone = validTimeZone(member.timezone ?? "");
   const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
   if (!period) return "invalid-week";
-  return readTrainingWeekSessions(clientId, timezone, period, { through: now, gymId });
+  const week = await readTrainingWeekSessions(clientId, timezone, period, { through: now, gymId: member.gym_id });
+  return { ...week, clientName: member.full_name };
 }
 
 export async function getGymClientTrainingWeek(
