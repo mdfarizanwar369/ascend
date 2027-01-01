@@ -1,5 +1,7 @@
 import {
   CoachingMode,
+  Training3DAccess,
+  TrainingWeek3D,
   FoodBarcodeLookup,
   FoodNutritionLabelReading,
   FoodEstimate,
@@ -353,6 +355,7 @@ type MyProfileResponse = {
     voice_beta_enabled?: boolean;
     exercise_visuals_enabled?: boolean;
     body_scan_owner_preview_enabled?: boolean;
+    training_3d_access?: Training3DAccess;
     body_scan_introductory_enabled?: boolean;
     athlete_mode_enabled?: boolean;
     body_composition_nutrition?: BodyCompositionNutrition | null;
@@ -366,6 +369,11 @@ type MyProfileResponse = {
 export function getMe({ fresh = false } = {}) {
   if (fresh) return authed<MyProfileResponse>("/me");
   return authedCached<MyProfileResponse>("me:profile", "/me", 15_000);
+}
+
+export function getTrainingWeek3D(weekStart?: string, signal?: AbortSignal) {
+  const search = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : "";
+  return authed<TrainingWeek3D>(`/me/training-week-3d${search}`, { signal, cache: "no-store" });
 }
 
 export type VoiceTodayIntent = "calories_consumed" | "calories_remaining" | "protein_remaining" | "water_logged" | "today_summary";

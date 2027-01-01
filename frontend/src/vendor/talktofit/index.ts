@@ -79,6 +79,8 @@ export class ExercisePlayer {
   private move: { from: View; to: View; time: number } | null = null
   private home: View | null = null
   private opacity: number[] = []
+  private coverage: ((x: number, y: number, z: number) => number) | null = null
+  private manualFraming = false
   private muscle = 0
   private mistake: Mistake | null = null
   private wrong = false
@@ -200,6 +202,8 @@ export class ExercisePlayer {
     this.wrong = false
     this.muscle = 0
     this.opacity = opacity.map((o) => 0.8 * o)
+    this.coverage = null
+    this.manualFraming = false
     this.home = this.view(clip.header.camera)
     this.look(this.home)
     this.draw()
@@ -222,6 +226,21 @@ export class ExercisePlayer {
     if (!this.frames) return
     this.clock = ((Math.round(frame) % this.frames) + this.frames) % this.frames
     this.draw()
+    this.wake()
+  }
+
+  showFrom(from: Framing["from"]) {
+    const framing = this.loaded?.skin.clip.header.camera
+    if (!framing) return
+    this.move = null
+    this.manualFraming = true
+    this.look(this.view({ ...framing, from }))
+    this.wake()
+  }
+
+  setCoverage(paint: (x: number, y: number, z: number) => number) {
+    this.coverage = paint
+    this.repaint()
     this.wake()
   }
 
@@ -336,7 +355,14 @@ export class ExercisePlayer {
     const { skin, body } = this.loaded
     const radius = this.mistake && skin.clip.header.guides?.[this.mistake.id]?.radius
     const spot = this.mistake && radius ? paintSpot(skin, this.mistake.region, radius) : null
-    const weights = spot ?? paintMuscles(skin, this.opacity, this.muscle)
+    const coverage = this.coverage
+    const weights = spot ?? (coverage
+      ? Float32Array.from({ length: skin.points.length / 3 }, (_, index) => {
+          const offset = 3 * index
+          const level = THREE.MathUtils.clamp(coverage(skin.points[offset], skin.points[offset + 1], skin.points[offset + 2]), 0, 1)
+          return 0.5 - Math.sin(Math.asin(1 - 2 * level) / 3)
+        })
+      : paintMuscles(skin, this.opacity, this.muscle))
     const { tint, bias, gain, most } = this.paint
     if (spot) {
       tint.value.set(this.wrong ? BAD : GOOD)
@@ -451,6 +477,7 @@ export class ExercisePlayer {
   private resize() {
     const { clientWidth, clientHeight } = this.canvas
     if (!clientWidth || !clientHeight) return
+    const currentDirection = this.camera.position.clone().sub(this.controls.target).normalize()
     this.renderer.setSize(clientWidth, clientHeight, false)
     this.camera.aspect = clientWidth / clientHeight
     this.camera.updateProjectionMatrix()
@@ -459,7 +486,7 @@ export class ExercisePlayer {
       this.home = this.view(header.camera)
       const guide = this.mistake && header.guides?.[this.mistake.id]
       this.move = null
-      this.look(guide ? this.view(guide) : this.home)
+      this.look(guide ? this.view(guide) : this.manualFraming ? { ...this.home, from: currentDirection } : this.home)
     }
     this.wake()
   }

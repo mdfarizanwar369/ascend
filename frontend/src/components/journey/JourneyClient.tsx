@@ -1067,6 +1067,15 @@ export function JourneyClient() {
 
         {status ? <p className="mt-3 rounded-lg border border-amber/40 bg-amber/10 p-3 text-sm text-amber">{status}</p> : null}
 
+        {user?.is_platform_owner && user.training_3d_access?.week ? (
+          <Link href="/training-3d" prefetch={false} className="ascend-inset mt-4 flex min-h-16 items-center justify-between gap-3 p-4">
+            <span><strong className="block text-white">Your Week in 3D</strong>
+              <span className="text-sm text-zinc-400">See what your logged workouts covered.</span>
+            </span>
+            <span aria-hidden="true" className="text-lime">↗</span>
+          </Link>
+        ) : null}
+
         <section className="ascend-branded-surface mt-4 rounded-2xl border border-calm/25 bg-[linear-gradient(145deg,rgba(61,230,209,0.10),rgba(18,23,33,0.98)_54%,rgba(139,92,246,0.08))] p-5 shadow-soft">
           <p className="ascend-eyebrow text-calm">Your Journey</p>
           <h2 className="mt-3 text-3xl font-semibold leading-tight">

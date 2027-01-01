@@ -27,6 +27,7 @@ export * from "./notificationEngine";
 export * from "./bodyScanImage";
 export * from "./workoutCapture";
 export * from "./workoutProgression";
+export * from "./trainingWeek3D";
 export * from "./workoutProgressionV3";
 export * from "./workoutDebrief";
 export * from "./workoutTiming";

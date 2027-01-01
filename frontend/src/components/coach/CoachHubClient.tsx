@@ -692,6 +692,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   const [workoutCompletionKey, setWorkoutCompletionKey] = useState<string | null>(null);
   const [workoutDraftOwnerUid, setWorkoutDraftOwnerUid] = useState<string | null>(null);
   const [verifiedExercise3DOwnerUid, setVerifiedExercise3DOwnerUid] = useState<string | null>(null);
+  const [verifiedSquatOwnerUid, setVerifiedSquatOwnerUid] = useState<string | null>(null);
   const [workoutDraftExpiresAt, setWorkoutDraftExpiresAt] = useState<string | null>(null);
   const [workoutDraftHydrated, setWorkoutDraftHydrated] = useState(false);
   const [workoutRestored, setWorkoutRestored] = useState(false);
@@ -712,6 +713,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
     void getMe({ fresh: true }).then(({ user }) => {
       if (active && user.is_platform_owner === true && getFirebaseClientAuth().currentUser?.uid === workoutDraftOwnerUid) {
         setVerifiedExercise3DOwnerUid(workoutDraftOwnerUid);
+        setVerifiedSquatOwnerUid(user.training_3d_access?.squat ? workoutDraftOwnerUid : null);
       }
     }).catch(() => undefined);
     return () => { active = false; };
@@ -1366,7 +1368,8 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
         </section>
 
         <div className="space-y-3 py-4">
-          {exercise3DPilotEnabled ? <Exercise3DPilotPreview ownerPreview={!exerciseLibraryEnabled} /> : null}
+          {exercise3DPilotEnabled ? <Exercise3DPilotPreview ownerPreview={!exerciseLibraryEnabled}
+            squatComparison={verifiedSquatOwnerUid !== null && verifiedSquatOwnerUid === workoutDraftOwnerUid} /> : null}
           {adaptiveProgrammeAvailable && (!programme || programme.status === "ended") ? (
             <AdaptiveProgrammeSetupForm ownerPilot={exercise3DPilotEnabled} busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
           ) : null}

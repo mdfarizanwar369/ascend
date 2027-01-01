@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import type { Training3DAccess } from "@ascend/shared";
 import { ptBookingEnabled } from "@/lib/ptBookingFlag";
 import { useMonthlyChallengesAvailable } from "@/lib/useMonthlyChallengesAvailable";
 import {
@@ -24,7 +25,8 @@ import {
   getAdminNotifications,
   getAdminPilotMetrics,
   getAdminRevenue,
-  getAdminUsage
+  getAdminUsage,
+  getMe
 } from "@/lib/ascendApi";
 import { DelightBadge, DelightEmptyState } from "@/components/Delight";
 import { AscendHeroPanel, BusinessSigil } from "@/components/AscendVisualIdentity";
@@ -134,6 +136,31 @@ export function AdminDashboardClient() {
   const [notifications, setNotifications] = useState<AdminNotifications | null>(null);
   const [loadFailures, setLoadFailures] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [training3D, setTraining3D] = useState<Training3DAccess>();
+
+  useEffect(() => {
+    let active = true;
+    let version = 0;
+    function refresh() {
+      const request = ++version;
+      void getMe({ fresh: true }).then(({ user }) => {
+        if (active && request === version) setTraining3D(user.is_platform_owner ? user.training_3d_access : undefined);
+      }).catch(() => {
+        if (active && request === version) setTraining3D(undefined);
+      });
+    }
+    function refreshOnForeground() {
+      if (!document.hidden) refresh();
+    }
+    refresh();
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", refreshOnForeground);
+    return () => {
+      active = false;
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", refreshOnForeground);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -245,6 +272,13 @@ export function AdminDashboardClient() {
           </DelightBadge>
         </div>
       </AscendHeroPanel>
+      {training3D?.week || training3D?.squat ? <section aria-label="Training in 3D" className="ascend-inset mt-4 p-4">
+        <h2 className="text-base font-semibold">Training in 3D</h2>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {training3D.week ? <Link href="/training-3d" prefetch={false} className="ascend-pressable inline-flex min-h-11 items-center rounded-lg border border-lime/25 px-3 text-sm font-semibold text-lime">Your Week in 3D</Link> : null}
+          {training3D.squat ? <Link href="/training-3d?view=squat" prefetch={false} className="ascend-pressable inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm font-semibold text-zinc-100">Compare your squat</Link> : null}
+        </div>
+      </section> : null}
       <Link href="/admin/coaching-overview" prefetch={false} className="ascend-pressable mt-4 mr-2 inline-flex min-h-11 items-center gap-2 rounded-xl border border-lime/25 bg-lime/5 px-4 text-sm font-semibold text-lime">
         <UsersRound size={18} aria-hidden="true" /> Coaching overview <ChevronRight size={16} aria-hidden="true" />
       </Link>
