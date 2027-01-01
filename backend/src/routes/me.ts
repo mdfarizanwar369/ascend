@@ -3,7 +3,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { query } from "../db/pool";
-import { requireAuth, type AuthUser } from "../middleware/auth";
+import { requireAuth, requirePlatformOwner, type AuthUser } from "../middleware/auth";
 import { requireActivePlan } from "../middleware/subscription";
 import { uploadRateLimit, voiceTtsDailyRateLimit, voiceTtsRateLimit } from "../middleware/rateLimits";
 import { acknowledgeGoalMilestone, completeOnboarding, getGoalStatus, guideProfileSchema, onboardingSchema, updateGuideProfile } from "../services/userService";
@@ -19,8 +19,23 @@ import { env } from "../config/env";
 import { synthesizeVoiceReply } from "../services/voiceSpeechService";
 import { hasExerciseVisualAccess } from "../services/exerciseVisualAccess";
 import { getVoiceTodayData, voiceTodayQuery } from "../services/voiceTodayService";
+import { getTrainingWeek3D, isMonday, training3DAccess } from "../services/trainingWeek3DService";
 
 export const meRouter = Router();
+
+meRouter.get("/me/training-week-3d", (_req, res, next) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  next();
+}, requireAuth, requirePlatformOwner, async (req, res, next) => {
+  if (!training3DAccess(req.user!.isPlatformOwner).week) return res.status(404).json({ error: "Not found" });
+  const request = z.object({ weekStart: z.string().refine(isMonday).optional() }).strict().safeParse(req.query);
+  if (!request.success) return res.status(400).json({ error: "Choose a valid week beginning on Monday." });
+  try {
+    const week = await getTrainingWeek3D(req.user!.id, request.data.weekStart);
+    if (!week) return res.status(400).json({ error: "This week is out of range." });
+    res.json(week);
+  } catch (error) { next(error); }
+});
 
 function voiceBetaEnabled(user: AuthUser) {
   return env.VOICE_BETA_ENABLED && (user.isPlatformOwner || env.VOICE_BETA_USER_IDS.split(",").map((id) => id.trim()).includes(user.id));
@@ -52,6 +67,7 @@ const accountDeletionSchema = z.object({
 });
 
 meRouter.get("/me", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
   const result = await query(
     `
     select u.*, trainer_user.full_name as assigned_trainer_name, current_trainer.status as trainer_status,
@@ -94,6 +110,7 @@ meRouter.get("/me", requireAuth, async (req, res) => {
     user: {
       ...user,
       is_platform_owner: req.user!.isPlatformOwner,
+      training_3d_access: training3DAccess(req.user!.isPlatformOwner),
       voice_beta_enabled: voiceBetaEnabled(req.user!),
       exercise_visuals_enabled: hasExerciseVisualAccess(req.user!),
       body_scan_owner_preview_enabled: env.BODY_SCAN_UNIVERSAL_OWNER_PREVIEW && req.user!.isPlatformOwner,

@@ -17,6 +17,8 @@ const schema = z.object({
   FIREBASE_PRIVATE_KEY: z.string().optional(),
   BOOTSTRAP_OWNER_EMAIL: z.string().optional(),
   VOICE_BETA_ENABLED: z.string().default("false").transform((value) => value.toLowerCase() === "true"),
+  TRAINING_WEEK_3D_OWNER_PILOT: z.string().default("false").transform(value => value.toLowerCase() === "true"),
+  SQUAT_COMPARISON_OWNER_PILOT: z.string().default("false").transform(value => value.toLowerCase() === "true"),
   VOICE_BETA_USER_IDS: z.string().default(""),
   APPLE_HEALTH_SYNC_V1: z.string().default("false").transform(value => value === "true"),
   DAILY_ACTIVITY_LEDGER_V1: z.string().default("false").transform(value => value === "true"),

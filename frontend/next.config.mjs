@@ -149,6 +149,10 @@ const nextConfig = {
         ]
       },
       {
+        source: "/training-3d",
+        headers: [{ key: "Cache-Control", value: "private, no-store" }]
+      },
+      {
         source: "/reset",
         headers: [
           {

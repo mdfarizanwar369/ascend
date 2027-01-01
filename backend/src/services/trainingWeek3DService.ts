@@ -1,0 +1,125 @@
+import { resolveV2WorkoutExerciseVisual, type Training3DAccess, type TrainingMuscle, type TrainingWeek3D } from "@ascend/shared";
+import { env } from "../config/env";
+import { query } from "../db/pool";
+import { localDateKey } from "./athleteService";
+import { workoutEvidenceTypeForSource } from "./workoutProgressionEngine";
+
+type WorkoutRow = { id: string; day: string; metadata: Record<string, unknown> | null };
+
+const maxSessions = 300;
+const defaultTimezone = "Asia/Kuala_Lumpur";
+const musclePatterns: [TrainingMuscle, RegExp][] = [
+  ["quads", /\b(?:quads|quadriceps)\b/i],
+  ["glutes", /\bglutes?\b/i],
+  ["hamstrings", /\bhamstrings?\b/i],
+  ["calves", /\bcalves\b/i],
+  ["back", /\b(?:upper back|mid[- ]back|middle back|lats|rhomboids)\b/i],
+  ["chest", /\b(?:chest|pectorals)\b/i],
+  ["shoulders", /\b(?:shoulders?|deltoids?|delts?)\b/i],
+  ["biceps", /\bbiceps\b/i],
+  ["triceps", /\btriceps\b/i],
+  ["core", /\b(?:core|abs|abdominals|obliques)\b/i],
+];
+
+export function training3DAccess(isPlatformOwner: boolean): Training3DAccess {
+  return {
+    week: isPlatformOwner && env.TRAINING_WEEK_3D_OWNER_PILOT,
+    squat: isPlatformOwner && env.SQUAT_COMPARISON_OWNER_PILOT,
+  };
+}
+
+export function isMonday(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value && date.getUTCDay() === 1;
+}
+
+function mondayOf(day: string) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  return date.toISOString().slice(0, 10);
+}
+
+function entry(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+}
+
+function count(value: unknown) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 100 ? value : null;
+}
+
+function mappedMuscles(name: string): TrainingMuscle[] {
+  const resolved = resolveV2WorkoutExerciseVisual(name);
+  if (resolved.status !== "resolved") return [];
+  const { movementPattern, targetMuscles } = resolved.exercise;
+  if (/\b(?:stretch|mobility|resting|warm[- ]?up|cardio|walk|cycling|running|rowing ergometer)\b/i.test(movementPattern)) return [];
+  return musclePatterns.filter(([, pattern]) => pattern.test(targetMuscles)).map(([id]) => id);
+}
+
+export function summarizeTrainingSessions(rows: WorkoutRow[]): TrainingWeek3D["sessions"] {
+  const seen = new Set<string>();
+  const sessions: TrainingWeek3D["sessions"] = [];
+  for (const { id, day, metadata } of rows) {
+    if (!metadata || !Array.isArray(metadata.exercises) || !metadata.exercises.length) continue;
+    const completionKey = typeof metadata.workoutCompletionKey === "string" && metadata.workoutCompletionKey
+      ? metadata.workoutCompletionKey : id;
+    if (seen.has(completionKey)) continue;
+    const source = typeof metadata.source === "string" ? metadata.source : undefined;
+    const evidence = workoutEvidenceTypeForSource(source);
+    const observed = evidence === "observed_performance";
+    if (!observed && evidence !== "completed_plan" && !metadata.workoutTitle) continue;
+    const exercises = [];
+    for (const raw of metadata.exercises.slice(0, 100)) {
+      const exercise = entry(raw);
+      if (!exercise || typeof exercise.name !== "string" || !exercise.name.trim()) continue;
+      const name = exercise.name.trim().slice(0, 120);
+      if (exercise.warmup === true || exercise.setType === "warmup") continue;
+      const details = Array.isArray(exercise.setDetails) ? exercise.setDetails.map(entry).filter(detail => detail !== undefined) : [];
+      const recorded = count(exercise.completedSets) ?? (observed ? count(exercise.sets) : null);
+      const performedDetails = observed && details.length > 0 && details.every(detail =>
+        typeof detail.reps === "string" && detail.reps.trim() || count(detail.durationValue) !== null);
+      const total = recorded ?? (performedDetails ? count(details.length) : null);
+      const warmups = total !== null && details.length === total ? details.filter(detail => detail.setType === "warmup").length : 0;
+      const sets = total === null ? null : total - warmups;
+      if (sets === 0) continue;
+      exercises.push({ name, sets, muscles: mappedMuscles(name) });
+    }
+    if (!exercises.length) continue;
+    seen.add(completionKey);
+    const title = typeof metadata.workoutTitle === "string" && metadata.workoutTitle.trim() ? metadata.workoutTitle.trim().slice(0, 100) : "Workout";
+    sessions.push({ id, day, title, exercises });
+  }
+  return sessions;
+}
+
+export async function getTrainingWeek3D(userId: string, requestedWeek?: string, now = new Date()): Promise<TrainingWeek3D | null> {
+  const settings = await query<{ timezone: string }>(
+    "select timezone from health_activity_settings where user_id = $1", [userId]
+  );
+  const configuredTimezone = settings.rows[0]?.timezone;
+  let timezone = defaultTimezone;
+  if (configuredTimezone) {
+    try {
+      timezone = new Intl.DateTimeFormat("en", { timeZone: configuredTimezone }).resolvedOptions().timeZone;
+    } catch { /* Invalid legacy settings use the default. */ }
+  }
+  const currentWeekStart = mondayOf(localDateKey(now, timezone));
+  const weekStart = requestedWeek ?? currentWeekStart;
+  if (!isMonday(weekStart) || weekStart > currentWeekStart || weekStart < "2000-01-01") return null;
+
+  const { rows } = await query<WorkoutRow>(
+    `select id, to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, metadata
+     from analytics_events
+     where user_id = $1 and event_name = 'burn_log'
+       and created_at >= ($2::date::timestamp at time zone $3)
+       and created_at < (($2::date + 7)::timestamp at time zone $3)
+       and jsonb_typeof(metadata->'exercises') = 'array'
+     order by created_at desc, id desc
+     limit $4`,
+    [userId, weekStart, timezone, maxSessions + 1],
+  );
+  return {
+    weekStart, currentWeekStart, timezone, truncated: rows.length > maxSessions,
+    sessions: summarizeTrainingSessions(rows.slice(0, maxSessions)),
+  };
+}

@@ -1,0 +1,27 @@
+export const trainingMuscles = [
+  { id: "quads", name: "Quads", view: "front" },
+  { id: "glutes", name: "Glutes", view: "back" },
+  { id: "hamstrings", name: "Hamstrings", view: "back" },
+  { id: "calves", name: "Calves", view: "back" },
+  { id: "back", name: "Back", view: "back" },
+  { id: "chest", name: "Chest", view: "front" },
+  { id: "shoulders", name: "Shoulders", view: "front" },
+  { id: "biceps", name: "Biceps", view: "front" },
+  { id: "triceps", name: "Triceps", view: "back" },
+  { id: "core", name: "Core", view: "front" },
+] as const;
+
+export type TrainingMuscle = typeof trainingMuscles[number]["id"];
+export type Training3DAccess = { week: boolean; squat: boolean };
+export type TrainingWeek3D = {
+  weekStart: string;
+  currentWeekStart: string;
+  timezone: string;
+  truncated: boolean;
+  sessions: {
+    id: string;
+    day: string;
+    title: string;
+    exercises: { name: string; sets: number | null; muscles: TrainingMuscle[] }[];
+  }[];
+};
