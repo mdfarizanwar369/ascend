@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { trainingMuscles, type CoachingClientTrainingWeek, type TrainingWeek3D } from "@ascend/shared";
 import { getCoachingClientTrainingDetail, getCoachingClientTrainingWeek } from "@/lib/ascendApi";
@@ -91,7 +91,7 @@ export function CoachingClientTrainingWeekView({ gymId }: { gymId: string }) {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const returnTo = useRef<string | null>(null);
+  const returnTo = useRef<{ clientId: string; scrollY: number } | null>(null);
   const selected = week?.clients.find(client => client.id === clientId);
 
   useEffect(() => {
@@ -99,9 +99,10 @@ export function CoachingClientTrainingWeekView({ gymId }: { gymId: string }) {
     heading.current?.scrollIntoView({ block: "start" });
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (clientId || !returnTo.current) return;
-    document.getElementById(`weekly-3d-client-${returnTo.current}`)?.focus();
+    document.getElementById(`weekly-3d-client-${returnTo.current.clientId}`)?.focus({ preventScroll: true });
+    window.scrollTo({ top: returnTo.current.scrollY, behavior: "instant" });
     returnTo.current = null;
   }, [clientId]);
 
@@ -129,7 +130,7 @@ export function CoachingClientTrainingWeekView({ gymId }: { gymId: string }) {
 
   if (!loading && week && selected) {
     return <ClientCoverage key={`${gymId}:${week.weekStart}:${selected.id}`} gymId={gymId} weekStart={week.weekStart} client={selected}
-      onBack={() => { returnTo.current = selected.id; setClientId(null); }} />;
+      onBack={() => setClientId(null)} />;
   }
 
   return (
@@ -162,7 +163,10 @@ export function CoachingClientTrainingWeekView({ gymId }: { gymId: string }) {
             <button type="submit" aria-label="Find clients" className={control}><Search size={16} aria-hidden="true" /></button>
           </form>
           {week.clients.length ? <ul aria-label="Weekly client cards" className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4">
-            {week.clients.map(client => <li key={client.id} className="grid min-w-0"><ClientCard client={client} onOpen={() => setClientId(client.id)} /></li>)}
+            {week.clients.map(client => <li key={client.id} className="grid min-w-0"><ClientCard client={client} onOpen={() => {
+              returnTo.current = { clientId: client.id, scrollY: window.scrollY };
+              setClientId(client.id);
+            }} /></li>)}
           </ul> : <p className="text-sm text-zinc-400">{request.search ? "No clients match your search." : "No active clients in this gym."}</p>}
           {week.page > 1 || week.hasMore ? <nav aria-label="Client pages" className="flex flex-wrap items-center justify-between gap-2">
             <button type="button" className={control} disabled={week.page <= 1}

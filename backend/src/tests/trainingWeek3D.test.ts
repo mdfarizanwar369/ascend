@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { env } from "../config/env";
-import { getTrainingWeek3D, isMonday, summarizeTrainingSessions, training3DAccess } from "../services/trainingWeek3DService";
+import { getTraining3DWorkoutId, getTrainingWeek3D, isMonday, summarizeTrainingSessions, training3DAccess } from "../services/trainingWeek3DService";
 import { canViewWeeklyClientTraining3D, getCoachingClientTrainingDetail, getGymClientTrainingWeek } from "../services/coachingOverviewService";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
@@ -63,6 +63,35 @@ describe("training recap", () => {
     expect(query.mock.calls[1][1]).toEqual(["owner-id", today, "Asia/Kuala_Lumpur", 301]);
     expect(isMonday("2026-02-30")).toBe(false);
     expect(isMonday("2026-12-27")).toBe(false);
+  });
+
+  it("offers the saved-workout entry only to owner accounts with mapped working sets", () => {
+    const previous = env.TRAINING_WEEK_3D_OWNER_PILOT;
+    try {
+      env.TRAINING_WEEK_3D_OWNER_PILOT = true;
+      const qualified = row("saved", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 3 }] });
+      expect(getTraining3DWorkoutId(true, qualified)).toBe("saved");
+      expect(getTraining3DWorkoutId(false, qualified)).toBeUndefined();
+      expect(getTraining3DWorkoutId(true, row("planned", {
+        source: "coach_zoe_workout_planner", exercises: [{ name: "Push-Up", sets: 3 }],
+      }))).toBeUndefined();
+    } finally {
+      env.TRAINING_WEEK_3D_OWNER_PILOT = previous;
+    }
+  });
+
+  it("selects the saved workout's reporting day and never looks up another user's workout", async () => {
+    const workout = row("saved", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 3 }] });
+    const now = new Date("2026-12-28T17:05:00Z");
+    query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur" }] })
+      .mockResolvedValueOnce({ rows: [workout] }).mockResolvedValueOnce({ rows: [workout] });
+    expect(await getTrainingWeek3D("owner-id", undefined, now, "saved")).toMatchObject({ weekStart: today, selectedDay: today });
+    expect(query.mock.calls[1][0]).toContain("where user_id = $1 and id = $2");
+    expect(query.mock.calls[1][1]).toEqual(["owner-id", "saved", "Asia/Kuala_Lumpur", now.toISOString()]);
+    query.mockReset();
+    query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
+    expect(await getTrainingWeek3D("owner-id", undefined, now, "another-workout")).toBeNull();
+    expect(query).toHaveBeenCalledTimes(2);
   });
 });
 

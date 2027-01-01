@@ -101,7 +101,16 @@ export function summarizeTrainingSessions(rows: TrainingWorkoutRow[]): TrainingW
   return sessions;
 }
 
-export async function getTrainingWeek3D(userId: string, requestedWeek?: string, now = new Date()): Promise<TrainingWeek3D | null> {
+function workoutHasMappedSets(workout: TrainingWorkoutRow) {
+  const session = summarizeTrainingSessions([workout])[0];
+  return session?.exercises.some(exercise => exercise.sets !== null && exercise.muscles.length > 0) ?? false;
+}
+
+export function getTraining3DWorkoutId(isPlatformOwner: boolean, workout: { id: string; metadata: Record<string, unknown> }) {
+  return training3DAccess(isPlatformOwner).week && workoutHasMappedSets({ ...workout, day: "" }) ? workout.id : undefined;
+}
+
+export async function getTrainingWeek3D(userId: string, requestedWeek?: string, now = new Date(), workoutId?: string): Promise<TrainingWeek3D | null> {
   const settings = await query<{ timezone: string }>(
     "select timezone from health_activity_settings where user_id = $1", [userId]
   );
@@ -111,6 +120,19 @@ export async function getTrainingWeek3D(userId: string, requestedWeek?: string, 
     try {
       timezone = new Intl.DateTimeFormat("en", { timeZone: configuredTimezone }).resolvedOptions().timeZone;
     } catch { /* Invalid legacy settings use the default. */ }
+  }
+  if (workoutId) {
+    const { rows: [workout] } = await query<TrainingWorkoutRow>(
+      `select id, to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, metadata
+       from analytics_events
+       where user_id = $1 and id = $2 and event_name = 'burn_log' and created_at <= $4`,
+      [userId, workoutId, timezone, now.toISOString()]
+    );
+    if (!workout || !workoutHasMappedSets(workout)) return null;
+    const period = getTrainingWeekPeriod(timezone, mondayOf(workout.day), now);
+    if (!period) return null;
+    const week = await readTrainingWeekSessions(userId, timezone, period);
+    return { ...week, selectedDay: workout.day };
   }
   const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
   if (!period) return null;

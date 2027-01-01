@@ -30,6 +30,7 @@ import type {
   WorkoutTrainingMethod
 } from "@ascend/shared";
 import { analyzeWorkoutCapture, generateWorkoutDebrief, getRecentDetailedWorkouts, getWorkoutDebrief, getWorkoutProgressionHistory, saveCapturedWorkout, waitForWorkoutDebrief } from "@/lib/ascendApi";
+import { SavedWorkout3DLink } from "@/components/training3d/SavedWorkout3DLink";
 import { inputClass, selectClass } from "@/components/Field";
 import { CoachZoeWorkoutDebrief } from "@/components/coach/CoachZoeWorkoutDebrief";
 import { workoutProgressionEnabled } from "@/lib/workoutProgressionFlag";
@@ -458,6 +459,7 @@ export function WorkoutCapturePanel({ onBusyChange, onSaved }: WorkoutCapturePan
           </div>
         </div>
         <div className="p-5">
+        <SavedWorkout3DLink workoutId={savedSummary.training3DWorkoutId} from="log" />
         {workoutDebrief?.enabled && !(workoutDebrief.status === "available" && workoutDebrief.access?.mode === "automatic" && !workoutDebrief.access.canGenerate) ? (
           <CoachZoeWorkoutDebrief
             debrief={workoutDebrief}

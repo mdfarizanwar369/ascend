@@ -356,6 +356,7 @@ type MyProfileResponse = {
     exercise_visuals_enabled?: boolean;
     body_scan_owner_preview_enabled?: boolean;
     training_3d_access?: Training3DAccess;
+    weekly_client_training_3d?: boolean;
     body_scan_introductory_enabled?: boolean;
     athlete_mode_enabled?: boolean;
     body_composition_nutrition?: BodyCompositionNutrition | null;
@@ -371,8 +372,9 @@ export function getMe({ fresh = false } = {}) {
   return authedCached<MyProfileResponse>("me:profile", "/me", 15_000);
 }
 
-export function getTrainingWeek3D(weekStart?: string, signal?: AbortSignal) {
-  const search = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : "";
+export function getTrainingWeek3D(weekStart?: string, signal?: AbortSignal, workoutId?: string) {
+  const search = workoutId ? `?workoutId=${encodeURIComponent(workoutId)}`
+    : weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : "";
   return authed<TrainingWeek3D>(`/me/training-week-3d${search}`, { signal, cache: "no-store" });
 }
 
@@ -1070,6 +1072,7 @@ export function saveCompletedWorkout(input: {
       momentumEarned: number;
       progression: WorkoutProgressionSnapshot | null;
       progressionV3: WorkoutProgressionIntelligenceV3 | null;
+      training3DWorkoutId?: string;
     };
     debrief: WorkoutDebriefView | null;
   }>("/burn-logs/completed-workout", {
@@ -1337,6 +1340,7 @@ export function saveCapturedWorkout(input: {
       momentumEarned: number;
       progression: WorkoutProgressionSnapshot | null;
       progressionV3: WorkoutProgressionIntelligenceV3 | null;
+      training3DWorkoutId?: string;
     } | null;
     debrief: WorkoutDebriefView | null;
   }>("/burn-logs/captured-workout", {

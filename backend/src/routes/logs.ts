@@ -24,6 +24,7 @@ import { completeScheduledWorkout, recordNudgeAction } from "../services/smartNu
 import { workoutEngineV2Enabled } from "../services/workoutPlanQualityService";
 import { env } from "../config/env";
 import { estimateWorkoutDurationMinutes, portionAdjustmentMagnitude } from "@ascend/shared";
+import { getTraining3DWorkoutId } from "../services/trainingWeek3DService";
 import {
   isPortionAwareEstimate,
   parsePortionAwareEstimateForSave,
@@ -898,7 +899,8 @@ logsRouter.post("/burn-logs/completed-workout", requireAuth, async (req, res, ne
     });
     const debrief = await prepareWorkoutDebriefForResponse(req.user!, initializedDebrief);
 
-    res.status(201).json({ ...result, debrief });
+    const training3DWorkoutId = getTraining3DWorkoutId(req.user!.isPlatformOwner, result.burnLog);
+    res.status(201).json({ ...result, summary: { ...result.summary, training3DWorkoutId }, debrief });
     startWorkoutDebriefAfterSave({
       workoutEventId: result.burnLog.id,
       userId: req.user!.id,
@@ -981,7 +983,8 @@ logsRouter.post("/burn-logs/captured-workout", requireAuth, async (req, res, nex
       return null;
     });
     const debrief = await prepareWorkoutDebriefForResponse(req.user!, initializedDebrief);
-    res.status(201).json({ enabled: true, ...result, debrief, allowance: refreshedAccess.allowance });
+    const training3DWorkoutId = getTraining3DWorkoutId(req.user!.isPlatformOwner, result.burnLog);
+    res.status(201).json({ enabled: true, ...result, summary: { ...result.summary, training3DWorkoutId }, debrief, allowance: refreshedAccess.allowance });
     startWorkoutDebriefAfterSave({
       workoutEventId: result.burnLog.id,
       userId: req.user!.id,

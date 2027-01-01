@@ -1068,12 +1068,16 @@ export function JourneyClient() {
         {status ? <p className="mt-3 rounded-lg border border-amber/40 bg-amber/10 p-3 text-sm text-amber">{status}</p> : null}
 
         {user?.is_platform_owner && user.training_3d_access?.week ? (
-          <Link href="/training-3d" prefetch={false} className="ascend-inset mt-4 flex min-h-16 items-center justify-between gap-3 p-4">
-            <span><strong className="block text-white">Your Week in 3D</strong>
-              <span className="text-sm text-zinc-400">See what your logged workouts covered.</span>
-            </span>
-            <span aria-hidden="true" className="text-lime">↗</span>
-          </Link>
+          <div className="mt-4">
+            <Link href="/training-3d" prefetch={false}
+              className="ascend-pressable flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-[#42725d] bg-[#162d24] p-4">
+              <span><strong className="block text-white">Your Week in 3D</strong>
+                <span className="text-sm text-[#bbd7ca]">See which muscles your logged workouts covered.</span>
+              </span>
+              <span aria-hidden="true" className="text-[#a5efc5]">→</span>
+            </Link>
+            <Link href="/training-3d?preview=empty" prefetch={false} className="inline-flex min-h-11 items-center px-1 text-sm text-zinc-400">Preview empty week</Link>
+          </div>
         ) : null}
 
         <section className="ascend-branded-surface mt-4 rounded-2xl border border-calm/25 bg-[linear-gradient(145deg,rgba(61,230,209,0.10),rgba(18,23,33,0.98)_54%,rgba(139,92,246,0.08))] p-5 shadow-soft">
