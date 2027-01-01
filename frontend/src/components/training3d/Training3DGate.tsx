@@ -13,8 +13,8 @@ const ExerciseComparison = dynamic(() => import("./ExerciseComparison").then(mod
 type View = "week" | "compare";
 type Access = { uid: string; flags: Training3DAccess } | "pending" | "unavailable";
 
-export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrigin, emptyPreview = false, compareOrigin, compareStep, fromOwner = false }: {
-  view: View; initialExerciseId?: string; workoutId?: string; workoutOrigin?: "coach" | "log"; emptyPreview?: boolean;
+export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrigin, compareOrigin, compareStep, fromOwner = false }: {
+  view: View; initialExerciseId?: string; workoutId?: string; workoutOrigin?: "coach" | "log";
   compareOrigin?: "workout" | "library"; compareStep?: number; fromOwner?: boolean;
 }) {
   const [access, setAccess] = useState<Access>("pending");
@@ -83,15 +83,15 @@ export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrig
           ) : null}
         </div>
         {enabled && typeof access === "object" ? <>
-          {view === "compare" && access.flags.week && access.flags.squat ? <nav aria-label="3D preview" className="mb-4 flex gap-4 text-sm">
+          {view === "compare" && access.flags.week && access.flags.squat ? <nav aria-label="3D training views" className="mb-4 flex gap-4 text-sm">
             <Link prefetch={false} href="/training-3d" className="min-h-11 py-3 text-zinc-400">Training week</Link>
             <Link prefetch={false} href="/training-3d?view=compare" aria-current="page" className="min-h-11 py-3 font-semibold text-lime">Compare with Zoe</Link>
           </nav> : null}
-          {view === "week" ? <TrainingWeek key={`${access.uid}:${workoutId ?? ""}:${emptyPreview}`} workoutId={workoutId} emptyPreview={emptyPreview} />
+          {view === "week" ? <TrainingWeek key={`${access.uid}:${workoutId ?? ""}`} workoutId={workoutId} />
             : <ExerciseComparison key={`${access.uid}:${initialExerciseId ?? ""}`} initialExerciseId={initialExerciseId}
               replayEnabled={access.flags.replay === true} />}
         </> : <p role="status" className="ascend-inset mt-4 p-4 text-sm text-zinc-300">
-          {access === "pending" ? "Checking access…" : "This preview is unavailable for this account."}
+          {access === "pending" ? "Checking access…" : "This feature is unavailable for this account."}
         </p>}
       </div>
     </main>

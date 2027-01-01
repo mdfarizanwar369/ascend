@@ -118,7 +118,7 @@ describe("3D exercise owner pilot", () => {
     mocks.today.mockResolvedValue({ dailyWorkout: squatWorkout });
     render(<CoachHubClient openWorkout />);
 
-    const preview = await screen.findByRole("button", { name: "Test 3D exercises" });
+    const preview = await screen.findByRole("button", { name: "Exercise library" });
     expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
     fireEvent.click(preview);
@@ -135,7 +135,7 @@ describe("3D exercise owner pilot", () => {
     expect(screen.getByRole("option", { name: "Stair Climber" })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "face pull" } });
     expect(screen.getByRole("option", { name: "Cable Face Pull" })).toBeInTheDocument();
-    const previewRegion = screen.getByRole("region", { name: "3D exercise pilot" });
+    const previewRegion = screen.getByRole("region", { name: "Exercise library" });
     expect(within(previewRegion).queryByRole("option", { name: "Bodyweight Squat" })).not.toBeInTheDocument();
     fireEvent.change(within(previewRegion).getByRole("combobox", { name: "Exercise" }), { target: { value: "cable-face-pull" } });
     expect(within(previewRegion).getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
@@ -150,10 +150,10 @@ describe("3D exercise owner pilot", () => {
     } });
     render(<CoachHubClient openWorkout />);
 
-    const pilot = await screen.findByRole("region", { name: "3D exercise pilot" });
+    const pilot = await screen.findByRole("region", { name: "Exercise library" });
     expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
-    fireEvent.click(within(pilot).getByRole("button", { name: "Test 3D exercises" }));
+    fireEvent.click(within(pilot).getByRole("button", { name: "Exercise library" }));
     fireEvent.change(within(pilot).getByRole("searchbox", { name: "Search exercises" }), { target: { value: "chin ups" } });
     const options = within(pilot).getByRole("combobox", { name: "Exercise" });
     expect(within(options).getByRole("option", { name: "Chin-Up" })).toBeInTheDocument();
@@ -170,7 +170,7 @@ describe("3D exercise owner pilot", () => {
     render(<CoachHubClient openWorkout />);
 
     await screen.findByRole("button", { name: "Mark complete: Chin-Up" });
-    expect(screen.queryByRole("button", { name: "Test 3D exercises" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Exercise library" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Watch in 3D" })).not.toBeInTheDocument();
     expect(screen.queryByText("TalktoFit exercise illustration")).not.toBeInTheDocument();
   });
@@ -182,7 +182,7 @@ describe("3D exercise owner pilot", () => {
 
     expect(await screen.findByText("Original Ascend exercise visual")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Watch in 3D" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Test 3D exercises" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Exercise library" })).not.toBeInTheDocument();
   });
 
   it("adds a matched machine demo to an older workout without replacing illustrations for broader labels", async () => {
@@ -193,7 +193,7 @@ describe("3D exercise owner pilot", () => {
     } });
     render(<CoachHubClient openWorkout />);
 
-    await screen.findByRole("button", { name: "Test 3D exercises" });
+    await screen.findByRole("button", { name: "Exercise library" });
     expect(await screen.findByRole("button", { name: "Watch in 3D" })).toBeInTheDocument();
     const legPress = screen.getAllByRole("button", { name: /Leg Press/ }).find(button => button.hasAttribute("aria-expanded"))!;
     fireEvent.click(legPress);

@@ -208,7 +208,7 @@ export function CoachingOverviewClient({ weeklyOnly = false }: { weeklyOnly?: bo
               </button>
             </div> : null}
             {weeklyOnly && !data.weeklyClientTraining3D
-              ? <p role="status" className="text-sm text-zinc-300">This preview is unavailable for this account.</p>
+              ? <p role="status" className="text-sm text-zinc-300">This feature is unavailable for this account.</p>
               : data.weeklyClientTraining3D && (weeklyOnly || view === "weekly")
               ? <CoachingClientTrainingWeekView key={data.gym.id} gymId={data.gym.id} />
               : <CoachingRoster key={data.gym.id} data={{ ...data, gym: data.gym }} />}
