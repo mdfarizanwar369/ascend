@@ -46,6 +46,7 @@ function ClientCard({ client, onOpen }: { client: Client; onOpen: () => void }) 
           {client.workouts ? `${client.workouts} ${client.workouts === 1 ? "workout" : "workouts"} · ${client.sets} sets` : "No detailed workouts logged"}
         </span>
         {strongest.length ? <span className="mt-1.5 text-[11px] font-medium leading-4 text-[#a1f3c8]">{strongest.map(({ name }) => name).join(" · ")}</span> : null}
+        {client.latestWorkoutDay ? <span className="mt-1 text-[11px] text-[#b1c9c3]">Last logged {trainingDayLabel(client.latestWorkoutDay)}</span> : null}
       </span>
     </button>
   );
@@ -57,13 +58,16 @@ function ClientCoverage({ client, onBack }: { client: Client; onBack: () => void
   const heading = useRef<HTMLHeadingElement>(null);
   const trained = trainingMuscles.filter(({ id }) => client.muscles[id] > 0)
     .sort((left, right) => client.muscles[right.id] - client.muscles[left.id]);
-  useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start" });
+  }, []);
 
   return (
     <div className="grid gap-3">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" className={control} onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Back to clients</button>
-        <h3 ref={heading} tabIndex={-1} className="break-words text-lg font-semibold text-white">{client.name}</h3>
+        <h3 ref={heading} tabIndex={-1} className="scroll-mt-28 break-words text-lg font-semibold text-white">{client.name}</h3>
       </header>
       {client.workouts ? <div className="grid min-w-0 gap-3 md:grid-cols-2">
         <TrainingCoverage3D counts={client.muscles} muscle={muscle} angle={angle} onAngleChange={setAngle} compact />
@@ -101,7 +105,13 @@ export function CoachingClientTrainingWeekView({ gymId }: { gymId: string }) {
   const [clientId, setClientId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const selected = week?.clients.find(client => client.id === clientId);
+
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start" });
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -129,7 +139,7 @@ export function CoachingClientTrainingWeekView({ gymId }: { gymId: string }) {
     <section aria-labelledby="coaching-weekly-3d" aria-busy={loading} className="grid min-w-0 gap-3 sm:gap-4">
       <header className="relative flex min-w-0 flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border border-[#254b43] bg-[radial-gradient(ellipse_at_100%_0%,#20534a_0%,#10262a_46%,#0b171c_94%)] p-3.5 shadow-[0_14px_42px_rgba(0,0,0,0.22)] sm:p-5">
         <div>
-          <h2 id="coaching-weekly-3d" className="text-xl font-semibold tracking-tight text-[#effff8] sm:text-2xl">Weekly client training</h2>
+          <h2 id="coaching-weekly-3d" ref={heading} tabIndex={-1} className="scroll-mt-28 text-xl font-semibold tracking-tight text-[#effff8] sm:text-2xl">Weekly client training</h2>
           <p className="mt-0.5 text-sm text-[#b6cec7]">Muscle coverage from logged sets</p>
         </div>
         {week ? <div className="flex items-center gap-1.5 rounded-xl border border-[#365b52] bg-[#0c1c22]/70 p-0.5">

@@ -186,7 +186,7 @@ export function CoachingOverviewClient() {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Coaching overview</h1>
         </div>
         {data && data.gyms.length > 1 ? <label className="flex max-w-full items-center gap-2 text-sm text-zinc-300">
-          Gym <select value={gymId ?? data.gym?.id ?? ""} onChange={(event) => {
+          Gym <select aria-label="Gym" value={gymId ?? data.gym?.id ?? ""} onChange={(event) => {
             setError(""); setLoading(true); setGymId(event.target.value);
           }} className="min-h-11 min-w-0 rounded-xl border border-line bg-surface px-2.5 text-sm text-white">
             {data.gyms.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}

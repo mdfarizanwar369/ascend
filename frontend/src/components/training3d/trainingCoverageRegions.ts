@@ -13,23 +13,26 @@ function band(value: number, low: number, high: number, feather: number) {
 export function regionCoverage(x: number, y: number, z: number, counts: Record<TrainingMuscle, number>, selected: TrainingMuscle | null) {
   const height = y / 1.71;
   const width = Math.abs(x);
-  const front = smooth(-0.037, 0.085, z);
-  const back = 1 - smooth(-0.06, 0.08, z);
+  // The standing squat frame is offset behind the origin. Use its midline
+  // from ankle to torso so front and back refer to the body, not world z = 0.
+  const depth = z - (-0.295 + 0.13 * smooth(0.13, 0.61, height));
+  const front = smooth(-0.016, 0.055, depth);
+  const back = 1 - smooth(-0.036, 0.054, depth);
   const trunk = 1 - smooth(0.12, 0.07, width);
   const leg = band(width, 0.015, 0.205, 0.047);
   const upperArm = band(width, 0.148, 0.292, 0.048) * band(height, 0.638, 0.783, 0.041);
   const areas: Record<TrainingMuscle, number> = {
-    quads: band(height, 0.282, 0.545, 0.063) * front * leg,
-    glutes: band(height, 0.468, 0.615, 0.063) * back * leg,
-    hamstrings: band(height, 0.282, 0.502, 0.063) * back * leg,
-    calves: band(height, 0.10, 0.293, 0.062) * (0.12 + back * 0.88) * leg,
-    back: band(height, 0.602, 0.833, 0.059) * back * trunk,
-    chest: band(height, 0.682, 0.824, 0.046) * front * trunk,
+    quads: band(height, 0.265, 0.495, 0.055) * front * leg,
+    glutes: band(height, 0.445, 0.555, 0.044) * back * leg,
+    hamstrings: band(height, 0.265, 0.465, 0.055) * back * leg,
+    calves: band(height, 0.10, 0.29, 0.050) * (0.10 + back * 0.90) * leg,
+    back: band(height, 0.58, 0.80, 0.055) * back * trunk,
+    chest: band(height, 0.675, 0.79, 0.037) * front * trunk,
     shoulders: band(height, 0.718, 0.853, 0.054) * band(width, 0.112, 0.29, 0.053),
     biceps: upperArm * front,
     triceps: upperArm * back,
-    core: band(height, 0.56, 0.711, 0.05) * front * trunk,
+    core: band(height, 0.53, 0.704, 0.045) * front * trunk,
   };
-  const opacity = (id: TrainingMuscle) => counts[id] ? Math.min(1, .16 + counts[id] * .064) * areas[id] : 0;
+  const opacity = (id: TrainingMuscle) => counts[id] ? Math.min(1, .20 + counts[id] * .095) * areas[id] : 0;
   return selected ? opacity(selected) : Math.max(...trainingMuscles.map(({ id }) => opacity(id)));
 }
