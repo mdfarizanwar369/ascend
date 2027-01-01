@@ -117,6 +117,7 @@ it("keeps 3D playback available with instructions while an Ascend still is pendi
 });
 
 it("links the owner comparison to the exact 3D clip shown on the card", () => {
+  const exercise = PILOT_EXERCISE_VISUALS.find(visual => visual.id === "push-up")!;
   const { rerender } = render(<ExerciseVisualCard exercise={exercise} exercise3D="push-up" comparisonEnabled />);
   expect(screen.getByRole("link", { name: "Compare with Zoe" })).toHaveAttribute("href", "/training-3d?view=compare&exercise=push-up");
   rerender(<ExerciseVisualCard exercise={exercise} comparisonEnabled />);
