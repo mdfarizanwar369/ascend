@@ -32,7 +32,8 @@ config.server.cleartext = true;
 fs.writeFileSync(file, JSON.stringify(config));
 NODE
 # Capacitor requires a bundled entry file even when the page itself comes from the server.
-cp "$APP/public/launch" "$APP/public/iphone-qa"
+mkdir "$APP/public/iphone-qa"
+cp "$APP/public/launch/index.html" "$APP/public/iphone-qa/index.html"
 /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' "$APP/Info.plist" || true
 /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$APP/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :API_KEY AIza00000000000000000000000000000000000' "$APP/GoogleService-Info.plist"
