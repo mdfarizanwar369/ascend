@@ -36,12 +36,14 @@ npm run build --workspace backend > "$QA/backend-build.log" 2>&1 || { tail -n 30
 (cd backend && node dist/src/db/migrate.js) > "$QA/migrate.log" 2>&1 || { tail -n 30 "$QA/migrate.log"; exit 1; }
 node qa/iphone-replay/stage.cjs
 (cd backend && PORT=4000 node dist/src/server.js) > "$QA/api.log" 2>&1 &
+echo 'Started the Ascend API with isolated test accounts'
 
 mkdir -p frontend/public/iphone-qa-clips
 if [ -n "$ffmpeg_install" ]; then
   wait "$ffmpeg_install" || { tail -n 20 "$QA/ffmpeg-install.log"; exit 1; }
   export PATH="$QA/media/node_modules/@ffmpeg-installer/darwin-arm64:$PATH"
 fi
+command -v ffmpeg
 get_clip() {
   local name=$1
   local url=$2
@@ -57,12 +59,20 @@ clip_three=$!
 get_clip pull-ups https://videos.pexels.com/video-files/5752496/5752496-uhd_2160_3840_25fps.mp4 &
 clip_four=$!
 for clip in "$clip_one" "$clip_two" "$clip_three" "$clip_four"; do wait "$clip"; done
+echo 'Prepared four full-body exercise clips'
 
 (cd frontend && ../node_modules/.bin/next dev --webpack --hostname localhost --port 3180) > "$QA/frontend.log" 2>&1 &
 for attempt in {1..36}; do
   if curl --fail --silent --max-time 15 'http://localhost:3180/iphone-qa' -o /dev/null; then
-    curl --fail --silent --max-time 90 'http://localhost:3180/training-3d?view=compare' -o /dev/null
-    curl --fail --silent 'http://localhost:3180/api/v1/health/ready' -o /dev/null
+    if ! curl --fail --silent --show-error --max-time 90 'http://localhost:3180/training-3d?view=compare' -o /dev/null; then
+      tail -n 45 "$QA/frontend.log"
+      exit 1
+    fi
+    if ! curl --fail --silent --show-error 'http://localhost:3180/api/v1/health/ready' -o /dev/null; then
+      tail -n 45 "$QA/api.log"
+      exit 1
+    fi
+    echo 'Ascend frontend and API are ready for the simulator'
     exit 0
   fi
   sleep 2

@@ -2,10 +2,19 @@
 set -euo pipefail
 QA="$RUNNER_TEMP/iphone-qa"
 events="$QA/replay-events.json"
-xcrun simctl status_bar "$QA_UDID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100 || true
-xcrun simctl launch "$QA_UDID" fit.getascend.app
+xcrun simctl status_bar "$QA_UDID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState discharging --batteryLevel 100 || true
+xcrun simctl launch --stdout="$QA/native-stdout.log" --stderr="$QA/native-stderr.log" "$QA_UDID" fit.getascend.app
+show_diagnostics() {
+  for item in "$QA/native-stdout.log" "$QA/native-stderr.log"; do
+    if [ -f "$item" ]; then tail -n 35 "$item"; fi
+  done
+  xcrun simctl spawn "$QA_UDID" log show --last 5m --style compact --predicate 'process == "App" OR ((process == "SpringBoard" OR process == "runningboardd") AND eventMessage CONTAINS "fit.getascend.app")' | tail -n 45 || true
+  xcrun simctl io "$QA_UDID" screenshot "$QA/replay-timeout.png"
+  tail -n 50 "$QA/frontend.log"
+  tail -n 25 "$QA/api.log"
+}
 count=0
-for iteration in {1..360}; do
+for iteration in {1..280}; do
   if [ -f "$events" ]; then
     current=$(grep -c '"passed":true' "$events" || true)
     if [ "$current" -gt "$count" ]; then
@@ -24,10 +33,14 @@ NODE
       exit
     fi
   fi
+  if [ "$iteration" -eq 45 ] && [ ! -f "$events" ]; then
+    if ! xcrun simctl spawn "$QA_UDID" launchctl list | grep -F 'application.fit.getascend.app'; then
+      show_diagnostics
+      exit 1
+    fi
+  fi
   sleep 1
 done
 if [ -f "$events" ]; then cat "$events"; fi
-xcrun simctl io "$QA_UDID" screenshot "$QA/replay-timeout.png"
-tail -n 50 "$QA/frontend.log"
-tail -n 25 "$QA/api.log"
+show_diagnostics
 exit 1
