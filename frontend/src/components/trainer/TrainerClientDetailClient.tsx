@@ -57,11 +57,13 @@ import { WeeklyReportSummary } from "@/components/reports/WeeklyReportSummary";
 import { buildCoachingTimelineGroups, CoachingTimelineGroups } from "@/components/trainer/TrainerCoachingTimeline";
 import { TrainerHomeworkPanel } from "@/components/trainer/TrainerHomeworkPanel";
 import { TrainerClientInsightsPanel } from "@/components/trainer/TrainerClientInsights";
+import { shiftTrainingDay, trainingDayLabel } from "@/components/training3d/trainingWeekDates";
 import { trainerSessionCaptureEnabled } from "@/lib/trainerSessionFlag";
 import { ptBookingEnabled } from "@/lib/ptBookingFlag";
 import { trainerInsightsEnabled } from "@/lib/trainerInsightsFlag";
 
 type ClientProfile = Awaited<ReturnType<typeof getTrainerClient>>["client"];
+type ClientTrainingSummary = Awaited<ReturnType<typeof getTrainerClient>>["weeklyClientTrainingSummary"];
 type FoodLog = Awaited<ReturnType<typeof getTrainerClientFoodLogs>>["foodLogs"][number];
 type Message = Awaited<ReturnType<typeof getTrainerClientMessages>>["messages"][number];
 type ProgressPhoto = Awaited<ReturnType<typeof getTrainerClientProgressPhotos>>["progressPhotos"][number];
@@ -222,7 +224,7 @@ function MetricTile({ label, value, detail }: { label: string; value: string; de
   );
 }
 
-function HandoverItem({ icon, label, value, action }: { icon: ReactNode; label: string; value: string; action?: ReactNode }) {
+function HandoverItem({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-white/5 bg-ink/70 p-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -232,7 +234,6 @@ function HandoverItem({ icon, label, value, action }: { icon: ReactNode; label: 
           <p className="text-xs text-zinc-500">{label}</p>
         </div>
       </div>
-      {action}
     </div>
   );
 }
@@ -299,7 +300,7 @@ export function TrainerClientDetailClient({ clientId, draftJustSaved = false, dr
 }) {
   const sessionCaptureEnabled = trainerSessionCaptureEnabled();
   const [client, setClient] = useState<ClientProfile | null>(null);
-  const [weekly3DClientId, setWeekly3DClientId] = useState<string | null>(null);
+  const [weekly3D, setWeekly3D] = useState<{ clientId: string; summary: ClientTrainingSummary } | null>(null);
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageBody, setMessageBody] = useState("");
@@ -345,7 +346,7 @@ export function TrainerClientDetailClient({ clientId, draftJustSaved = false, dr
 
         if (!isMounted) return;
         setClient(profile.client);
-        setWeekly3DClientId(profile.weeklyClientTraining3D === true ? clientId : null);
+        setWeekly3D(profile.weeklyClientTraining3D === true ? { clientId, summary: profile.weeklyClientTrainingSummary } : null);
         setStatus("");
 
         const [foods, nextMessages, weights, waters, burns, nextMissions, presence] = await Promise.allSettled([
@@ -710,6 +711,24 @@ export function TrainerClientDetailClient({ clientId, draftJustSaved = false, dr
         </p>
       ) : null}
 
+      {weekly3D?.clientId === clientId ? (
+        <section aria-label="This week's training" className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-[#42725d] bg-[#162d24] px-3 py-2.5">
+          <div className="min-w-0">
+            <h2 className="text-xs font-semibold text-[#bcf8d7]">This week</h2>
+            {weekly3D.summary ? (
+              <>
+                <p className="text-sm font-semibold text-white">{weekly3D.summary.workouts} {weekly3D.summary.workouts === 1 ? "workout" : "workouts"}</p>
+                <p className="text-xs text-[#bed8cd]">{trainingDayLabel(weekly3D.summary.weekStart)} – {trainingDayLabel(shiftTrainingDay(weekly3D.summary.weekStart, 6))}</p>
+              </>
+            ) : null}
+          </div>
+          <Link href={`/trainer/clients/${encodeURIComponent(clientId)}/weekly-3d`} prefetch={false}
+            className="ascend-pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#568875] bg-[#203d31] px-2.5 text-xs font-semibold text-[#d5ffe9]">
+            <Box size={15} aria-hidden="true" /> View Weekly 3D
+          </Link>
+        </section>
+      ) : null}
+
       {trainerInsightsEnabled() ? <TrainerClientInsightsPanel clientId={clientId} /> : null}
 
       <section className="mt-4 rounded-[1.75rem] border border-purple-400/30 bg-[radial-gradient(circle_at_top_right,rgba(61,230,209,0.18),transparent_16rem),radial-gradient(circle_at_bottom_left,rgba(139,92,246,0.2),transparent_16rem),linear-gradient(180deg,rgba(18,22,35,0.98),rgba(8,13,24,0.98))] p-5 shadow-soft">
@@ -727,13 +746,7 @@ export function TrainerClientDetailClient({ clientId, draftJustSaved = false, dr
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <HandoverItem icon={<Dumbbell size={18} />} label={recentCoachedSession ? "workouts since session" : "workouts in 7 days"} value={String(workoutsSinceHandover.length)}
-            action={weekly3DClientId === clientId ? (
-              <Link href={`/trainer/clients/${encodeURIComponent(clientId)}/weekly-3d`} prefetch={false}
-                className="ascend-pressable inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-lg border border-[#42725d] bg-[#162d24] px-2 text-xs font-semibold text-[#bcf8d7]">
-                <Box size={14} className="shrink-0" aria-hidden="true" />View Weekly 3D
-              </Link>
-            ) : null} />
+          <HandoverItem icon={<Dumbbell size={18} />} label={recentCoachedSession ? "workouts since session" : "workouts in 7 days"} value={String(workoutsSinceHandover.length)} />
           <HandoverItem icon={<Utensils size={18} />} label={recentCoachedSession ? "meals since session" : "food logs in 7 days"} value={String(foodLogsSinceHandover.length)} />
           <HandoverItem icon={<Sparkles size={18} />} label="today's insight" value={todaysCoachInsight ? "Delivered" : "Not yet"} />
           <HandoverItem icon={<Zap size={18} />} label="momentum" value={score === null || score === undefined ? "--" : `${score}/100`} />

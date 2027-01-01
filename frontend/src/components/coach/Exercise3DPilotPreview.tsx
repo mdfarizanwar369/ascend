@@ -2,12 +2,17 @@
 
 import { useState } from "react";
 import { exercise3DPilotVisuals, resolveExercise3D } from "@/lib/exercise3DPilot";
+import type { Exercise3DId } from "@/lib/exercise3DAssets";
 import { ExerciseVisualCard } from "./ExerciseVisualCard";
 
-export function Exercise3DPilotPreview({ ownerPreview = true, comparisonEnabled = false }: { ownerPreview?: boolean; comparisonEnabled?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function Exercise3DPilotPreview({ ownerPreview = true, comparisonEnabled = false, returnExercise }: {
+  ownerPreview?: boolean; comparisonEnabled?: boolean; returnExercise?: Exercise3DId;
+}) {
+  const [restoredExercise] = useState(() => returnExercise ? exercise3DPilotVisuals.find(visual =>
+    [visual.canonicalName, ...visual.aliases].some(name => resolveExercise3D(name, visual.id) === returnExercise)) : undefined);
+  const [open, setOpen] = useState(Boolean(restoredExercise));
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(exercise3DPilotVisuals[0].id);
+  const [selected, setSelected] = useState(restoredExercise?.id ?? exercise3DPilotVisuals[0].id);
   const term = query.trim().toLowerCase();
   const matches = exercise3DPilotVisuals.filter(visual => [visual.canonicalName, ...visual.aliases].some(name => name.toLowerCase().includes(term)));
   const exercise = matches.find(visual => visual.id === selected);
@@ -31,7 +36,8 @@ export function Exercise3DPilotPreview({ ownerPreview = true, comparisonEnabled 
           </select>
         </label> : null}
         {exercise ? <ExerciseVisualCard key={selected} exercise={exercise}
-          exercise3D={resolveExercise3D(exercise.canonicalName, exercise.id)} reportingEnabled={false} comparisonEnabled={comparisonEnabled} /> : null}
+          exercise3D={resolveExercise3D(exercise.canonicalName, exercise.id)} reportingEnabled={false} comparisonEnabled={comparisonEnabled}
+          comparisonSource="library" restoreFocus={exercise.id === restoredExercise?.id} /> : null}
       </> : null}
     </section>
   );

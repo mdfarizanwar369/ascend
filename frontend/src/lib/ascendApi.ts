@@ -2282,6 +2282,7 @@ export function sendTrainerClientPraise(clientId: string) {
 export function getTrainerClient(clientId: string) {
   return authed<{
     weeklyClientTraining3D?: boolean;
+    weeklyClientTrainingSummary?: { weekStart: string; workouts: number };
     client: {
       id: string;
       full_name: string;

@@ -223,7 +223,7 @@ export function TrainerActionDesk({ initialView = "today" }: { initialView?: Vie
         <h2 className="text-lg font-semibold">Find any client</h2>
         {weekly3DAvailable ? <Link href="/trainer/weekly-3d" prefetch={false}
           className="ascend-pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#42725d] bg-[#162d24] px-3 text-sm font-semibold text-[#bcf8d7]">
-          <Box size={16} aria-hidden="true" />Weekly 3D
+          <Box size={16} aria-hidden="true" />Gym Weekly 3D
         </Link> : null}
       </div>
       <p className="mt-1 text-sm text-zinc-400">Search your {clients.length} assigned clients by name or email.</p>

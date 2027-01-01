@@ -18,7 +18,7 @@ import { notifyHumanCoachEvent } from "../services/notificationService";
 import { createCoachPresenceForEvent } from "../services/coachPresenceService";
 import { resolveNutritionTargets } from "../services/nutritionTargetService";
 import { getTrainerClientInsights } from "../services/trainerInsightsService";
-import { canViewWeeklyClientTraining3D } from "../services/coachingOverviewService";
+import { canViewWeeklyClientTraining3D, getCoachingClientTrainingDetail } from "../services/coachingOverviewService";
 
 export const trainerRouter = Router();
 const momentumScoreTable = env.MOMENTUM_V2 ? "momentum_scores_v2" : "compliance_scores";
@@ -600,10 +600,19 @@ trainerRouter.get("/trainer/clients/:clientId", requireAuth, requireActivePlan("
       );
       client.body_composition_nutrition = bodyCompositionForNutrition(scanResult.rows.map(bodyCompositionScanFromDb)) ?? null;
     }
-    client.nutrition_targets = await resolveNutritionTargets(req.params.clientId);
+    const weeklyClientTraining3D = canViewWeeklyClientTraining3D(req.user!.isPlatformOwner);
+    const [nutritionTargets, trainingWeek] = await Promise.all([
+      resolveNutritionTargets(req.params.clientId),
+      weeklyClientTraining3D ? getCoachingClientTrainingDetail(undefined, req.params.clientId).catch(() => undefined) : undefined,
+    ]);
+    client.nutrition_targets = nutritionTargets;
+    if (weeklyClientTraining3D) res.set("Cache-Control", "private, no-store");
     res.json({
       client,
-      ...(canViewWeeklyClientTraining3D(req.user!.isPlatformOwner) ? { weeklyClientTraining3D: true } : {}),
+      ...(weeklyClientTraining3D ? { weeklyClientTraining3D: true } : {}),
+      ...(trainingWeek && typeof trainingWeek === "object" ? {
+        weeklyClientTrainingSummary: { weekStart: trainingWeek.weekStart, workouts: trainingWeek.sessions.length },
+      } : {}),
     });
   } catch (error) {
     next(error);

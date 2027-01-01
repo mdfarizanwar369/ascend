@@ -243,6 +243,33 @@ function ExerciseComparisonPlayer({ id, name, replayEnabled }: { id: Exercise3DI
   return (
     <section aria-label={`${name} comparison`}>
       <h2 className="mb-3 text-xl font-semibold">{name}</h2>
+      <section aria-label="Your clip" className="mb-3 rounded-2xl border border-line bg-surface p-3">
+        <h3 className="text-sm font-semibold">Your clip</h3>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <label className={`${button} cursor-pointer bg-lime text-ink focus-within:ring-2 focus-within:ring-white`}>
+            Record video<input type="file" accept="video/*" capture="environment" className="sr-only" aria-label="Record video" onChange={choose} />
+          </label>
+          <label className={`${button} cursor-pointer bg-ink focus-within:ring-2 focus-within:ring-white`}>
+            Choose video<input type="file" accept="video/*" className="sr-only" aria-label="Choose video" onChange={choose} />
+          </label>
+          {source ? <button type="button" className="min-h-11 px-2 text-xs font-semibold text-zinc-300" onClick={removeClip}>Remove clip</button> : null}
+        </div>
+        {replayEnabled && clipDuration > 0 ? <div className="mt-2 border-t border-line pt-2">
+          {replayReady ? <div className="flex flex-wrap gap-2" role="group" aria-label="Your movement view">
+            <button type="button" className={`${button} ${showReplay ? "" : "bg-lime/15 text-lime"}`}
+              aria-pressed={!showReplay} onClick={() => chooseView(false)}>Video</button>
+            <button type="button" className={`${button} ${showReplay ? "bg-lime/15 text-lime" : ""}`}
+              aria-pressed={showReplay} onClick={() => chooseView(true)}>3D replay</button>
+          </div> : analyzing ? (
+            <button type="button" className={button} onClick={() => analysis.current?.abort()}>Cancel replay</button>
+          ) : (
+            <button type="button" className={`${button} bg-lime/15 text-lime`} disabled={!validReplayDuration} onClick={() => void buildReplay()}>Build 3D replay</button>
+          )}
+          {!validReplayDuration ? <p className="mt-2 text-xs text-zinc-400">Use a clip between half a second and 12 seconds for 3D replay.</p> : null}
+          {showReplay ? <p className="mt-2 text-xs text-zinc-400">Estimated from your video. Drag the 3D replay to rotate it.</p> : null}
+        </div> : null}
+        <p role="status" className="mt-2 text-xs text-zinc-400">{message}</p>
+      </section>
       <div className="grid grid-cols-2 gap-2 sm:gap-4">
         <div className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface">
           <h3 className="px-3 py-3 text-sm font-semibold">Zoe’s demo</h3>
@@ -289,7 +316,6 @@ function ExerciseComparisonPlayer({ id, name, replayEnabled }: { id: Exercise3DI
             </p> : null}
             {!clipDuration ? <div className="pointer-events-none absolute inset-0 grid place-items-center px-3 text-center text-xs text-zinc-400">{source ? "Opening clip…" : "Add your video"}</div> : null}
           </div>
-          {source ? <button type="button" className="min-h-11 px-3 text-xs font-semibold text-zinc-300" onClick={removeClip}>Remove clip</button> : null}
         </div>
       </div>
       <div className="mt-3 rounded-2xl border border-line bg-surface p-3">
@@ -305,28 +331,6 @@ function ExerciseComparisonPlayer({ id, name, replayEnabled }: { id: Exercise3DI
           className="mt-2 h-8 w-full accent-lime" onChange={event => { stop(); seek(Number(event.target.value)); }} />
         <p className="text-xs text-zinc-400">{clipDuration ? "Zoe’s demo is timed to your clip for comparison." : "Drag Zoe’s 3D demo to change the angle."}</p>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <label className={`${button} cursor-pointer bg-lime text-ink focus-within:ring-2 focus-within:ring-white`}>
-          Record video<input type="file" accept="video/*" capture="environment" className="sr-only" aria-label="Record video" onChange={choose} />
-        </label>
-        <label className={`${button} cursor-pointer bg-surface focus-within:ring-2 focus-within:ring-white`}>
-          Choose video<input type="file" accept="video/*" className="sr-only" aria-label="Choose video" onChange={choose} />
-        </label>
-        {replayEnabled && clipDuration && !replayReady ? (
-          analyzing
-            ? <button type="button" className={button} onClick={() => analysis.current?.abort()}>Cancel replay</button>
-            : <button type="button" className={button} disabled={!validReplayDuration} onClick={() => void buildReplay()}>Build 3D replay</button>
-        ) : null}
-        {replayReady ? <div className="flex gap-2" role="group" aria-label="Your movement view">
-          <button type="button" className={`${button} ${showReplay ? "" : "bg-lime/15 text-lime"}`}
-            aria-pressed={!showReplay} onClick={() => chooseView(false)}>Video</button>
-          <button type="button" className={`${button} ${showReplay ? "bg-lime/15 text-lime" : ""}`}
-            aria-pressed={showReplay} onClick={() => chooseView(true)}>3D replay</button>
-        </div> : null}
-      </div>
-      {replayEnabled && clipDuration && !validReplayDuration ? <p className="mt-2 text-xs text-zinc-400">Use a clip between half a second and 12 seconds for 3D replay.</p> : null}
-      {showReplay ? <p className="mt-2 text-xs text-zinc-400">Estimated from your video. Drag the 3D replay to rotate it.</p> : null}
-      <p role="status" className="mt-2 text-xs text-zinc-400">{message}</p>
     </section>
   );
 }

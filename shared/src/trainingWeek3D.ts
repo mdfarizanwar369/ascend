@@ -13,18 +13,20 @@ export const trainingMuscles = [
 
 export type TrainingMuscle = typeof trainingMuscles[number]["id"];
 export type Training3DAccess = { week: boolean; squat: boolean; replay?: boolean };
+export type TrainingWeekSession = {
+  id: string;
+  day: string;
+  title: string;
+  exercises: { name: string; sets: number | null; muscles: TrainingMuscle[] }[];
+};
 export type TrainingWeek3D = {
   weekStart: string;
   currentWeekStart: string;
   timezone: string;
   truncated: boolean;
   selectedDay?: string;
-  sessions: {
-    id: string;
-    day: string;
-    title: string;
-    exercises: { name: string; sets: number | null; muscles: TrainingMuscle[] }[];
-  }[];
+  selectedWorkout?: TrainingWeekSession;
+  sessions: TrainingWeekSession[];
 };
 
 export function summarizeTrainingCoverage(sessions: TrainingWeek3D["sessions"]) {
