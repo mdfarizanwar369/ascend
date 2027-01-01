@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { pool, query } from "../db/pool";
-import { requireAuth, requireRole } from "../middleware/auth";
+import { requireAuth, requirePlatformOwner, requireRole } from "../middleware/auth";
 import { getRevenueByGym, getRevenueByTrainer } from "../services/analyticsService";
 import { aiLimitConfig } from "../services/aiUsageService";
 import { getFirebaseAuth } from "../integrations/firebase";
@@ -9,7 +9,7 @@ import { deleteStoredObjects } from "../integrations/s3";
 import { permanentDeletionBlock } from "../services/userDeletionService";
 import { getAdminGymScope, getTrainerGymId, getUserGymId, scopeAllowsGym } from "../services/adminScopeService";
 import { getDailyCoachingRolloutMetrics } from "../services/dailyCoachingDecisionService";
-import { getGymCoachingOverview } from "../services/coachingOverviewService";
+import { canViewWeeklyClientTraining3D, getGymClientTrainingWeek, getGymCoachingOverview } from "../services/coachingOverviewService";
 
 export const adminRouter = Router();
 
@@ -74,6 +74,31 @@ adminRouter.get("/admin/coaching-overview", requireAuth, requireRole(["admin", "
     const scope = await getAdminGymScope(req.user!);
     if (gymId && !scopeAllowsGym(scope, gymId)) return res.status(403).json({ error: "This gym is outside your management access." });
     res.json(await getGymCoachingOverview(scope, gymId, req.user!.gymId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+const clientTrainingWeekSchema = z.object({
+  gymId: z.uuid(),
+  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  q: z.string().trim().max(100).default(""),
+}).strict();
+
+adminRouter.get("/admin/coaching-overview/training-week", (_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+}, requireAuth, requirePlatformOwner, async (req, res, next) => {
+  if (!canViewWeeklyClientTraining3D(req.user!.isPlatformOwner)) return res.status(404).json({ error: "Not found" });
+  const parsed = clientTrainingWeekSchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: "Choose a gym and a valid training week." });
+  try {
+    const { gymId, weekStart, page, q } = parsed.data;
+    const week = await getGymClientTrainingWeek(gymId, weekStart, page, q);
+    if (week === "gym-not-found") return res.status(404).json({ error: "Gym not found." });
+    if (week === "invalid-week") return res.status(400).json({ error: "Choose a current or past week beginning on Monday." });
+    res.json(week);
   } catch (error) {
     next(error);
   }

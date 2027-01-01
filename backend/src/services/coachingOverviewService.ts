@@ -1,9 +1,14 @@
 import {
-  COACHING_FOLLOW_UP_DAYS, COACHING_FOLLOW_UP_SESSIONS_LEFT,
-  type CoachingOverview, type CoachingOverviewClient, type CoachingOverviewTrainer, type TrainerSessionWorksheet
+  COACHING_FOLLOW_UP_DAYS, COACHING_FOLLOW_UP_SESSIONS_LEFT, summarizeTrainingCoverage,
+  type CoachingClientTrainingWeek, type CoachingOverview, type CoachingOverviewClient, type CoachingOverviewTrainer,
+  type TrainerSessionWorksheet
 } from "@ascend/shared";
+import { env } from "../config/env";
 import { query } from "../db/pool";
 import { listAdminGyms, type AdminGymScope } from "./adminScopeService";
+import { getTrainingWeekPeriod, maxTrainingWeekSessions, summarizeTrainingSessions, type TrainingWorkoutRow } from "./trainingWeek3DService";
+
+const trainingClientsPerPage = 16;
 
 type ClientRow = {
   id: string;
@@ -30,6 +35,63 @@ function validTimeZone(value: string) {
   } catch {
     return "Asia/Kuala_Lumpur";
   }
+}
+
+export function canViewWeeklyClientTraining3D(isPlatformOwner: boolean) {
+  return isPlatformOwner && env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT;
+}
+
+export async function getGymClientTrainingWeek(
+  gymId: string, requestedWeek: string | undefined, page: number, search: string, now = new Date()
+): Promise<CoachingClientTrainingWeek | "gym-not-found" | "invalid-week"> {
+  const gyms = await query<{ timezone: string }>("select timezone from gyms where id = $1", [gymId]);
+  const gym = gyms.rows[0];
+  if (!gym) return "gym-not-found";
+  const timezone = validTimeZone(gym.timezone);
+  const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
+  if (!period) return "invalid-week";
+
+  const { rows } = await query<{ id: string; name: string; workouts: TrainingWorkoutRow[] }>(`
+    select client.id, client.full_name as name, coalesce(workouts.entries, '[]'::jsonb) as workouts
+    from (
+      select member.id, member.full_name
+      from users member
+      where member.gym_id = $1 and member.primary_role = 'client' and member.status = 'active'
+        and position(lower($4) in lower(member.full_name)) > 0
+      order by member.full_name, member.id
+      limit $5 offset $6
+    ) client
+    left join lateral (
+      select jsonb_agg(jsonb_build_object(
+        'id', log.id, 'day', to_char(log.created_at at time zone $3, 'YYYY-MM-DD'), 'metadata', log.metadata
+      ) order by log.created_at desc, log.id desc) as entries
+      from (
+        select event.id, event.created_at, event.metadata
+        from analytics_events event
+        where event.user_id = client.id and event.event_name = 'burn_log'
+          and event.created_at >= ($2::date::timestamp at time zone $3)
+          and event.created_at < (($2::date + 7)::timestamp at time zone $3)
+          and event.created_at <= $8::timestamptz
+          and jsonb_typeof(event.metadata->'exercises') = 'array'
+        order by event.created_at desc, event.id desc
+        limit $7
+      ) log
+    ) workouts on true
+    order by client.full_name, client.id
+  `, [gymId, period.weekStart, timezone, search, trainingClientsPerPage + 1,
+    (page - 1) * trainingClientsPerPage, maxTrainingWeekSessions + 1, now.toISOString()]);
+
+  return {
+    ...period, page, hasMore: rows.length > trainingClientsPerPage,
+    clients: rows.slice(0, trainingClientsPerPage).map(({ id, name, workouts }) => {
+      const sessions = summarizeTrainingSessions(workouts.slice(0, maxTrainingWeekSessions));
+      return {
+        id, name, workouts: sessions.length, latestWorkoutDay: sessions[0]?.day ?? null,
+        truncated: workouts.length > maxTrainingWeekSessions,
+        ...summarizeTrainingCoverage(sessions),
+      };
+    }),
+  };
 }
 
 export async function getGymCoachingOverview(
@@ -93,5 +155,8 @@ export async function getGymCoachingOverview(
       && packageProgress.sessionsPurchased - packageProgress.sessionNumber <= COACHING_FOLLOW_UP_SESSIONS_LEFT);
     return { id, name, trainerId: assignedTrainerId, packageProgress, lastSession, nextBooking, needsFollowUp };
   });
-  return { gyms, gym, trainers, clients };
+  return {
+    gyms, gym, trainers, clients,
+    ...(canViewWeeklyClientTraining3D(scope.isPlatformOwner) ? { weeklyClientTraining3D: true } : {}),
+  };
 }

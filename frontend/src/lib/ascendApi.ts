@@ -37,7 +37,7 @@ import type { DailyActivitySummary, HealthActivityConnection, HealthActivityImpo
 import type { AdaptiveProgrammeProgress, AdaptiveProgrammeSetup, BeginnerProgrammePrescription, BeginnerProgrammeSummary, OwnerExercisePilotSetup } from "@ascend/shared";
 import type { PtBookingAction, PtBookingRole, PtBookingWeek, PtCalendarBlockInput, PtSessionWellbeing, PtTrainerOpenings } from "@ascend/shared";
 import type { ChallengeDetail, ChallengeList, ChallengeRole, ChallengeRules } from "@ascend/shared";
-import type { CoachingOverview } from "@ascend/shared";
+import type { CoachingClientTrainingWeek, CoachingOverview } from "@ascend/shared";
 export type { BeginnerProgrammeSummary } from "@ascend/shared";
 
 export interface ProgressComparison {
@@ -2531,6 +2531,14 @@ export function createWeeklyCheckin(clientId: string) {
 export function getAdminCoachingOverview(gymId?: string, signal?: AbortSignal) {
   const search = gymId ? `?${new URLSearchParams({ gymId })}` : "";
   return authed<CoachingOverview>(`/admin/coaching-overview${search}`, { signal });
+}
+
+export function getCoachingClientTrainingWeek(
+  gymId: string, params: { weekStart?: string; page: number; search: string }, signal?: AbortSignal
+) {
+  const search = new URLSearchParams({ gymId, page: String(params.page), q: params.search });
+  if (params.weekStart) search.set("weekStart", params.weekStart);
+  return authed<CoachingClientTrainingWeek>(`/admin/coaching-overview/training-week?${search}`, { signal, cache: "no-store" });
 }
 
 export function getAdminRevenue() {

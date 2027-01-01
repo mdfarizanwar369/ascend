@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, ChevronDown, Info, UserRoundMinus, UsersRound } from "lucide-react";
+import { Box, CalendarClock, ChevronDown, Info, UserRoundMinus, UsersRound } from "lucide-react";
 import {
   COACHING_FOLLOW_UP_DAYS, COACHING_FOLLOW_UP_SESSIONS_LEFT,
   type CoachingOverview, type CoachingOverviewClient as OverviewMember
 } from "@ascend/shared";
 import { getAdminCoachingOverview } from "@/lib/ascendApi";
+import { CoachingClientTrainingWeekView } from "./CoachingClientTrainingWeek";
 
 const panel = "ascend-workspace-section border-line bg-surface";
 const rowColumns = "min-[620px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_1rem]";
@@ -163,6 +164,7 @@ export function CoachingOverviewClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [view, setView] = useState<"roster" | "weekly">("roster");
 
   useEffect(() => {
     const request = new AbortController();
@@ -184,7 +186,7 @@ export function CoachingOverviewClient() {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Coaching overview</h1>
         </div>
         {data && data.gyms.length > 1 ? <label className="flex max-w-full items-center gap-2 text-sm text-zinc-300">
-          Gym <select value={gymId ?? data.gym?.id ?? ""} onChange={(event) => {
+          Gym <select aria-label="Gym" value={gymId ?? data.gym?.id ?? ""} onChange={(event) => {
             setError(""); setLoading(true); setGymId(event.target.value);
           }} className="min-h-11 min-w-0 rounded-xl border border-line bg-surface px-2.5 text-sm text-white">
             {data.gyms.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -196,7 +198,19 @@ export function CoachingOverviewClient() {
           <p>{error}</p><button type="button" onClick={() => { setError(""); setLoading(true); setAttempt((value) => value + 1); }}
             className="ascend-pressable min-h-11 rounded-xl border border-line px-3 font-semibold text-calm">Try again</button>
         </div>
-          : data?.gym ? <CoachingRoster key={data.gym.id} data={{ ...data, gym: data.gym }} />
+          : data?.gym ? <>
+            {data.weeklyClientTraining3D ? <div role="group" aria-label="Coaching overview view" className="flex w-fit gap-1 rounded-xl border border-line bg-ink p-1">
+              <button type="button" aria-pressed={view === "roster"} onClick={() => setView("roster")}
+                className={`ascend-pressable min-h-11 rounded-lg px-3 text-sm font-semibold ${view === "roster" ? "bg-lime/15 text-lime" : "text-zinc-300"}`}>PT roster</button>
+              <button type="button" aria-pressed={view === "weekly"} onClick={() => setView("weekly")}
+                className={`ascend-pressable inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ${view === "weekly" ? "bg-lime/15 text-lime" : "text-zinc-300"}`}>
+                <Box size={16} aria-hidden="true" />Weekly 3D
+              </button>
+            </div> : null}
+            {data.weeklyClientTraining3D && view === "weekly"
+              ? <CoachingClientTrainingWeekView key={data.gym.id} gymId={data.gym.id} />
+              : <CoachingRoster key={data.gym.id} data={{ ...data, gym: data.gym }} />}
+          </>
             : <p className={`${panel} p-4 text-sm text-zinc-300`}>No gym is available for this account.</p>}
     </div>
   );

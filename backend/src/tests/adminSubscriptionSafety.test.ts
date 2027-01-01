@@ -13,7 +13,8 @@ vi.mock("../middleware/auth", () => ({
     req.user = { id: "11111111-1111-4111-8111-111111111111", primaryRole: "owner", roles: ["owner"] };
     next();
   },
-  requireRole: () => (_req: any, _res: any, next: () => void) => next()
+  requireRole: () => (_req: any, _res: any, next: () => void) => next(),
+  requirePlatformOwner: (_req: any, res: any) => res.status(403).json({ error: "Founder access only" })
 }));
 vi.mock("../services/adminScopeService", () => ({
   getAdminGymScope: vi.fn(async () => ({ gymIds: ["22222222-2222-4222-8222-222222222222"], isPlatformOwner: false })),

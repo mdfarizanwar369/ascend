@@ -1,3 +1,5 @@
+import type { summarizeTrainingCoverage } from "./trainingWeek3D";
+
 export const COACHING_FOLLOW_UP_DAYS = 14;
 export const COACHING_FOLLOW_UP_SESSIONS_LEFT = 2;
 
@@ -19,4 +21,20 @@ export type CoachingOverview = {
   gym: CoachingOverviewGym | null;
   trainers: CoachingOverviewTrainer[];
   clients: CoachingOverviewClient[];
+  weeklyClientTraining3D?: boolean;
+};
+
+
+export type CoachingClientTrainingWeek = {
+  weekStart: string;
+  currentWeekStart: string;
+  page: number;
+  hasMore: boolean;
+  clients: (ReturnType<typeof summarizeTrainingCoverage> & {
+    id: string;
+    name: string;
+    workouts: number;
+    latestWorkoutDay: string | null;
+    truncated: boolean;
+  })[];
 };
