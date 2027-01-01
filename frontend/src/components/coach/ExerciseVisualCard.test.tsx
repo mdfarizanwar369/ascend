@@ -107,12 +107,20 @@ describe("exercise visual pilot resolver", () => {
 it("keeps 3D playback available with instructions while an Ascend still is pending", () => {
   const exercise = PILOT_EXERCISE_VISUALS.find(visual => visual.id === "bodyweight-squat")!;
   render(<ExerciseVisualCard exercise={{ ...exercise, images: undefined }} exercise3D="bodyweight-squat" />);
+  expect(screen.queryByRole("link", { name: "Compare with Zoe" })).toBeNull();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(screen.getByText(exercise.instructions)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Watch in 3D" }));
   fireEvent.click(screen.getByRole("button", { name: "Simulate 3D error" }));
   expect(screen.getByText("3D demo unavailable. Follow the instructions below.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Retry 3D" })).toBeInTheDocument();
+});
+
+it("links the owner comparison to the exact 3D clip shown on the card", () => {
+  const { rerender } = render(<ExerciseVisualCard exercise={exercise} exercise3D="push-up" comparisonEnabled />);
+  expect(screen.getByRole("link", { name: "Compare with Zoe" })).toHaveAttribute("href", "/training-3d?view=compare&exercise=push-up");
+  rerender(<ExerciseVisualCard exercise={exercise} comparisonEnabled />);
+  expect(screen.queryByRole("link", { name: "Compare with Zoe" })).toBeNull();
 });
 
 describe("exercise visual card", () => {

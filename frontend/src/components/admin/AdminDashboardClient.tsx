@@ -276,7 +276,7 @@ export function AdminDashboardClient() {
         <h2 className="text-base font-semibold">Training in 3D</h2>
         <div className="mt-2 flex flex-wrap gap-2">
           {training3D.week ? <Link href="/training-3d" prefetch={false} className="ascend-pressable inline-flex min-h-11 items-center rounded-lg border border-lime/25 px-3 text-sm font-semibold text-lime">Your Week in 3D</Link> : null}
-          {training3D.squat ? <Link href="/training-3d?view=squat" prefetch={false} className="ascend-pressable inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm font-semibold text-zinc-100">Compare your squat</Link> : null}
+          {training3D.squat ? <Link href="/training-3d?view=compare" prefetch={false} className="ascend-pressable inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm font-semibold text-zinc-100">Compare with Zoe</Link> : null}
         </div>
       </section> : null}
       <Link href="/admin/coaching-overview" prefetch={false} className="ascend-pressable mt-4 mr-2 inline-flex min-h-11 items-center gap-2 rounded-xl border border-lime/25 bg-lime/5 px-4 text-sm font-semibold text-lime">

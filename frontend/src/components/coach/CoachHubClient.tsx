@@ -244,6 +244,7 @@ function WorkoutPlannerCard({
   showExistingChoice,
   exerciseVisualsEnabled,
   exercise3DPilotEnabled,
+  comparisonEnabled,
   workoutEngineV2Enabled,
   allowRegenerate = true,
   isDismissing,
@@ -267,6 +268,7 @@ function WorkoutPlannerCard({
   showExistingChoice: boolean;
   exerciseVisualsEnabled: boolean;
   exercise3DPilotEnabled: boolean;
+  comparisonEnabled: boolean;
   workoutEngineV2Enabled: boolean;
   allowRegenerate?: boolean;
   isDismissing: boolean;
@@ -485,7 +487,7 @@ function WorkoutPlannerCard({
                     <div className={exercise3D ? "sm:ml-[52px]" : "ml-[52px]"}>
                       <ExerciseVisualCard key={visual.exercise.id} exercise={visual.exercise}
                         variationOf={workout.experienceVersion === 2 && !ownerVisual ? exercise.name : undefined}
-                        reportingEnabled={reportVisual} exercise3D={exercise3D} />
+                        reportingEnabled={reportVisual} exercise3D={exercise3D} comparisonEnabled={comparisonEnabled} />
                     </div>
                   ) : null}
                   {workout.beginnerProgramme?.adaptive?.targets.filter(target => target.exercise === exercise.name).map(target => (
@@ -692,7 +694,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   const [workoutCompletionKey, setWorkoutCompletionKey] = useState<string | null>(null);
   const [workoutDraftOwnerUid, setWorkoutDraftOwnerUid] = useState<string | null>(null);
   const [verifiedExercise3DOwnerUid, setVerifiedExercise3DOwnerUid] = useState<string | null>(null);
-  const [verifiedSquatOwnerUid, setVerifiedSquatOwnerUid] = useState<string | null>(null);
+  const [verifiedComparisonOwnerUid, setVerifiedComparisonOwnerUid] = useState<string | null>(null);
   const [workoutDraftExpiresAt, setWorkoutDraftExpiresAt] = useState<string | null>(null);
   const [workoutDraftHydrated, setWorkoutDraftHydrated] = useState(false);
   const [workoutRestored, setWorkoutRestored] = useState(false);
@@ -706,6 +708,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
   const allExercisesCompleted = Boolean(workout && workout.exercises.length > 0 && completedCount === workout.exercises.length);
   const canSaveWorkout = allExercisesCompleted || (workout?.experienceVersion === 2 && completedCount > 0);
   const exercise3DPilotEnabled = exerciseLibraryEnabled || verifiedExercise3DOwnerUid !== null && verifiedExercise3DOwnerUid === workoutDraftOwnerUid;
+  const comparisonEnabled = verifiedComparisonOwnerUid !== null && verifiedComparisonOwnerUid === workoutDraftOwnerUid;
 
   useEffect(() => {
     if (!workoutDraftOwnerUid) return;
@@ -713,7 +716,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
     void getMe({ fresh: true }).then(({ user }) => {
       if (active && user.is_platform_owner === true && getFirebaseClientAuth().currentUser?.uid === workoutDraftOwnerUid) {
         setVerifiedExercise3DOwnerUid(workoutDraftOwnerUid);
-        setVerifiedSquatOwnerUid(user.training_3d_access?.squat ? workoutDraftOwnerUid : null);
+        setVerifiedComparisonOwnerUid(user.training_3d_access?.squat ? workoutDraftOwnerUid : null);
       }
     }).catch(() => undefined);
     return () => { active = false; };
@@ -1369,7 +1372,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
 
         <div className="space-y-3 py-4">
           {exercise3DPilotEnabled ? <Exercise3DPilotPreview ownerPreview={!exerciseLibraryEnabled}
-            squatComparison={verifiedSquatOwnerUid !== null && verifiedSquatOwnerUid === workoutDraftOwnerUid} /> : null}
+            comparisonEnabled={comparisonEnabled} /> : null}
           {adaptiveProgrammeAvailable && (!programme || programme.status === "ended") ? (
             <AdaptiveProgrammeSetupForm ownerPilot={exercise3DPilotEnabled} busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
           ) : null}
@@ -1465,6 +1468,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
               showExistingChoice={showExistingChoice}
               exerciseVisualsEnabled={exerciseVisualsEnabled}
               exercise3DPilotEnabled={exercise3DPilotEnabled}
+              comparisonEnabled={comparisonEnabled}
               workoutEngineV2Enabled={workoutEngineV2Enabled}
               allowRegenerate={!iosFree && !workout?.beginnerProgramme}
               reuseSetup={reuseProgrammeSetup}

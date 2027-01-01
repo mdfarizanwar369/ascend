@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import type { ExerciseVisual } from "@ascend/shared";
 import { recordWorkoutVisualEvent } from "@/lib/ascendApi";
 import { prepareExercise3D, type Exercise3DId } from "@/lib/exercise3DAssets";
@@ -12,9 +13,10 @@ type Props = {
   variationOf?: string;
   reportingEnabled?: boolean;
   exercise3D?: Exercise3DId;
+  comparisonEnabled?: boolean;
 };
 
-export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = true, exercise3D }: Props) {
+export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = true, exercise3D, comparisonEnabled = false }: Props) {
   const [failed, setFailed] = useState(false);
   const [reported, setReported] = useState(false);
   const [state3D, setState3D] = useState<Exercise3DState>("closed");
@@ -69,6 +71,10 @@ export function ExerciseVisualCard({ exercise, variationOf, reportingEnabled = t
         <button ref={watchButton} type="button" className="min-h-11 rounded-lg border border-line px-3 text-xs font-semibold text-zinc-100" onClick={() => setState3D(show3D || loading3D ? "closed" : "loading")}>
           {show3D ? "Show illustrations" : loading3D ? "Cancel 3D" : state3D === "unavailable" ? "Retry 3D" : "Watch in 3D"}
         </button>
+        {comparisonEnabled ? <Link href={`/training-3d?view=compare&exercise=${encodeURIComponent(exercise3D)}`} prefetch={false}
+          className="ml-2 inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-xs font-semibold text-lime">
+          Compare with Zoe
+        </Link> : null}
       </div> : null}
       <div className="mt-2 text-xs leading-5 text-zinc-300">
         {variationOf && variationOf.toLocaleLowerCase("en-US") !== exercise.canonicalName.toLocaleLowerCase("en-US") ? <p className="mb-1 text-zinc-400">Illustrated variation: {exercise.canonicalName}</p> : null}

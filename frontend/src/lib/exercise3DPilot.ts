@@ -190,3 +190,20 @@ export function resolveExercise3D(name: string, visualId: string): Exercise3DId 
   // requires a canonical exercise name or an alias reviewed for that movement.
   if (matchesExerciseName(name, visual)) return clip;
 }
+
+export const defaultComparisonExerciseId: Exercise3DId = "bodyweight-squat";
+
+const comparisonExercises = new Map<Exercise3DId, { id: Exercise3DId; name: string }>();
+for (const visual of exercise3DPilotVisuals) {
+  for (const name of [visual.canonicalName, ...visual.aliases]) {
+    const id = resolveExercise3D(name, visual.id);
+    if (id && !comparisonExercises.has(id)) comparisonExercises.set(id, { id, name });
+  }
+}
+
+export const exerciseComparisonOptions = [...comparisonExercises.values()]
+  .sort((first, second) => first.name.localeCompare(second.name));
+
+export function getExerciseComparisonOption(id?: string) {
+  return id ? comparisonExercises.get(id as Exercise3DId) : undefined;
+}

@@ -238,6 +238,14 @@ export class ExercisePlayer {
     this.wake()
   }
 
+  resetView() {
+    if (!this.home) return
+    this.move = null
+    this.manualFraming = false
+    this.look(this.home)
+    this.wake()
+  }
+
   setCoverage(paint: (x: number, y: number, z: number) => number) {
     this.coverage = paint
     this.repaint()

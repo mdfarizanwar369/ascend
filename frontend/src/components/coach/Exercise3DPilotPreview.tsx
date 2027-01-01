@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { exercise3DPilotVisuals, resolveExercise3D } from "@/lib/exercise3DPilot";
 import { ExerciseVisualCard } from "./ExerciseVisualCard";
 
-export function Exercise3DPilotPreview({ ownerPreview = true, squatComparison = false }: { ownerPreview?: boolean; squatComparison?: boolean }) {
+export function Exercise3DPilotPreview({ ownerPreview = true, comparisonEnabled = false }: { ownerPreview?: boolean; comparisonEnabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(exercise3DPilotVisuals[0].id);
@@ -32,9 +31,7 @@ export function Exercise3DPilotPreview({ ownerPreview = true, squatComparison = 
           </select>
         </label> : null}
         {exercise ? <ExerciseVisualCard key={selected} exercise={exercise}
-          exercise3D={resolveExercise3D(exercise.canonicalName, exercise.id)} reportingEnabled={false} /> : null}
-        {exercise?.id === "bodyweight-squat" && squatComparison ? <Link href="/training-3d?view=squat" prefetch={false}
-          className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm font-semibold text-lime">Compare with Zoe</Link> : null}
+          exercise3D={resolveExercise3D(exercise.canonicalName, exercise.id)} reportingEnabled={false} comparisonEnabled={comparisonEnabled} /> : null}
       </> : null}
     </section>
   );
