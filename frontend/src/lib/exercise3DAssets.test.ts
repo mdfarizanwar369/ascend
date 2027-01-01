@@ -5,7 +5,10 @@ import { expect, it } from "vitest";
 import { exercise3DAssetRoot } from "@/lib/exercise3DAssets";
 import { exercise3DOwnerVisuals } from "@/lib/exercise3DOwnerVisuals";
 import ownerExerciseIllustrations from "@/lib/ownerExerciseIllustrations.json";
-import { exercise3DPilotVisuals, resolveExercise3D, resolveOwnerExercise3DVisual } from "@/lib/exercise3DPilot";
+import {
+  defaultComparisonExerciseId, exercise3DPilotVisuals, exerciseComparisonOptions, getExerciseComparisonOption,
+  resolveExercise3D, resolveOwnerExercise3DVisual
+} from "@/lib/exercise3DPilot";
 import { Asset, readClip, type RigHeader } from "@/vendor/talktofit/asset";
 import pilotCatalog from "@/vendor/talktofit/pilotCatalog.json";
 import { Skin } from "@/vendor/talktofit/skin";
@@ -21,6 +24,13 @@ it("provides a distinct clip for each mapped Ascend movement and its reviewed wi
   );
   expect(canonicalClips.filter(clip => clip?.startsWith("ascend-v1-"))).toHaveLength(58);
   expect(new Set([...canonicalClips, "wide-grip-lat-pulldown"])).toEqual(new Set(Object.keys(pilotCatalog)));
+});
+
+it("makes every existing Zoe demo selectable in the owner comparison", () => {
+  expect(exerciseComparisonOptions.map(exercise => exercise.id).sort()).toEqual(Object.keys(pilotCatalog).sort());
+  expect(getExerciseComparisonOption(defaultComparisonExerciseId)?.name).toBe("Bodyweight Squat");
+  expect(getExerciseComparisonOption("wide-grip-lat-pulldown")?.name).toMatch(/wide.grip/i);
+  expect(getExerciseComparisonOption("an-unmapped-exercise")).toBeUndefined();
 });
 
 it.each(exercise3DOwnerVisuals)("keeps $canonicalName and its movement clip in the owner pilot", visual => {
