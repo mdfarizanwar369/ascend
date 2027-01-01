@@ -25,3 +25,22 @@ export type TrainingWeek3D = {
     exercises: { name: string; sets: number | null; muscles: TrainingMuscle[] }[];
   }[];
 };
+
+export function summarizeTrainingCoverage(sessions: TrainingWeek3D["sessions"]) {
+  const muscles = Object.fromEntries(trainingMuscles.map(({ id }) => [id, 0])) as Record<TrainingMuscle, number>;
+  let sets = 0;
+  let unmappedSets = 0;
+  let uncountedExercises = 0;
+  for (const session of sessions) {
+    for (const exercise of session.exercises) {
+      if (exercise.sets === null) {
+        uncountedExercises++;
+        continue;
+      }
+      sets += exercise.sets;
+      if (!exercise.muscles.length) unmappedSets += exercise.sets;
+      for (const muscle of exercise.muscles) muscles[muscle] += exercise.sets;
+    }
+  }
+  return { sets, muscles, unmappedSets, uncountedExercises };
+}

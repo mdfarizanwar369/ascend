@@ -4,9 +4,9 @@ import { query } from "../db/pool";
 import { localDateKey } from "./athleteService";
 import { workoutEvidenceTypeForSource } from "./workoutProgressionEngine";
 
-type WorkoutRow = { id: string; day: string; metadata: Record<string, unknown> | null };
+export type TrainingWorkoutRow = { id: string; day: string; metadata: Record<string, unknown> | null };
 
-const maxSessions = 300;
+export const maxTrainingWeekSessions = 300;
 const defaultTimezone = "Asia/Kuala_Lumpur";
 const musclePatterns: [TrainingMuscle, RegExp][] = [
   ["quads", /\b(?:quads|quadriceps)\b/i],
@@ -42,6 +42,13 @@ function mondayOf(day: string) {
   return date.toISOString().slice(0, 10);
 }
 
+export function getTrainingWeekPeriod(timezone: string, requestedWeek?: string, now = new Date()) {
+  const currentWeekStart = mondayOf(localDateKey(now, timezone));
+  const weekStart = requestedWeek ?? currentWeekStart;
+  if (!isMonday(weekStart) || weekStart > currentWeekStart || weekStart < "2000-01-01") return null;
+  return { weekStart, currentWeekStart };
+}
+
 function entry(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
@@ -58,7 +65,7 @@ function mappedMuscles(name: string): TrainingMuscle[] {
   return musclePatterns.filter(([, pattern]) => pattern.test(targetMuscles)).map(([id]) => id);
 }
 
-export function summarizeTrainingSessions(rows: WorkoutRow[]): TrainingWeek3D["sessions"] {
+export function summarizeTrainingSessions(rows: TrainingWorkoutRow[]): TrainingWeek3D["sessions"] {
   const seen = new Set<string>();
   const sessions: TrainingWeek3D["sessions"] = [];
   for (const { id, day, metadata } of rows) {
@@ -105,11 +112,10 @@ export async function getTrainingWeek3D(userId: string, requestedWeek?: string, 
       timezone = new Intl.DateTimeFormat("en", { timeZone: configuredTimezone }).resolvedOptions().timeZone;
     } catch { /* Invalid legacy settings use the default. */ }
   }
-  const currentWeekStart = mondayOf(localDateKey(now, timezone));
-  const weekStart = requestedWeek ?? currentWeekStart;
-  if (!isMonday(weekStart) || weekStart > currentWeekStart || weekStart < "2000-01-01") return null;
+  const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
+  if (!period) return null;
 
-  const { rows } = await query<WorkoutRow>(
+  const { rows } = await query<TrainingWorkoutRow>(
     `select id, to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, metadata
      from analytics_events
      where user_id = $1 and event_name = 'burn_log'
@@ -118,10 +124,10 @@ export async function getTrainingWeek3D(userId: string, requestedWeek?: string, 
        and jsonb_typeof(metadata->'exercises') = 'array'
      order by created_at desc, id desc
      limit $4`,
-    [userId, weekStart, timezone, maxSessions + 1],
+    [userId, period.weekStart, timezone, maxTrainingWeekSessions + 1],
   );
   return {
-    weekStart, currentWeekStart, timezone, truncated: rows.length > maxSessions,
-    sessions: summarizeTrainingSessions(rows.slice(0, maxSessions)),
+    ...period, timezone, truncated: rows.length > maxTrainingWeekSessions,
+    sessions: summarizeTrainingSessions(rows.slice(0, maxTrainingWeekSessions)),
   };
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { env } from "../config/env";
 import { getTrainingWeek3D, isMonday, summarizeTrainingSessions, training3DAccess } from "../services/trainingWeek3DService";
+import { canViewWeeklyClientTraining3D, getGymClientTrainingWeek } from "../services/coachingOverviewService";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("../db/pool", () => ({ query }));
@@ -62,5 +63,42 @@ describe("training recap", () => {
     expect(query.mock.calls[1][1]).toEqual(["owner-id", today, "Asia/Kuala_Lumpur", 301]);
     expect(isMonday("2026-02-30")).toBe(false);
     expect(isMonday("2026-12-27")).toBe(false);
+  });
+});
+
+describe("weekly client training in Coaching Overview", () => {
+  it("requires the platform owner and the weekly client pilot flag", () => {
+    const previous = env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT;
+    try {
+      env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT = true;
+      expect(canViewWeeklyClientTraining3D(true)).toBe(true);
+      expect(canViewWeeklyClientTraining3D(false)).toBe(false);
+      env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT = false;
+      expect(canViewWeeklyClientTraining3D(true)).toBe(false);
+    } finally {
+      env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT = previous;
+    }
+  });
+
+  it("summarizes each client independently using the gym week and counted sets", async () => {
+    const workout = (id: string, name: string, sets: number) => row(id, {
+      source: "ai_workout_capture", exercises: [{ name, completedSets: sets }],
+    });
+    query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur" }] }).mockResolvedValueOnce({ rows: [
+      { id: "a", name: "Alice", workouts: [workout("one", "Bodyweight Squat", 4)] },
+      { id: "b", name: "Ben", workouts: [workout("two", "Push-Up", 2)] },
+      { id: "c", name: "Cara", workouts: [] },
+    ] });
+    const week = await getGymClientTrainingWeek("gym-id", undefined, 1, "", new Date("2026-12-27T16:05:00Z"));
+    expect(week).toMatchObject({
+      weekStart: today,
+      hasMore: false,
+      clients: [
+        { id: "a", workouts: 1, sets: 4, muscles: { quads: 4, chest: 0 } },
+        { id: "b", workouts: 1, sets: 2, muscles: { quads: 0, chest: 2 } },
+        { id: "c", workouts: 0, sets: 0, latestWorkoutDay: null },
+      ],
+    });
+    expect(query.mock.calls[1][1].slice(0, 7)).toEqual(["gym-id", today, "Asia/Kuala_Lumpur", "", 17, 0, 301]);
   });
 });
