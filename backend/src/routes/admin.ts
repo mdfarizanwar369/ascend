@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { pool, query } from "../db/pool";
 import { requireAuth, requirePlatformOwner, requireRole } from "../middleware/auth";
@@ -9,7 +9,7 @@ import { deleteStoredObjects } from "../integrations/s3";
 import { permanentDeletionBlock } from "../services/userDeletionService";
 import { getAdminGymScope, getTrainerGymId, getUserGymId, scopeAllowsGym } from "../services/adminScopeService";
 import { getDailyCoachingRolloutMetrics } from "../services/dailyCoachingDecisionService";
-import { canViewWeeklyClientTraining3D, getGymClientTrainingWeek, getGymCoachingOverview } from "../services/coachingOverviewService";
+import { canViewWeeklyClientTraining3D, getCoachingClientTrainingDetail, getGymClientTrainingWeek, getGymCoachingOverview } from "../services/coachingOverviewService";
 
 export const adminRouter = Router();
 
@@ -86,10 +86,12 @@ const clientTrainingWeekSchema = z.object({
   q: z.string().trim().max(100).default(""),
 }).strict();
 
-adminRouter.get("/admin/coaching-overview/training-week", (_req, res, next) => {
+const privateTrainingWeek: RequestHandler = (_req, res, next) => {
   res.set("Cache-Control", "private, no-store");
   next();
-}, requireAuth, requirePlatformOwner, async (req, res, next) => {
+};
+
+adminRouter.get("/admin/coaching-overview/training-week", privateTrainingWeek, requireAuth, requirePlatformOwner, async (req, res, next) => {
   if (!canViewWeeklyClientTraining3D(req.user!.isPlatformOwner)) return res.status(404).json({ error: "Not found" });
   const parsed = clientTrainingWeekSchema.safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: "Choose a gym and a valid training week." });
@@ -97,6 +99,25 @@ adminRouter.get("/admin/coaching-overview/training-week", (_req, res, next) => {
     const { gymId, weekStart, page, q } = parsed.data;
     const week = await getGymClientTrainingWeek(gymId, weekStart, page, q);
     if (week === "gym-not-found") return res.status(404).json({ error: "Gym not found." });
+    if (week === "invalid-week") return res.status(400).json({ error: "Choose a current or past week beginning on Monday." });
+    res.json(week);
+  } catch (error) {
+    next(error);
+  }
+});
+
+const clientTrainingDetailSchema = clientTrainingWeekSchema.pick({ gymId: true }).extend({
+  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+adminRouter.get("/admin/coaching-overview/training-week/clients/:clientId", privateTrainingWeek, requireAuth, requirePlatformOwner, async (req, res, next) => {
+  if (!canViewWeeklyClientTraining3D(req.user!.isPlatformOwner)) return res.status(404).json({ error: "Not found" });
+  const client = z.uuid().safeParse(req.params.clientId);
+  const details = clientTrainingDetailSchema.safeParse(req.query);
+  if (!client.success || !details.success) return res.status(400).json({ error: "Choose a client, gym and valid training week." });
+  try {
+    const week = await getCoachingClientTrainingDetail(details.data.gymId, client.data, details.data.weekStart);
+    if (week === "client-not-found") return res.status(404).json({ error: "Client not found." });
     if (week === "invalid-week") return res.status(400).json({ error: "Choose a current or past week beginning on Monday." });
     res.json(week);
   } catch (error) {

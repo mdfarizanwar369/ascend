@@ -2541,6 +2541,11 @@ export function getCoachingClientTrainingWeek(
   return authed<CoachingClientTrainingWeek>(`/admin/coaching-overview/training-week?${search}`, { signal, cache: "no-store" });
 }
 
+export function getCoachingClientTrainingDetail(gymId: string, clientId: string, weekStart: string, signal?: AbortSignal) {
+  const search = new URLSearchParams({ gymId, weekStart });
+  return authed<TrainingWeek3D>(`/admin/coaching-overview/training-week/clients/${encodeURIComponent(clientId)}?${search}`, { signal, cache: "no-store" });
+}
+
 export function getAdminRevenue() {
   return authedCached<{
     byGym: Array<{

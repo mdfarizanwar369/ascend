@@ -61,13 +61,18 @@ export function Training3DGate({ view, initialExerciseId }: { view: View; initia
 
   const enabled = typeof access === "object" && (view === "week" ? access.flags.week : access.flags.squat);
   return (
-    <main className="ascend-page min-h-screen px-4 pb-10 pt-5 text-white">
+    <main className={`min-h-screen px-4 pb-10 text-white ${enabled && view === "week" ? "bg-[#101516] pt-2" : "ascend-page pt-5"}`}>
       <div className="mx-auto max-w-4xl">
-        <Link className="inline-flex min-h-11 items-center text-sm text-zinc-300" href={view === "compare" ? "/coach" : "/journey"}>← {view === "compare" ? "Coach Zoe" : "Journey"}</Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link className="inline-flex min-h-11 items-center text-sm text-zinc-300" href={view === "compare" ? "/coach" : "/journey"}>← {view === "compare" ? "Coach Zoe" : "Journey"}</Link>
+          {enabled && typeof access === "object" && view === "week" && access.flags.squat ? (
+            <Link prefetch={false} href="/training-3d?view=compare" className="inline-flex min-h-11 items-center text-sm text-[#a5efc5]">Compare with Zoe</Link>
+          ) : null}
+        </div>
         {enabled && typeof access === "object" ? <>
-          {access.flags.week && access.flags.squat ? <nav aria-label="3D preview" className="mb-4 flex gap-4 text-sm">
-            <Link prefetch={false} href="/training-3d" aria-current={view === "week" ? "page" : undefined} className={view === "week" ? "min-h-11 py-3 font-semibold text-lime" : "min-h-11 py-3 text-zinc-400"}>Training week</Link>
-            <Link prefetch={false} href="/training-3d?view=compare" aria-current={view === "compare" ? "page" : undefined} className={view === "compare" ? "min-h-11 py-3 font-semibold text-lime" : "min-h-11 py-3 text-zinc-400"}>Compare with Zoe</Link>
+          {view === "compare" && access.flags.week && access.flags.squat ? <nav aria-label="3D preview" className="mb-4 flex gap-4 text-sm">
+            <Link prefetch={false} href="/training-3d" className="min-h-11 py-3 text-zinc-400">Training week</Link>
+            <Link prefetch={false} href="/training-3d?view=compare" aria-current="page" className="min-h-11 py-3 font-semibold text-lime">Compare with Zoe</Link>
           </nav> : null}
           {view === "week" ? <TrainingWeek key={access.uid} />
             : <ExerciseComparison key={`${access.uid}:${initialExerciseId ?? ""}`} initialExerciseId={initialExerciseId}

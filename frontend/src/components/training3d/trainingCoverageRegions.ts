@@ -1,38 +1,86 @@
 import { trainingMuscles, type TrainingMuscle } from "@ascend/shared";
 
+export const trainingCoverageModel = "male";
+
+// Label positions on the resting model, shared by both recaps.
+export const coverageLabelPoints: Record<TrainingMuscle, [number, number, number]> = {
+  quads: [.100, .713, -.17],
+  glutes: [.096, .942, -.36],
+  hamstrings: [-.096, .666, -.37],
+  calves: [.105, .37, -.36],
+  back: [.098, 1.24, -.34],
+  chest: [-.100, 1.35, .006],
+  shoulders: [.212, 1.41, -.11],
+  biceps: [-.219, 1.22, -.10],
+  triceps: [-.218, 1.22, -.30],
+  core: [.041, 1.11, .003],
+};
+
 function smooth(edge: number, span: number, value: number) {
   const ratio = Math.max(0, Math.min(1, (value - edge) / span));
   return ratio * ratio * (3 - 2 * ratio);
 }
 
-function band(value: number, low: number, high: number, feather: number) {
-  return smooth(low, feather, value) * (1 - smooth(high - feather, feather, value));
+function oval(x: number, y: number, cx: number, cy: number, rx: number, ry: number) {
+  const across = (x - cx) / rx;
+  const along = (y - cy) / ry;
+  return 1 - smooth(0.60, 0.38, across * across + along * along);
 }
 
-// Broad regions on the standing female rig. The squat player uses its original exercise overlays.
-export function regionCoverage(x: number, y: number, z: number, counts: Record<TrainingMuscle, number>, selected: TrainingMuscle | null) {
-  const height = y / 1.71;
-  const width = Math.abs(x);
-  // The standing squat frame is offset behind the origin. Use its midline
-  // from ankle to torso so front and back refer to the body, not world z = 0.
-  const depth = z - (-0.295 + 0.13 * smooth(0.13, 0.61, height));
-  const front = smooth(-0.016, 0.055, depth);
-  const back = 1 - smooth(-0.036, 0.054, depth);
-  const trunk = 1 - smooth(0.12, 0.07, width);
-  const leg = band(width, 0.015, 0.205, 0.047);
-  const upperArm = band(width, 0.148, 0.292, 0.048) * band(height, 0.638, 0.783, 0.041);
-  const areas: Record<TrainingMuscle, number> = {
-    quads: band(height, 0.265, 0.495, 0.055) * front * leg,
-    glutes: band(height, 0.445, 0.555, 0.044) * back * leg,
-    hamstrings: band(height, 0.265, 0.465, 0.055) * back * leg,
-    calves: band(height, 0.10, 0.29, 0.050) * (0.10 + back * 0.90) * leg,
-    back: band(height, 0.58, 0.80, 0.055) * back * trunk,
-    chest: band(height, 0.675, 0.79, 0.037) * front * trunk,
-    shoulders: band(height, 0.718, 0.853, 0.054) * band(width, 0.112, 0.29, 0.053),
-    biceps: upperArm * front,
-    triceps: upperArm * back,
-    core: band(height, 0.53, 0.704, 0.045) * front * trunk,
+function muscleWeight(id: TrainingMuscle, x: number, height: number, front: number, back: number) {
+  // Areas follow the resting squat rig. Leave gaps between adjacent regions and across the sternum.
+  switch (id) {
+    case "quads": return oval(x, height, .079, .395, .082, .13) * front;
+    case "glutes": return oval(x, height, .085, .52, .090, .059) * back;
+    case "hamstrings": return oval(x, height, .086, .368, .070, .112) * back;
+    case "calves": return oval(x, height, .096, .205, .078, .084) * (.12 + back * .88);
+    case "back": return oval(x, height, .077, .683, .082, .115) * back;
+    case "chest": return oval(x, height, .083, .747, .074, .052) * front;
+    case "shoulders": return oval(x, height, .183, .783, .063, .065);
+    case "biceps": return oval(x, height, .198, .681, .063, .063) * front;
+    case "triceps": return oval(x, height, .196, .676, .064, .064) * back;
+    case "core": return oval(x, height, .043, .611, .064, .083) * front;
+  }
+}
+
+function frontOf(height: number, z: number) {
+  const depth = z - (-.295 + .13 * smooth(.13, .61, height));
+  return smooth(-.052, .108, depth);
+}
+
+export function coverageIntensity(sets: number) {
+  // Compress the range without turning several working sets into the same highlight as one.
+  return sets > 0 ? Math.min(.98, .45 + .065 * sets) : 0;
+}
+
+export function createCoveragePaint(counts: Record<TrainingMuscle, number>, selected: TrainingMuscle | null) {
+  const active = trainingMuscles.filter(({ id }) => counts[id] > 0 && (!selected || selected === id))
+    .map(({ id }) => ({ id, intensity: coverageIntensity(counts[id]) }));
+  if (!active.length) return () => 0;
+  return (x: number, y: number, z: number) => {
+    const height = y / 1.81;
+    const width = Math.abs(x) / 1.12;
+    const front = frontOf(height, z);
+    let level = 0;
+    for (const { id, intensity } of active) {
+      level = Math.max(level, muscleWeight(id, width, height, front, 1 - front) * intensity);
+    }
+    return level;
   };
-  const opacity = (id: TrainingMuscle) => counts[id] ? Math.min(1, .20 + counts[id] * .095) * areas[id] : 0;
-  return selected ? opacity(selected) : Math.max(...trainingMuscles.map(({ id }) => opacity(id)));
+}
+
+export function pickTrainingMuscle(x: number, y: number, z: number) {
+  const height = y / 1.81;
+  const width = Math.abs(x) / 1.12;
+  const front = frontOf(height, z);
+  let selected: TrainingMuscle | null = null;
+  let strongest = .28;
+  for (const { id } of trainingMuscles) {
+    const strength = muscleWeight(id, width, height, front, 1 - front);
+    if (strength > strongest) {
+      selected = id;
+      strongest = strength;
+    }
+  }
+  return selected;
 }

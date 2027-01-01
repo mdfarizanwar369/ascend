@@ -6,7 +6,7 @@ import {
 import { env } from "../config/env";
 import { query } from "../db/pool";
 import { listAdminGyms, type AdminGymScope } from "./adminScopeService";
-import { getTrainingWeekPeriod, maxTrainingWeekSessions, summarizeTrainingSessions, type TrainingWorkoutRow } from "./trainingWeek3DService";
+import { getTrainingWeekPeriod, maxTrainingWeekSessions, readTrainingWeekSessions, summarizeTrainingSessions, type TrainingWorkoutRow } from "./trainingWeek3DService";
 
 const trainingClientsPerPage = 16;
 
@@ -39,6 +39,20 @@ function validTimeZone(value: string) {
 
 export function canViewWeeklyClientTraining3D(isPlatformOwner: boolean) {
   return isPlatformOwner && env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT;
+}
+
+export async function getCoachingClientTrainingDetail(gymId: string, clientId: string, requestedWeek: string, now = new Date()) {
+  const { rows } = await query<{ timezone: string }>(`
+    select gym.timezone
+    from gyms gym
+    join users member on member.gym_id = gym.id
+    where gym.id = $1 and member.id = $2 and member.primary_role = 'client' and member.status = 'active'
+  `, [gymId, clientId]);
+  if (!rows[0]) return "client-not-found";
+  const timezone = validTimeZone(rows[0].timezone);
+  const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
+  if (!period) return "invalid-week";
+  return readTrainingWeekSessions(clientId, timezone, period, { through: now, gymId });
 }
 
 export async function getGymClientTrainingWeek(
