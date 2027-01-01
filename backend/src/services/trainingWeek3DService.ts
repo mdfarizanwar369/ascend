@@ -114,17 +114,25 @@ export async function getTrainingWeek3D(userId: string, requestedWeek?: string, 
   }
   const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
   if (!period) return null;
+  return readTrainingWeekSessions(userId, timezone, period);
+}
 
+export async function readTrainingWeekSessions(
+  userId: string, timezone: string, period: NonNullable<ReturnType<typeof getTrainingWeekPeriod>>, coaching?: { through: Date; gymId: string }
+): Promise<TrainingWeek3D> {
   const { rows } = await query<TrainingWorkoutRow>(
     `select id, to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, metadata
      from analytics_events
      where user_id = $1 and event_name = 'burn_log'
        and created_at >= ($2::date::timestamp at time zone $3)
        and created_at < (($2::date + 7)::timestamp at time zone $3)
+       ${coaching ? `and created_at <= $5::timestamptz
+         and exists (select 1 from users member where member.id = $1 and member.gym_id = $6
+           and member.primary_role = 'client' and member.status = 'active')` : ""}
        and jsonb_typeof(metadata->'exercises') = 'array'
      order by created_at desc, id desc
      limit $4`,
-    [userId, period.weekStart, timezone, maxTrainingWeekSessions + 1],
+    [userId, period.weekStart, timezone, maxTrainingWeekSessions + 1, ...(coaching ? [coaching.through.toISOString(), coaching.gymId] : [])],
   );
   return {
     ...period, timezone, truncated: rows.length > maxTrainingWeekSessions,

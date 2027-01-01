@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { env } from "../config/env";
 import { getTrainingWeek3D, isMonday, summarizeTrainingSessions, training3DAccess } from "../services/trainingWeek3DService";
-import { canViewWeeklyClientTraining3D, getGymClientTrainingWeek } from "../services/coachingOverviewService";
+import { canViewWeeklyClientTraining3D, getCoachingClientTrainingDetail, getGymClientTrainingWeek } from "../services/coachingOverviewService";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("../db/pool", () => ({ query }));
@@ -100,5 +100,21 @@ describe("weekly client training in Coaching Overview", () => {
       ],
     });
     expect(query.mock.calls[1][1].slice(0, 7)).toEqual(["gym-id", today, "Asia/Kuala_Lumpur", "", 17, 0, 301]);
+  });
+
+  it("only reads a selected active client in the requested gym", async () => {
+    const now = new Date("2026-12-28T16:05:00Z");
+    query.mockResolvedValueOnce({ rows: [] });
+    expect(await getCoachingClientTrainingDetail("wrong-gym", "a", today, now)).toBe("client-not-found");
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][1]).toEqual(["wrong-gym", "a"]);
+
+    query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur" }] }).mockResolvedValueOnce({ rows: [
+      row("one", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 2 }] }),
+    ] });
+    const detail = await getCoachingClientTrainingDetail("right-gym", "a", today, now);
+    expect(detail).toMatchObject({ weekStart: today, sessions: [{ id: "one", day: today, exercises: [{ name: "Push-Up", sets: 2 }] }] });
+    expect(query.mock.calls[2][0]).toContain("member.gym_id = $6");
+    expect(query.mock.calls[2][1]).toEqual(["a", today, "Asia/Kuala_Lumpur", 301, now.toISOString(), "right-gym"]);
   });
 });

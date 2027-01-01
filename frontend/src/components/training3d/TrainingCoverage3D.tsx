@@ -1,39 +1,52 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Rotate3D } from "lucide-react";
+import { Rotate3D, X } from "lucide-react";
 import { trainingMuscles, type TrainingMuscle } from "@ascend/shared";
 import { exercise3DLibrary, prepareExercise3D } from "@/lib/exercise3DAssets";
 import type { ExercisePlayer } from "@/vendor/talktofit";
-import { regionCoverage } from "./trainingCoverageRegions";
+import { coverageLabelPoints, createCoveragePaint, pickTrainingMuscle, trainingCoverageModel } from "./trainingCoverageRegions";
 import { TrainingCoverageAtlas } from "./TrainingCoverageAtlas";
 
-const button = "min-h-11 rounded-lg border border-line px-3 text-sm font-semibold disabled:opacity-40";
-
-export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, compact = false }: {
+export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMuscleChange, coaching, periodTitle }: {
   counts: Record<TrainingMuscle, number>;
   muscle: TrainingMuscle | null;
   angle: "front" | "back";
   onAngleChange: (angle: "front" | "back") => void;
-  compact?: boolean;
+  onMuscleChange: (muscle: TrainingMuscle | null) => void;
+  coaching?: boolean;
+  periodTitle?: string | null;
 }) {
   const [body, setBody] = useState<"loading" | "ready" | "unavailable">("loading");
+  const [aligned, setAligned] = useState(true);
+  const [labels, setLabels] = useState<{ name: string; left: number; top: number }[]>([]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<ExercisePlayer>();
+  const handlePick = useRef(onMuscleChange);
+  useEffect(() => { handlePick.current = onMuscleChange; }, [onMuscleChange]);
 
   useEffect(() => {
     const target = canvas.current;
     if (!target) return;
     let active = true;
-    const unavailable = () => { if (active) setBody("unavailable"); };
+    const unavailable = () => {
+      if (!active) return;
+      active = false;
+      player.current?.dispose();
+      player.current = undefined;
+      setBody("unavailable");
+    };
     const timeout = window.setTimeout(unavailable, 15000);
     target.addEventListener("webglcontextlost", unavailable);
-    void prepareExercise3D("bodyweight-squat", "female").then(async ({ ExercisePlayer }) => {
+    void prepareExercise3D("bodyweight-squat", trainingCoverageModel).then(async ({ ExercisePlayer }) => {
       if (!active) return;
-      const instance = new ExercisePlayer(target, { library: exercise3DLibrary, accent: 0x94ffbc });
+      const instance = new ExercisePlayer(target, {
+        library: exercise3DLibrary, accent: 0x93ffd0, graphite: true,
+        onSurfacePick: (x, y, z) => handlePick.current(pickTrainingMuscle(x, y, z)),
+      });
       player.current = instance;
       instance.pause();
-      if (await instance.load("bodyweight-squat", "female") && active) setBody("ready");
+      if (await instance.load("bodyweight-squat", trainingCoverageModel) && active) setBody("ready");
       else unavailable();
     }).catch(unavailable).finally(() => window.clearTimeout(timeout));
     return () => {
@@ -46,69 +59,98 @@ export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, compa
   }, []);
 
   useEffect(() => {
-    if (body === "ready") player.current?.setCoverage((x, y, z) => regionCoverage(x, y, z, counts, muscle));
+    if (body === "ready") player.current?.setCoverage(createCoveragePaint(counts, muscle));
   }, [body, counts, muscle]);
   useEffect(() => {
-    if (body === "ready") player.current?.showFrom([0, 0.07, angle === "front" ? 1 : -1]);
+    if (body !== "ready") return;
+    player.current?.showFrom([0, 0.07, angle === "front" ? 1 : -1]);
+    setAligned(true);
   }, [body, angle]);
+  useEffect(() => {
+    const instance = player.current;
+    const target = canvas.current;
+    if (body !== "ready" || !aligned || !instance || !target) return;
+    const visible = trainingMuscles.filter(({ id, view }) => view === angle && counts[id] > 0)
+      .sort((a, b) => {
+        if (!coaching && angle === "front") {
+          const emphasis = (id: TrainingMuscle) => Number(id === "core" || id === "quads");
+          return emphasis(b.id) - emphasis(a.id) || counts[b.id] - counts[a.id];
+        }
+        return counts[b.id] - counts[a.id];
+      }).slice(0, 2);
+    const update = () => setLabels(visible.map(({ id, name }) => ({ name, ...instance.projectCoveragePoint(coverageLabelPoints[id]) })));
+    update();
+    const size = new ResizeObserver(update);
+    size.observe(target);
+    return () => size.disconnect();
+  }, [body, aligned, angle, counts, coaching]);
 
-  if (!compact) {
-    const focused = trainingMuscles.find(({ id }) => id === muscle)?.name;
-    return (
-      <section className="min-w-0 overflow-hidden rounded-[1.5rem] border border-[#2b4a42] bg-[#0b191e] shadow-[0_18px_45px_rgba(0,0,0,0.28)]">
-        <div className="relative isolate h-[19rem] bg-[radial-gradient(ellipse_at_50%_51%,#286551_0%,#153a31_36%,#0b1b21_78%)] sm:h-[26rem]">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(164,255,207,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(164,255,207,.08)_1px,transparent_1px)] [background-size:27px_27px] [mask-image:radial-gradient(ellipse_at_center,#000_35%,transparent_86%)]" />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-[24%] top-[15%] aspect-square rounded-full border border-[#8bf4c2]/15 shadow-[0_0_45px_rgba(88,235,172,0.14)]" />
-          {body !== "ready" ? <div role="img" aria-label={angle === "front" ? "Front view of training coverage" : "Back view of training coverage"}
-            className="pointer-events-none absolute inset-x-12 inset-y-7 flex items-center justify-center">
-            <TrainingCoverageAtlas counts={counts} view={angle} muscle={muscle} />
-          </div> : null}
-          <canvas ref={canvas} role={body === "ready" ? "img" : undefined}
-            aria-label={body === "ready" ? "Rotatable body highlighting training coverage" : undefined}
-            className={`relative block h-full w-full ${body === "ready" ? "touch-none" : "pointer-events-none opacity-0"}`} />
-          <h2 className="pointer-events-none absolute left-3 top-3 rounded-full border border-[#6ab69c]/30 bg-[#0c2226]/95 px-2.5 py-1 text-xs font-semibold text-[#e2fff1]">
-            {focused ?? "Training coverage"}
-          </h2>
-          <span className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-[#071719]/95 px-2.5 py-1 text-xs text-[#d0e9df]">
-            {body === "ready" ? <><Rotate3D size={14} aria-hidden="true" />Drag to rotate</>
-              : <span role="status">{body === "loading" ? "Loading 3D body…" : "Static preview"}</span>}
-          </span>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-[#29443d] px-3 py-2">
-          <div role="group" aria-label="Body angle" className="flex rounded-xl border border-[#324f47] bg-[#081317] p-0.5">
-            {(["front", "back"] as const).map(view => (
-              <button key={view} type="button" onClick={() => onAngleChange(view)} aria-pressed={angle === view}
-                className={`ascend-pressable min-h-11 rounded-lg px-3 text-xs font-semibold ${angle === view ? "bg-[#a3f8cb] text-[#102821]" : "text-[#c7e1d8]"}`}>
-                {view === "front" ? "Front" : "Back"}
-              </button>
-            ))}
-          </div>
-          <span className="flex items-center gap-1.5 text-xs text-[#b3cfc6]">
-            <span aria-hidden="true" className="h-1.5 w-6 rounded-full bg-gradient-to-r from-[#325c50] to-[#abffcc]" />
-            Brighter means more sets
-          </span>
-        </div>
-      </section>
-    );
+  function look(view: "front" | "back") {
+    if (view === angle) player.current?.showFrom([0, .07, view === "front" ? 1 : -1]);
+    setAligned(true);
+    onAngleChange(view);
   }
 
-  return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-      <h2 className="p-4 text-sm font-semibold">Training coverage</h2>
-      <div className="relative h-72 bg-[radial-gradient(ellipse_at_50%_44%,#245d4c,#102822_53%,#0b181e_86%)] sm:h-96">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(164,255,207,.06)_1px,transparent_1px),linear-gradient(90deg,rgba(164,255,207,.06)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:linear-gradient(transparent,#000_65%,transparent)]" />
-        <canvas ref={canvas} role="img" aria-label="Rotatable body highlighting training coverage" className="block h-full w-full touch-none" />
-        {body !== "ready" ? <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center text-sm text-zinc-200">
-          {body === "loading" ? "Loading 3D body…" : "The muscle list is available below. 3D could not open."}
-        </p> : <p className="pointer-events-none absolute bottom-2 left-3 text-xs text-zinc-300">Drag to rotate</p>}
-      </div>
-      <div className="flex items-center justify-between gap-2 p-3">
-        <div className="flex gap-2">
-          {(["front", "back"] as const).map(view => <button key={view} type="button" className={button}
-            disabled={body !== "ready"} aria-pressed={angle === view} onClick={() => onAngleChange(view)}>{view === "front" ? "Front" : "Back"}</button>)}
-        </div>
-        <span className="text-xs text-zinc-300">Brighter means more sets</span>
-      </div>
+  const focused = trainingMuscles.find(({ id }) => id === muscle);
+  const angleButtons = (
+    <div role="group" aria-label="Body angle" className="flex w-fit rounded-full border border-[#3b4847] bg-[#141a1a]/95 p-0.5">
+      {(["front", "back"] as const).map(view => (
+        <button key={view} type="button" onClick={() => look(view)} aria-pressed={angle === view}
+          className={`ascend-pressable min-h-11 rounded-full px-3 text-xs font-semibold ${angle === view ? "bg-[#83f5bb] text-[#10281e]" : "text-[#d1e1db]"}`}>
+          {view === "front" ? "Front" : "Back"}
+        </button>
+      ))}
     </div>
+  );
+  return (
+    <section aria-label="Training coverage" className="min-w-0 overflow-hidden rounded-2xl bg-[#101516]">
+      <div className="relative isolate h-[clamp(18rem,89vw,25rem)] bg-[radial-gradient(ellipse_at_50%_53%,#344442_0%,#1b2425_43%,#101516_82%)] sm:h-[25rem]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-2 h-[32%] overflow-hidden [mask-image:radial-gradient(ellipse_at_50%_57%,black,transparent_76%)]">
+          <div className="absolute inset-x-[-25%] inset-y-[-90%] bg-[linear-gradient(#a0ebcb35_1px,transparent_1px),linear-gradient(90deg,#a0ebcb35_1px,transparent_1px)] [background-size:32px_20px] [transform:perspective(150px)_rotateX(58deg)]" />
+        </div>
+        {body !== "ready" ? (
+          <div role="img" aria-label={angle === "front" ? "Front view of training coverage" : "Back view of training coverage"}
+            className="pointer-events-none absolute inset-x-10 inset-y-5 flex items-center justify-center">
+            <TrainingCoverageAtlas counts={counts} view={angle} muscle={muscle} />
+          </div>
+        ) : null}
+        <canvas ref={canvas} role={body === "ready" ? "img" : undefined}
+          aria-label={body === "ready" ? "Rotatable body highlighting training coverage" : undefined}
+          onPointerMove={event => { if (aligned && event.buttons) setAligned(false); }}
+          onWheel={() => { if (aligned) setAligned(false); }}
+          className={`relative block h-full w-full ${body === "ready" ? "touch-none" : "pointer-events-none opacity-0"}`} />
+        {coaching ? (
+          <div className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-2">
+            {periodTitle ? <h2 className="line-clamp-2 min-w-0 pt-1 text-base font-semibold leading-tight">{periodTitle}</h2> : <span />}
+            <div className="pointer-events-auto shrink-0">{angleButtons}</div>
+          </div>
+        ) : null}
+        {body === "ready" && aligned && !focused ? labels.map(label => (
+          <span key={label.name} aria-hidden="true" style={{ left: `${label.left}%`, top: `${label.top}%` }}
+            className={`pointer-events-none absolute flex -translate-y-1/2 items-center whitespace-nowrap text-[11px] font-semibold leading-none text-[#f1fcf7] [text-shadow:0_1px_4px_#101516] ${label.left < 50 ? "-translate-x-full flex-row-reverse" : ""}`}>
+            <span className="size-1.5 rounded-full bg-[#dcffeb]" />
+            <span className="h-px w-4 bg-[#d4eee2] min-[380px]:w-6" />
+            <span className="px-1">{label.name}</span>
+          </span>
+        )) : null}
+        {focused ? (
+          <div className={`absolute flex items-center rounded-full border border-[#5a826f] bg-[#101918]/95 text-xs font-semibold text-[#e1faeb] ${coaching ? "bottom-3 left-2" : "left-3 top-3"}`}>
+            <p role="status" className="px-3">{focused.name} · {counts[focused.id]} {counts[focused.id] === 1 ? "set" : "sets"}</p>
+            <button type="button" onClick={() => onMuscleChange(null)} aria-label="Clear muscle selection" className="grid size-11 place-items-center rounded-full"><X size={15} aria-hidden="true" /></button>
+          </div>
+        ) : null}
+        <span className="pointer-events-none absolute bottom-3 right-2 flex items-center gap-1 rounded-full bg-[#0d1415]/95 px-2 py-1 text-xs text-[#d5e3df]">
+          {body === "ready" ? <><Rotate3D size={14} aria-hidden="true" />Drag to rotate</>
+            : <span role="status">{body === "loading" ? "Loading 3D body…" : "Static preview"}</span>}
+        </span>
+      </div>
+      <div className={`flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1.5 ${coaching ? "border-t border-[#303939]" : ""}`}>
+        {!coaching ? angleButtons : null}
+        <span className="flex items-center gap-1.5 text-xs text-[#acc1b9]">
+          <span aria-hidden="true" className="h-1 w-5 rounded-full bg-gradient-to-r from-[#395b4e] to-[#9dffca]" />
+          Brighter means more sets
+        </span>
+      </div>
+    </section>
   );
 }

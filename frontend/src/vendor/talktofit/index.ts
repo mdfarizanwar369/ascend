@@ -27,6 +27,9 @@ export interface PlayerOptions {
   onFrame?: (frame: number) => void
   /** A click on the body: 1 is the first muscle, 0 is none. */
   onMuscle?: (muscle: number) => void
+  /** Weekly coverage uses anatomical regions of the posed surface. */
+  onSurfacePick?: (x: number, y: number, z: number) => void
+  graphite?: boolean
 }
 
 const FOV = 6
@@ -93,7 +96,7 @@ export class ExercisePlayer {
   ) {
     this.library = options.library
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+    this.renderer.setPixelRatio(Math.min(options.graphite ? 1.5 : 2, devicePixelRatio))
     this.setColors(options.accent ?? 0xff5a4e, options.background ?? null)
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c3cf, 1.5))
     for (const [strength, ...at] of [[2.1, -2.5, 5, 3.5], [0.9, 2, 2, -3], [0.5, 1, 0, 2]]) {
@@ -252,6 +255,12 @@ export class ExercisePlayer {
     this.wake()
   }
 
+  projectCoveragePoint([x, y, z]: [number, number, number]) {
+    this.camera.updateMatrixWorld()
+    const point = new THREE.Vector3(x, y, z).project(this.camera)
+    return { left: (point.x + 1) * 50, top: (1 - point.y) * 50 }
+  }
+
   /** Show one muscle, or all of them with 0. */
   select(muscle: number) {
     this.muscle = muscle
@@ -338,6 +347,8 @@ export class ExercisePlayer {
 
   private skinMaterial(map: THREE.Texture) {
     const material = new THREE.MeshStandardMaterial({ map, color: 0xcad5e1, roughness: 0.6, side: THREE.DoubleSide })
+    const graphite = this.options.graphite
+    material.customProgramCacheKey = () => graphite ? 'graphite-coverage' : 'exercise'
     material.onBeforeCompile = (shader) => {
       for (const [name, uniform] of Object.entries(this.paint)) shader.uniforms['paint_' + name] = uniform
       shader.vertexShader = shader.vertexShader
@@ -352,7 +363,12 @@ export class ExercisePlayer {
           '#include <map_fragment>',
           `#include <map_fragment>
           float mark = smoothstep(0.0, 1.0, clamp(paint_bias + vPaint * paint_gain, 0.0, 1.0));
-          diffuseColor.rgb = mix(diffuseColor.rgb, paint_tint, paint_most * mark);`,
+          ${graphite ? `
+          float anatomy = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          diffuseColor.rgb = vec3(0.013, 0.016, 0.020) + anatomy * vec3(0.118, 0.127, 0.137);
+          diffuseColor.rgb = mix(diffuseColor.rgb, paint_tint * (0.37 + anatomy * 0.63), 0.94 * mark);
+          ` : `
+          diffuseColor.rgb = mix(diffuseColor.rgb, paint_tint, paint_most * mark);`}`,
         )
     }
     return material
@@ -500,7 +516,7 @@ export class ExercisePlayer {
   }
 
   private pick(event: PointerEvent) {
-    if (!this.loaded || !this.options.onMuscle) return
+    if (!this.loaded || (!this.options.onMuscle && !this.options.onSurfacePick)) return
     const box = this.canvas.getBoundingClientRect()
     const ray = new THREE.Raycaster()
     ray.setFromCamera(
@@ -509,6 +525,7 @@ export class ExercisePlayer {
     )
     const { points, triangles, clip } = this.loaded.skin
     const [a, b, c, hit] = [0, 0, 0, 0].map(() => new THREE.Vector3())
+    const surface = new THREE.Vector3()
     let nearest = Infinity
     let muscle = 0
     let start = 0
@@ -522,11 +539,13 @@ export class ExercisePlayer {
         if (distance < nearest) {
           nearest = distance
           muscle = group
+          surface.copy(hit)
         }
       }
       start += size
     })
-    this.options.onMuscle(muscle)
+    if (nearest < Infinity) this.options.onSurfacePick?.(surface.x, surface.y, surface.z)
+    this.options.onMuscle?.(muscle)
   }
 }
 
