@@ -1,5 +1,7 @@
 "use client";
 
+import { SavedWorkout3DLink } from "@/components/training3d/SavedWorkout3DLink";
+
 import { BusyIcon, FeedbackRing } from "@/components/tracking/ActionFeedback";
 import { iosFeedback } from "@/lib/iosFeedback";
 import { useIosFreeEdition, useIosApp } from "@/lib/appEdition";
@@ -84,6 +86,7 @@ type WorkoutSaveSuccess = {
   caloriesLabel: string;
   coachMessage: string;
   momentumEarned: number;
+  training3DWorkoutId?: string;
 };
 
 type ObservedExerciseDraft = WorkoutSessionExerciseDetails;
@@ -1537,6 +1540,7 @@ export function CoachHubClient({ openWorkout = false }: { openWorkout?: boolean 
                           <p className="mt-1 font-semibold">{savedWorkoutSummary.workoutType}</p>
                         </div>
                       </div>
+                      <SavedWorkout3DLink workoutId={savedWorkoutSummary.training3DWorkoutId} from="coach" />
                       {workoutDebrief?.enabled && !(workoutDebrief.status === "available" && workoutDebrief.access?.mode === "automatic" && !workoutDebrief.access.canGenerate) ? (
                         <CoachZoeWorkoutDebrief
                           debrief={workoutDebrief}

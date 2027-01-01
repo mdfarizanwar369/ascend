@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import QRCode from "qrcode";
-import { ArrowRight, CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, Clock3, Copy, MessageCircle, Search, Share2, Sparkles, TrendingUp, Trophy, Users, X } from "lucide-react";
+import { ArrowRight, Box, CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, Clock3, Copy, MessageCircle, Search, Share2, Sparkles, TrendingUp, Trophy, Users, X } from "lucide-react";
 import { ptBookingEnabled } from "@/lib/ptBookingFlag";
 import { useMonthlyChallengesAvailable } from "@/lib/useMonthlyChallengesAvailable";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
@@ -40,7 +40,7 @@ function queueActionText(task: TrainerAction) {
   return task.alertId ? "Review client" : "Open conversation";
 }
 
-export function TrainerActionDesk() {
+export function TrainerActionDesk({ initialView = "today" }: { initialView?: View }) {
   const monthlyChallengesEnabled = useMonthlyChallengesAvailable();
   const [clients, setClients] = useState<TrainerQueueClient[]>([]);
   const [alerts, setAlerts] = useState<TrainerQueueAlert[]>([]);
@@ -49,7 +49,8 @@ export function TrainerActionDesk() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [pendingApproval, setPendingApproval] = useState(false);
-  const [view, setView] = useState<View>("today");
+  const [view, setView] = useState<View>(initialView);
+  const [weekly3DAvailable, setWeekly3DAvailable] = useState(false);
   const [bucket, setBucket] = useState<Bucket>("followups");
   const [visibleLimit, setVisibleLimit] = useState(2);
   const [search, setSearch] = useState("");
@@ -66,6 +67,7 @@ export function TrainerActionDesk() {
       try {
         const me = await getMe();
         if (!active) return;
+        setWeekly3DAvailable(me.user.is_platform_owner === true && me.user.weekly_client_training_3d === true);
         if (me.roles.includes("trainer") && !me.roles.some((role) => role === "owner" || role === "admin") && me.user.trainer_status && me.user.trainer_status !== "active") {
           setPendingApproval(true);
           setLoading(false);
@@ -216,7 +218,16 @@ export function TrainerActionDesk() {
       <p className="mt-5 flex items-center gap-2 text-xs text-zinc-500"><Check size={15} className="text-lime" /> Prioritized by urgency, then recency.</p>
     </section> : null}
 
-    {view === "clients" ? <section className="mt-5" aria-label="Find clients"><h2 className="text-lg font-semibold">Find any client</h2><p className="mt-1 text-sm text-zinc-400">Search your {clients.length} assigned clients by name or email.</p><label className="mt-4 flex h-12 items-center gap-2 rounded-xl border border-line bg-ink px-3 focus-within:border-calm"><Search size={18} className="text-zinc-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search client name" aria-label="Search client name" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none" /></label>
+    {view === "clients" ? <section className="mt-5" aria-label="Find clients">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Find any client</h2>
+        {weekly3DAvailable ? <Link href="/trainer/weekly-3d" prefetch={false}
+          className="ascend-pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#42725d] bg-[#162d24] px-3 text-sm font-semibold text-[#bcf8d7]">
+          <Box size={16} aria-hidden="true" />Weekly 3D
+        </Link> : null}
+      </div>
+      <p className="mt-1 text-sm text-zinc-400">Search your {clients.length} assigned clients by name or email.</p>
+      <label className="mt-4 flex h-12 items-center gap-2 rounded-xl border border-line bg-ink px-3 focus-within:border-calm"><Search size={18} className="text-zinc-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search client name" aria-label="Search client name" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none" /></label>
       {query ? <div className="mt-3 grid gap-2">{searchResults.map((client) => <div key={client.id} className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-surface p-2.5"><ProfileAvatar src={client.profile_photo_url} name={client.full_name} size="sm" /><span className="min-w-0 flex-1 truncate text-sm font-semibold">{client.full_name}</span><button type="button" onClick={() => { setSelectedInsightsClientId(client.id); switchView("insights"); }} className="ascend-pressable min-h-10 rounded-lg border border-line px-2 text-xs text-zinc-200">Graph</button><Link href={`/trainer/clients/${client.id}`} className="ascend-pressable grid h-10 w-10 place-items-center rounded-lg bg-lime text-ink" aria-label={`Open ${client.full_name}`}><ChevronRight size={17} /></Link></div>)}{!searchResults.length ? <p className="rounded-xl border border-line bg-surface p-4 text-sm text-zinc-400">No matching client. Try another name.</p> : null}{searchResults.length === 8 ? <p className="text-xs text-zinc-400">Keep typing to narrow the results.</p> : null}</div> : <div className="mt-16 flex flex-col items-center text-center"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-calm/15 text-purple-200"><Users size={23} /></span><p className="mt-3 text-sm font-semibold">Search your clients</p><p className="mt-1 text-xs text-zinc-400">Type a name to open a profile or graph.</p></div>}
       <details className="mt-16 rounded-2xl border border-line bg-surface p-4"><summary className="cursor-pointer text-sm font-semibold">Invite a client</summary><p className="mt-3 text-xs leading-5 text-zinc-400">Clients confirm your trainer connection before their fitness information is shared.</p><p className="mt-2 text-xs text-zinc-400">{clientLimit === null ? `${clients.length} assigned clients` : `${clients.length} of ${clientLimit} active client places used`}</p>{referralCode ? <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-ink p-3"><p className="min-w-0 break-all text-lg font-semibold tracking-wider text-lime">{referralCode}</p>{referralQr ? <Image src={referralQr} alt={`QR code for trainer referral ${referralCode}`} width={80} height={80} unoptimized className="shrink-0 rounded-lg bg-white p-1" /> : null}</div> : null}<div className="mt-3 flex gap-2"><button type="button" onClick={() => void (referralCode ? navigator.clipboard.writeText(referralCode).then(() => setStatus("Referral code copied.")).catch(() => setStatus("Could not copy code.")) : createTrainerReferralCode().then((result) => setReferralCode(result.referral.code)).catch(() => setStatus("Could not create a referral code.")))} className="ascend-pressable flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line text-xs font-semibold"><Copy size={15} />{referralCode ? "Copy code" : "Create code"}</button><button type="button" onClick={() => void shareReferral()} className="ascend-pressable flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-lime text-xs font-semibold text-ink"><Share2 size={15} />Share link</button></div></details>
     </section> : null}

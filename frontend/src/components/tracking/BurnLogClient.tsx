@@ -49,12 +49,12 @@ function understandBurnText(text: string) {
   return { activityType, durationMinutes: Math.max(durationMinutes, 1) };
 }
 
-export function BurnLogClient({ scheduleId }: { scheduleId?: string }) {
+export function BurnLogClient({ scheduleId, initialDetailed = false }: { scheduleId?: string; initialDetailed?: boolean }) {
   const coachedSessionsEnabled = trainerSessionCaptureEnabled();
   const homeworkFeatureEnabled = trainerHomeworkEnabled();
   const captureFeatureEnabled = workoutCaptureEnabled();
   const canUseDetailedCapture = captureFeatureEnabled;
-  const [loggingMode, setLoggingMode] = useState<"quick" | "detailed">("quick");
+  const [loggingMode, setLoggingMode] = useState<"quick" | "detailed">(initialDetailed ? "detailed" : "quick");
   const [detailedBusy, setDetailedBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activityType, setActivityType] = useState("Strength training");

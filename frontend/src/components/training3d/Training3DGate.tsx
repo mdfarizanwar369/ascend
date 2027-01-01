@@ -13,7 +13,9 @@ const ExerciseComparison = dynamic(() => import("./ExerciseComparison").then(mod
 type View = "week" | "compare";
 type Access = { uid: string; flags: Training3DAccess } | "pending" | "unavailable";
 
-export function Training3DGate({ view, initialExerciseId }: { view: View; initialExerciseId?: string }) {
+export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrigin, emptyPreview = false }: {
+  view: View; initialExerciseId?: string; workoutId?: string; workoutOrigin?: "coach" | "log"; emptyPreview?: boolean;
+}) {
   const [access, setAccess] = useState<Access>("pending");
   useEffect(() => {
     let active = true;
@@ -60,11 +62,15 @@ export function Training3DGate({ view, initialExerciseId }: { view: View; initia
   }, []);
 
   const enabled = typeof access === "object" && (view === "week" ? access.flags.week : access.flags.squat);
+  const fromCoach = view === "compare" || Boolean(workoutId && workoutOrigin === "coach");
+  const fromLog = view === "week" && Boolean(workoutId && workoutOrigin === "log");
   return (
     <main className={`min-h-screen px-4 pb-10 text-white ${enabled && view === "week" ? "bg-[#101516] pt-2" : "ascend-page pt-5"}`}>
       <div className="mx-auto max-w-4xl">
         <div className="flex items-center justify-between gap-3">
-          <Link className="inline-flex min-h-11 items-center text-sm text-zinc-300" href={view === "compare" ? "/coach" : "/journey"}>← {view === "compare" ? "Coach Zoe" : "Journey"}</Link>
+          <Link className="inline-flex min-h-11 items-center text-sm text-zinc-300" href={fromCoach ? "/coach" : fromLog ? "/burn-log?mode=detailed" : "/journey"}>
+            ← {fromCoach ? "Coach Zoe" : fromLog ? "Workout log" : "Journey"}
+          </Link>
           {enabled && typeof access === "object" && view === "week" && access.flags.squat ? (
             <Link prefetch={false} href="/training-3d?view=compare" className="inline-flex min-h-11 items-center text-sm text-[#a5efc5]">Compare with Zoe</Link>
           ) : null}
@@ -74,7 +80,7 @@ export function Training3DGate({ view, initialExerciseId }: { view: View; initia
             <Link prefetch={false} href="/training-3d" className="min-h-11 py-3 text-zinc-400">Training week</Link>
             <Link prefetch={false} href="/training-3d?view=compare" aria-current="page" className="min-h-11 py-3 font-semibold text-lime">Compare with Zoe</Link>
           </nav> : null}
-          {view === "week" ? <TrainingWeek key={access.uid} />
+          {view === "week" ? <TrainingWeek key={`${access.uid}:${workoutId ?? ""}:${emptyPreview}`} workoutId={workoutId} emptyPreview={emptyPreview} />
             : <ExerciseComparison key={`${access.uid}:${initialExerciseId ?? ""}`} initialExerciseId={initialExerciseId}
               replayEnabled={access.flags.replay === true} />}
         </> : <p role="status" className="ascend-inset mt-4 p-4 text-sm text-zinc-300">

@@ -17,9 +17,9 @@ type Coverage = ReturnType<typeof summarizeTrainingCoverage>;
 type Preview = Coverage & { workouts: number; truncated: boolean };
 
 export function TrainingRecap({ week, preview }: { week: TrainingWeek3D | null; preview?: Preview }) {
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState<string | null>(week?.selectedDay ?? null);
   const [muscle, setMuscle] = useState<TrainingMuscle | null>(null);
-  const [angle, setAngle] = useState<"front" | "back">("front");
+  const [angleOverride, setAngle] = useState<"front" | "back" | null>(null);
 
   const allSessions = week?.sessions ?? noSessions;
   const recap = useMemo(() => summarizeTrainingCoverage(allSessions), [allSessions]);
@@ -43,6 +43,7 @@ export function TrainingRecap({ week, preview }: { week: TrainingWeek3D | null; 
   }, [week]);
 
   const selected = timeline.find(({ day }) => day === selectedDay);
+  const angle = angleOverride ?? selected?.view ?? "front";
   const sessions = selected?.sessions ?? allSessions;
   const { muscles: counts, sets, unmappedSets, uncountedExercises } = selected?.coverage ?? (week ? recap : preview ?? emptyCoverage);
   const workouts = week ? sessions.length : preview?.workouts ?? 0;

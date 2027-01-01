@@ -9,11 +9,12 @@ import { BrandMark } from "@/components/BrandMark";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { getCachedAccountProfile, loadAccountPlan, loadAccountProfile } from "@/lib/accountSession";
 
-export function AppShell({ children, active, lockViewport = false, showQuickCapture = true }: {
+export function AppShell({ children, active, lockViewport = false, showQuickCapture = true, returnHref }: {
   children: React.ReactNode;
   active: "client" | "trainer" | "admin" | "founder";
   lockViewport?: boolean;
   showQuickCapture?: boolean;
+  returnHref?: string;
 }) {
   const [account, setAccount] = useState<{
     email?: string;
@@ -33,7 +34,7 @@ export function AppShell({ children, active, lockViewport = false, showQuickCapt
     { href: "/admin", label: roles.includes("owner") ? "Business" : "Admin", icon: Shield, key: "admin", show: canAdmin },
     { href: "/founder", label: "Founder", icon: Crown, key: "founder", show: canFounder }
   ].filter((item) => item.show);
-  const backHref = active === "founder" ? "/founder" : active === "admin" ? "/admin" : active === "trainer" ? "/trainer" : "/dashboard";
+  const backHref = returnHref ?? (active === "founder" ? "/founder" : active === "admin" ? "/admin" : active === "trainer" ? "/trainer" : "/dashboard");
   const isOperational = active !== "client";
 
   useEffect(() => {

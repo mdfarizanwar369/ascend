@@ -158,7 +158,7 @@ function CoachingRoster({ data }: { data: CoachingOverview & { gym: NonNullable<
   );
 }
 
-export function CoachingOverviewClient() {
+export function CoachingOverviewClient({ weeklyOnly = false }: { weeklyOnly?: boolean }) {
   const [data, setData] = useState<CoachingOverview | null>(null);
   const [gymId, setGymId] = useState<string>();
   const [loading, setLoading] = useState(true);
@@ -182,8 +182,8 @@ export function CoachingOverviewClient() {
     <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 pt-3">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-lime">Owner workspace</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Coaching overview</h1>
+          <p className="text-xs font-semibold text-lime">{weeklyOnly ? "Trainer workspace" : "Owner workspace"}</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{weeklyOnly ? "Weekly 3D" : "Coaching overview"}</h1>
         </div>
         {data && data.gyms.length > 1 ? <label className="flex max-w-full items-center gap-2 text-sm text-zinc-300">
           Gym <select aria-label="Gym" value={gymId ?? data.gym?.id ?? ""} onChange={(event) => {
@@ -199,7 +199,7 @@ export function CoachingOverviewClient() {
             className="ascend-pressable min-h-11 rounded-xl border border-line px-3 font-semibold text-calm">Try again</button>
         </div>
           : data?.gym ? <>
-            {data.weeklyClientTraining3D ? <div role="group" aria-label="Coaching overview view" className="flex w-fit gap-1 rounded-xl border border-line bg-ink p-1">
+            {data.weeklyClientTraining3D && !weeklyOnly ? <div role="group" aria-label="Coaching overview view" className="flex w-fit gap-1 rounded-xl border border-line bg-ink p-1">
               <button type="button" aria-pressed={view === "roster"} onClick={() => setView("roster")}
                 className={`ascend-pressable min-h-11 rounded-lg px-3 text-sm font-semibold ${view === "roster" ? "bg-lime/15 text-lime" : "text-zinc-300"}`}>PT roster</button>
               <button type="button" aria-pressed={view === "weekly"} onClick={() => setView("weekly")}
@@ -207,7 +207,9 @@ export function CoachingOverviewClient() {
                 <Box size={16} aria-hidden="true" />Weekly 3D
               </button>
             </div> : null}
-            {data.weeklyClientTraining3D && view === "weekly"
+            {weeklyOnly && !data.weeklyClientTraining3D
+              ? <p role="status" className="text-sm text-zinc-300">This preview is unavailable for this account.</p>
+              : data.weeklyClientTraining3D && (weeklyOnly || view === "weekly")
               ? <CoachingClientTrainingWeekView key={data.gym.id} gymId={data.gym.id} />
               : <CoachingRoster key={data.gym.id} data={{ ...data, gym: data.gym }} />}
           </>

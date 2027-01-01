@@ -18,6 +18,7 @@ export type TrainingWeek3D = {
   currentWeekStart: string;
   timezone: string;
   truncated: boolean;
+  selectedDay?: string;
   sessions: {
     id: string;
     day: string;

@@ -12,7 +12,8 @@ export const viewport: Viewport = {
   viewportFit: "cover"
 };
 
-export default function TrainerPage() {
+export default async function TrainerPage({ searchParams }: { searchParams?: Promise<{ view?: string }> }) {
+  const params = await searchParams;
   return (
     <AppShell active="trainer" lockViewport>
       <RoleGate
@@ -22,7 +23,7 @@ export default function TrainerPage() {
         requiredPlan="trainer_pro"
         planFeature="Trainer dashboard"
       >
-        <TrainerActionDesk />
+        <TrainerActionDesk initialView={params?.view === "clients" ? "clients" : "today"} />
       </RoleGate>
     </AppShell>
   );

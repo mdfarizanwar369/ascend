@@ -20,6 +20,7 @@ import { synthesizeVoiceReply } from "../services/voiceSpeechService";
 import { hasExerciseVisualAccess } from "../services/exerciseVisualAccess";
 import { getVoiceTodayData, voiceTodayQuery } from "../services/voiceTodayService";
 import { getTrainingWeek3D, isMonday, training3DAccess } from "../services/trainingWeek3DService";
+import { canViewWeeklyClientTraining3D } from "../services/coachingOverviewService";
 
 export const meRouter = Router();
 
@@ -28,11 +29,16 @@ meRouter.get("/me/training-week-3d", (_req, res, next) => {
   next();
 }, requireAuth, requirePlatformOwner, async (req, res, next) => {
   if (!training3DAccess(req.user!.isPlatformOwner).week) return res.status(404).json({ error: "Not found" });
-  const request = z.object({ weekStart: z.string().refine(isMonday).optional() }).strict().safeParse(req.query);
+  const request = z.object({
+    weekStart: z.string().refine(isMonday).optional(),
+    workoutId: z.uuid().optional(),
+  }).strict().refine(value => !(value.weekStart && value.workoutId)).safeParse(req.query);
   if (!request.success) return res.status(400).json({ error: "Choose a valid week beginning on Monday." });
   try {
-    const week = await getTrainingWeek3D(req.user!.id, request.data.weekStart);
-    if (!week) return res.status(400).json({ error: "This week is out of range." });
+    const week = await getTrainingWeek3D(req.user!.id, request.data.weekStart, new Date(), request.data.workoutId);
+    if (!week) return request.data.workoutId
+      ? res.status(404).json({ error: "This workout has no available 3D recap." })
+      : res.status(400).json({ error: "This week is out of range." });
     res.json(week);
   } catch (error) { next(error); }
 });
@@ -111,6 +117,7 @@ meRouter.get("/me", requireAuth, async (req, res) => {
       ...user,
       is_platform_owner: req.user!.isPlatformOwner,
       training_3d_access: training3DAccess(req.user!.isPlatformOwner),
+      weekly_client_training_3d: canViewWeeklyClientTraining3D(req.user!.isPlatformOwner),
       voice_beta_enabled: voiceBetaEnabled(req.user!),
       exercise_visuals_enabled: hasExerciseVisualAccess(req.user!),
       body_scan_owner_preview_enabled: env.BODY_SCAN_UNIVERSAL_OWNER_PREVIEW && req.user!.isPlatformOwner,
