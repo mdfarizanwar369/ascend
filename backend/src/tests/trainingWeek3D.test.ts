@@ -138,12 +138,22 @@ describe("weekly client training in Coaching Overview", () => {
     expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0][1]).toEqual(["wrong-gym", "a"]);
 
-    query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur" }] }).mockResolvedValueOnce({ rows: [
+    query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur", gym_id: "right-gym", full_name: "Alice" }] }).mockResolvedValueOnce({ rows: [
       row("one", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 2 }] }),
     ] });
     const detail = await getCoachingClientTrainingDetail("right-gym", "a", today, now);
-    expect(detail).toMatchObject({ weekStart: today, sessions: [{ id: "one", day: today, exercises: [{ name: "Push-Up", sets: 2 }] }] });
-    expect(query.mock.calls[2][0]).toContain("member.gym_id = $6");
+    expect(detail).toMatchObject({ clientName: "Alice", weekStart: today, sessions: [{ id: "one", day: today, exercises: [{ name: "Push-Up", sets: 2 }] }] });
+    expect(query.mock.calls[2][0]).toContain("member.gym_id is not distinct from $6::uuid");
     expect(query.mock.calls[2][1]).toEqual(["a", today, "Asia/Kuala_Lumpur", 301, now.toISOString(), "right-gym"]);
+  });
+
+  it("opens the current week of a client directly, without a roster or gym selection", async () => {
+    const now = new Date("2026-12-27T16:05:00Z");
+    query.mockResolvedValueOnce({ rows: [{ timezone: null, gym_id: null, full_name: "Evan" }] }).mockResolvedValueOnce({ rows: [] });
+    expect(await getCoachingClientTrainingDetail(undefined, "a", undefined, now)).toMatchObject({
+      clientName: "Evan", weekStart: today, currentWeekStart: today, sessions: [],
+    });
+    expect(query.mock.calls[0][1]).toEqual([null, "a"]);
+    expect(query.mock.calls[1][1]).toEqual(["a", today, "Asia/Kuala_Lumpur", 301, now.toISOString(), null]);
   });
 });

@@ -16,7 +16,7 @@ const emptyCoverage = summarizeTrainingCoverage(noSessions);
 type Coverage = ReturnType<typeof summarizeTrainingCoverage>;
 type Preview = Coverage & { workouts: number; truncated: boolean };
 
-export function TrainingRecap({ week, preview }: { week: TrainingWeek3D | null; preview?: Preview }) {
+export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { week: TrainingWeek3D | null; preview?: Preview; coaching?: boolean }) {
   const [selectedDay, setSelectedDay] = useState<string | null>(week?.selectedDay ?? null);
   const [muscle, setMuscle] = useState<TrainingMuscle | null>(null);
   const [angleOverride, setAngle] = useState<"front" | "back" | null>(null);
@@ -111,11 +111,11 @@ export function TrainingRecap({ week, preview }: { week: TrainingWeek3D | null; 
                 <button key={day.day} type="button" aria-label={`${day.label}, ${trainingDayLabel(day.day)}${logged ? ", workouts logged" : ""}`}
                   aria-pressed={active} onClick={() => selectDay(day)}
                   className={`${periodButton} pb-1 pt-0.5 ${active ? "border-[#83f5bb] bg-[#17372b] text-[#b7ffdb]" : "border-transparent text-[#bbcbc6] hover:border-[#476557]"}`}>
-                  {!preview ? day.label : null}
+                  {!coaching ? day.label : null}
                   <span className={`flex w-full justify-center ${logged ? "" : "opacity-60"}`}>
                     <TrainingCoverageAtlas counts={day.coverage.muscles} view={day.view} mini />
                   </span>
-                  {preview ? day.label : null}
+                  {coaching ? day.label : null}
                 </button>
               );
             })}
@@ -125,18 +125,18 @@ export function TrainingRecap({ week, preview }: { week: TrainingWeek3D | null; 
 
       <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1.13fr)_minmax(0,0.87fr)]">
         <TrainingCoverage3D counts={counts} muscle={muscle} angle={angle} onAngleChange={setAngle}
-          coaching={Boolean(preview)} periodTitle={sessionTitle}
+          coaching={coaching} periodTitle={sessionTitle}
           onMuscleChange={id => setMuscle(current => id === current ? null : id)} />
         <div className="grid min-w-0 gap-3">
-          <dl className={`grid min-w-0 divide-x divide-[#303939] border-y border-[#303939] py-1 ${preview ? "grid-cols-2" : "grid-cols-3"}`}>
-            {(preview ? metrics.slice(0, 2) : metrics).map(({ label, value }) => (
+          <dl className={`grid min-w-0 divide-x divide-[#303939] border-y border-[#303939] py-1 ${coaching ? "grid-cols-2" : "grid-cols-3"}`}>
+            {(coaching ? metrics.slice(0, 2) : metrics).map(({ label, value }) => (
               <div key={label} className="flex min-w-0 flex-col gap-1 px-2 py-2.5 text-center sm:px-3">
                 <dt className="order-last text-[11px] leading-snug text-[#bacbc3] sm:text-xs">{label}</dt>
                 <dd className="break-all text-xl font-semibold leading-none tracking-tight tabular-nums sm:text-2xl">{number.format(value)}</dd>
               </div>
             ))}
           </dl>
-          {!preview ? breakdown : null}
+          {!coaching ? breakdown : null}
         </div>
       </div>
 
@@ -171,7 +171,7 @@ export function TrainingRecap({ week, preview }: { week: TrainingWeek3D | null; 
           {muscle && !counts[muscle] ? <p className="text-sm text-[#bacbc3]">No logged sets for this muscle in the selection.</p> : null}
         </section>
       ) : null}
-      {preview ? breakdown : null}
+      {coaching ? breakdown : null}
     </div>
   );
 }

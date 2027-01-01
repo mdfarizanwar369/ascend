@@ -1,4 +1,4 @@
-import type { summarizeTrainingCoverage } from "./trainingWeek3D";
+import type { summarizeTrainingCoverage, TrainingWeek3D } from "./trainingWeek3D";
 
 export const COACHING_FOLLOW_UP_DAYS = 14;
 export const COACHING_FOLLOW_UP_SESSIONS_LEFT = 2;
@@ -38,3 +38,5 @@ export type CoachingClientTrainingWeek = {
     truncated: boolean;
   })[];
 };
+
+export type CoachingClientTrainingDetail = TrainingWeek3D & { clientName: string };
