@@ -7,7 +7,7 @@ export async function report(event: Record<string, unknown>) {
   await fetch("/iphone-qa-report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
 }
 
-const clips = ["push-up", "bodyweight-reverse-lunge", "lat-pulldown", "pull-ups"];
+const clips = ["push-up", "bodyweight-reverse-lunge", "jumping-jack", "pull-ups"];
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const findButton = (root: ParentNode, name: string) =>
   Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find(button => button.textContent?.trim() === name);

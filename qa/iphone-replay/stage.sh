@@ -35,16 +35,16 @@ mkdir -p frontend/public/iphone-qa-clips
 get_clip() {
   local name=$1
   local url=$2
-  curl --fail --retry 3 --silent --show-error "$url" -o "$QA/$name-source.mp4"
-  ffmpeg -nostdin -v error -y -ss 1 -i "$QA/$name-source.mp4" -t 5 -an -vf 'scale=640:-2' -pix_fmt yuv420p -c:v libx264 -movflags +faststart "frontend/public/iphone-qa-clips/$name.mp4"
+  local filter=${3:-scale=640:-2}
+  ffmpeg -nostdin -v error -y -rw_timeout 25000000 -ss 1 -i "$url" -t 5 -an -vf "$filter" -pix_fmt yuv420p -c:v libx264 -movflags +faststart -threads 2 "frontend/public/iphone-qa-clips/$name.mp4"
 }
-get_clip push-up https://assets.mixkit.co/videos/731/731-720.mp4 &
+get_clip push-up https://videos.pexels.com/video-files/5802475/5802475-hd_1920_1080_30fps.mp4 'scale=640:-2,crop=408:234:72:118' &
 clip_one=$!
-get_clip bodyweight-reverse-lunge https://assets.mixkit.co/videos/52315/52315-720.mp4 &
+get_clip bodyweight-reverse-lunge https://videos.pexels.com/video-files/8456719/8456719-hd_1080_1920_25fps.mp4 &
 clip_two=$!
-get_clip lat-pulldown https://assets.mixkit.co/active_storage/video_items/100523/1725383056/100523-video-720.mp4 &
+get_clip jumping-jack https://videos.pexels.com/video-files/7746545/7746545-hd_1080_1920_30fps.mp4 &
 clip_three=$!
-get_clip pull-ups https://assets.mixkit.co/active_storage/video_items/100552/1725385923/100552-video-720.mp4 &
+get_clip pull-ups https://videos.pexels.com/video-files/5752496/5752496-uhd_2160_3840_25fps.mp4 &
 clip_four=$!
 for clip in "$clip_one" "$clip_two" "$clip_three" "$clip_four"; do wait "$clip"; done
 
