@@ -52,6 +52,45 @@ type Maker<T extends Numbers> = {
   BYTES_PER_ELEMENT: number
 }
 
+const coverageModelCache = new Map<string, Promise<CoverageModel>>();
+type CoverageModel = {
+  framing: Framing;
+  positions: Float32Array;
+  normals: Float32Array;
+  uv: Uint16Array;
+  indices: Uint16Array;
+};
+
+/** Reads one gzip-compressed resting pose. Workout playback continues to use the animated rig. */
+export function readCoverageModel(url: string) {
+  const cached = coverageModelCache.get(url);
+  if (cached) return cached;
+  const model = get(url).then(async response => {
+    if (!response.body) throw new Error("Coverage model is empty");
+    const bytes = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    const header = new DataView(bytes);
+    if (bytes.byteLength < 16 || header.getUint32(0) !== 0x41435631) throw new Error("Invalid coverage model");
+    const offset = header.getUint32(4, true);
+    if (offset < 16 || offset % 4 || offset > bytes.byteLength) throw new Error("Invalid coverage header");
+    const { framing, vertices, indices: count } = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 8, offset - 8))) as {
+      framing: Framing; vertices: number; indices: number;
+    };
+    if (!Number.isInteger(vertices) || vertices <= 0 || vertices > 65536 || !Number.isInteger(count) ||
+        count <= 0 || count % 3 || offset + vertices * 14 + count * 2 !== bytes.byteLength) {
+      throw new Error("Invalid coverage geometry");
+    }
+    const positions = Float32Array.from(new Int16Array(bytes, offset, vertices * 3), value => value / 10000);
+    const packed = new Int8Array(bytes, offset + vertices * 6, vertices * 4);
+    const normals = Float32Array.from({ length: vertices * 3 }, (_, i) => packed[i + Math.floor(i / 3)] / 127);
+    const uv = new Uint16Array(bytes, offset + vertices * 10, vertices * 2);
+    const indices = new Uint16Array(bytes, offset + vertices * 14, count);
+    return { framing, positions, normals, uv, indices };
+  });
+  coverageModelCache.set(url, model);
+  void model.catch(() => { if (coverageModelCache.get(url) === model) coverageModelCache.delete(url); });
+  return model;
+}
+
 export class Asset<H extends Header = Header> {
   constructor(
     readonly header: H,

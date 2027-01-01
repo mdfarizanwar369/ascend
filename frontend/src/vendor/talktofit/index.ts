@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { Library, type Asset, type Framing, type Header, type Sex } from './asset'
+import { Library, readCoverageModel, type Asset, type Framing, type Header, type Sex } from './asset'
 import { paintMuscles, paintSpot } from './paint'
 import { Skin, type Weights } from './skin'
 
@@ -72,6 +72,7 @@ export class ExercisePlayer {
   private readonly accent = new THREE.Color()
   private readonly skins = new Map<Sex, Promise<THREE.Texture>>()
   private loaded: Loaded | null = null
+  private staticCoverage: { figure: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; framing: Framing } | null = null
   private request: AbortController | null = null
   private raf = 0
   private last = 0
@@ -220,6 +221,28 @@ export class ExercisePlayer {
     this.wake()
   }
 
+  async loadCoverageModel(url: string, sex: Sex) {
+    this.request?.abort()
+    const request = this.request = new AbortController()
+    const [pose, texture] = await Promise.all([readCoverageModel(url), this.texture(sex)])
+    if (request.signal.aborted) return false
+    this.clear()
+    const mesh = new THREE.BufferGeometry()
+    mesh.setAttribute('position', new THREE.BufferAttribute(pose.positions, 3))
+    mesh.setAttribute('normal', new THREE.BufferAttribute(pose.normals, 3))
+    mesh.setAttribute('uv', new THREE.BufferAttribute(pose.uv, 2, true))
+    mesh.setAttribute('paint', new THREE.BufferAttribute(new Float32Array(pose.positions.length / 3), 1))
+    mesh.setIndex(new THREE.BufferAttribute(pose.indices, 1))
+    const figure = new THREE.Mesh(mesh, this.skinMaterial(texture))
+    this.scene.add(figure)
+    this.staticCoverage = { figure, framing: pose.framing }
+    this.home = this.view(pose.framing)
+    this.look(this.home)
+    this.repaint()
+    this.wake()
+    return true
+  }
+
   pause() {
     this.running = false
     this.wake()
@@ -233,7 +256,7 @@ export class ExercisePlayer {
   }
 
   showFrom(from: Framing["from"]) {
-    const framing = this.loaded?.skin.clip.header.camera
+    const framing = this.staticCoverage?.framing ?? this.loaded?.skin.clip.header.camera
     if (!framing) return
     this.move = null
     this.manualFraming = true
@@ -314,6 +337,13 @@ export class ExercisePlayer {
   }
 
   private clear() {
+    if (this.staticCoverage) {
+      const { figure } = this.staticCoverage
+      this.scene.remove(figure)
+      figure.geometry.dispose()
+      figure.material.dispose()
+      this.staticCoverage = null
+    }
     if (!this.loaded) return
     this.scene.remove(this.loaded.group)
     this.loaded.group.traverse((object) => {
@@ -375,6 +405,26 @@ export class ExercisePlayer {
   }
 
   private repaint() {
+    if (this.staticCoverage) {
+      const { geometry } = this.staticCoverage.figure
+      const position = geometry.getAttribute('position').array
+      const paint = geometry.getAttribute('paint') as THREE.BufferAttribute
+      const coverage = this.coverage
+      if (coverage) {
+        for (let i = 0; i < paint.count; i++) {
+          const offset = i * 3
+          const level = THREE.MathUtils.clamp(coverage(position[offset], position[offset + 1], position[offset + 2]), 0, 1)
+          paint.setX(i, level > 0 ? 0.5 - Math.sin(Math.asin(1 - 2 * level) / 3) : 0)
+        }
+      } else {
+        paint.array.fill(0)
+      }
+      this.paint.tint.value.copy(this.accent)
+      this.paint.bias.value = 0
+      this.paint.gain.value = 1
+      paint.needsUpdate = true
+      return
+    }
     if (!this.loaded) return
     const { skin, body } = this.loaded
     const radius = this.mistake && skin.clip.header.guides?.[this.mistake.id]?.radius
@@ -506,9 +556,10 @@ export class ExercisePlayer {
     this.camera.aspect = clientWidth / clientHeight
     this.camera.updateProjectionMatrix()
     const header = this.loaded?.skin.clip.header
-    if (header) {
-      this.home = this.view(header.camera)
-      const guide = this.mistake && header.guides?.[this.mistake.id]
+    const framing = this.staticCoverage?.framing ?? header?.camera
+    if (framing) {
+      this.home = this.view(framing)
+      const guide = this.mistake && header?.guides?.[this.mistake.id]
       this.move = null
       this.look(guide ? this.view(guide) : this.manualFraming ? { ...this.home, from: currentDirection } : this.home)
     }
@@ -516,16 +567,21 @@ export class ExercisePlayer {
   }
 
   private pick(event: PointerEvent) {
-    if (!this.loaded || (!this.options.onMuscle && !this.options.onSurfacePick)) return
+    if (!(this.staticCoverage && this.options.onSurfacePick) && !(this.loaded && this.options.onMuscle)) return
     const box = this.canvas.getBoundingClientRect()
     const ray = new THREE.Raycaster()
     ray.setFromCamera(
       new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2),
       this.camera,
     )
+    if (this.staticCoverage && this.options.onSurfacePick) {
+      const first = ray.intersectObject(this.staticCoverage.figure, false)[0]
+      if (first) this.options.onSurfacePick(first.point.x, first.point.y, first.point.z)
+      return
+    }
+    if (!this.loaded || !this.options.onMuscle) return
     const { points, triangles, clip } = this.loaded.skin
     const [a, b, c, hit] = [0, 0, 0, 0].map(() => new THREE.Vector3())
-    const surface = new THREE.Vector3()
     let nearest = Infinity
     let muscle = 0
     let start = 0
@@ -539,13 +595,11 @@ export class ExercisePlayer {
         if (distance < nearest) {
           nearest = distance
           muscle = group
-          surface.copy(hit)
         }
       }
       start += size
     })
-    if (nearest < Infinity) this.options.onSurfacePick?.(surface.x, surface.y, surface.z)
-    this.options.onMuscle?.(muscle)
+    this.options.onMuscle(muscle)
   }
 }
 

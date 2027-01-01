@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Rotate3D, X } from "lucide-react";
 import { trainingMuscles, type TrainingMuscle } from "@ascend/shared";
-import { exercise3DLibrary, prepareExercise3D } from "@/lib/exercise3DAssets";
+import { exercise3DLibrary } from "@/lib/exercise3DAssets";
 import type { ExercisePlayer } from "@/vendor/talktofit";
+import { readCoverageModel } from "@/vendor/talktofit/asset";
 import { coverageLabelPoints, createCoveragePaint, pickTrainingMuscle, trainingCoverageModel } from "./trainingCoverageRegions";
 import { TrainingCoverageAtlas } from "./TrainingCoverageAtlas";
+
+const modelURL = "/training-coverage/neutral-male-v1.bin";
 
 export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMuscleChange, coaching, periodTitle }: {
   counts: Record<TrainingMuscle, number>;
@@ -38,7 +41,9 @@ export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMus
     };
     const timeout = window.setTimeout(unavailable, 15000);
     target.addEventListener("webglcontextlost", unavailable);
-    void prepareExercise3D("bodyweight-squat", trainingCoverageModel).then(async ({ ExercisePlayer }) => {
+    void Promise.all([
+      import("@/vendor/talktofit"), readCoverageModel(modelURL), exercise3DLibrary.skin(trainingCoverageModel),
+    ]).then(async ([{ ExercisePlayer }]) => {
       if (!active) return;
       const instance = new ExercisePlayer(target, {
         library: exercise3DLibrary, accent: 0x93ffd0, graphite: true,
@@ -46,7 +51,7 @@ export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMus
       });
       player.current = instance;
       instance.pause();
-      if (await instance.load("bodyweight-squat", trainingCoverageModel) && active) setBody("ready");
+      if (await instance.loadCoverageModel(modelURL, trainingCoverageModel) && active) setBody("ready");
       else unavailable();
     }).catch(unavailable).finally(() => window.clearTimeout(timeout));
     return () => {
