@@ -70,7 +70,8 @@ export function Training3DGate({ view, initialExerciseId }: { view: View; initia
             <Link prefetch={false} href="/training-3d?view=compare" aria-current={view === "compare" ? "page" : undefined} className={view === "compare" ? "min-h-11 py-3 font-semibold text-lime" : "min-h-11 py-3 text-zinc-400"}>Compare with Zoe</Link>
           </nav> : null}
           {view === "week" ? <TrainingWeek key={access.uid} />
-            : <ExerciseComparison key={`${access.uid}:${initialExerciseId ?? ""}`} initialExerciseId={initialExerciseId} />}
+            : <ExerciseComparison key={`${access.uid}:${initialExerciseId ?? ""}`} initialExerciseId={initialExerciseId}
+              replayEnabled={access.flags.replay === true} />}
         </> : <p role="status" className="ascend-inset mt-4 p-4 text-sm text-zinc-300">
           {access === "pending" ? "Checking access…" : "This preview is unavailable for this account."}
         </p>}

@@ -50,4 +50,21 @@ describe("Firebase browser authentication security policy", () => {
     const page = rules.find(rule => rule.source === "/:path((?!__).*)");
     expect(page.headers).toContainEqual({ key: "X-Frame-Options", value: "DENY" });
   });
+
+  it("scopes pose WebAssembly to the worker and same-origin compatibility frame", async () => {
+    const rules = await productionHeaders();
+    const page = rules.find(rule => rule.source === "/:path((?!__).*)");
+    expect(page.headers.find(header => header.key === "Content-Security-Policy").value).not.toContain("wasm-unsafe-eval");
+    const worker = rules.find(rule => rule.source === "/pose-replay/v1/worker.js");
+    expect(worker.headers).toContainEqual({
+      key: "Content-Security-Policy",
+      value: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'",
+    });
+    const frame = rules.find(rule => rule.source === "/pose-replay/v1/compatibility.html");
+    expect(frame.headers).toContainEqual({ key: "X-Frame-Options", value: "SAMEORIGIN" });
+    expect(frame.headers).toContainEqual({
+      key: "Content-Security-Policy",
+      value: "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'",
+    });
+  });
 });

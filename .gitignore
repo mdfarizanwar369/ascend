@@ -35,6 +35,8 @@ ios/App/build/
 ios/App/DerivedData/
 ios/App/App/public/
 frontend/public/food-label-ocr/
+frontend/public/pose-replay/v1/worker.js
+frontend/public/pose-replay/v1/wasm/
 ios/App/App/capacitor.config.json
 ios/App/App/GoogleService-Info.plist
 ios/App/Pods/

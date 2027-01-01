@@ -22,9 +22,11 @@ const musclePatterns: [TrainingMuscle, RegExp][] = [
 ];
 
 export function training3DAccess(isPlatformOwner: boolean): Training3DAccess {
+  const comparison = isPlatformOwner && env.SQUAT_COMPARISON_OWNER_PILOT;
   return {
     week: isPlatformOwner && env.TRAINING_WEEK_3D_OWNER_PILOT,
-    squat: isPlatformOwner && env.SQUAT_COMPARISON_OWNER_PILOT,
+    squat: comparison,
+    replay: comparison && env.TRAINING_POSE_REPLAY_OWNER_PILOT,
   };
 }
 
