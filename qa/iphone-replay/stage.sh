@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+QA="$RUNNER_TEMP/iphone-qa"
+mkdir -p "$QA"
+
+npm ci > "$QA/npm.log" 2>&1 &
+install=$!
+npm install --prefix "$QA/firebase" firebase-tools@15.24.0 --no-audit --no-fund > "$QA/firebase-install.log" 2>&1 &
+firebase_install=$!
+if ! brew list --versions postgresql@17; then
+  brew install postgresql@17
+fi
+pg="$(brew --prefix postgresql@17)/bin"
+"$pg/initdb" -D "$QA/postgres" -U iosqa --auth=trust --no-locale --encoding=UTF8 > "$QA/postgres-init.log"
+"$pg/pg_ctl" -D "$QA/postgres" -l "$QA/postgres.log" -o "-p 55471 -h 127.0.0.1" -w start
+"$pg/createdb" -h 127.0.0.1 -p 55471 -U iosqa ascendqa
+"$pg/psql" "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'create table schema_migrations (filename text primary key, applied_at timestamptz not null default now())'
+for migration in backend/migrations/*_seed_founder_*leads.sql; do
+  [ -f "$migration" ] || continue
+  filename=$(basename "$migration")
+  printf "insert into schema_migrations(filename) values('%s');\n" "$filename" | "$pg/psql" "$DATABASE_URL" -v ON_ERROR_STOP=1
+done
+
+wait "$firebase_install" || { tail -n 25 "$QA/firebase-install.log"; exit 1; }
+printf '{"emulators":{"auth":{"host":"127.0.0.1","port":9099},"ui":{"enabled":false},"singleProjectMode":true}}\n' > "$QA/firebase.json"
+"$QA/firebase/node_modules/.bin/firebase" emulators:start --only auth --project "$GOOGLE_CLOUD_PROJECT" --config "$QA/firebase.json" --non-interactive > "$QA/firebase.log" 2>&1 &
+wait "$install" || { tail -n 25 "$QA/npm.log"; exit 1; }
+npm run build --workspace shared > "$QA/shared.log" 2>&1 || { tail -n 30 "$QA/shared.log"; exit 1; }
+npm run build --workspace backend > "$QA/backend-build.log" 2>&1 || { tail -n 30 "$QA/backend-build.log"; exit 1; }
+(cd backend && node dist/src/db/migrate.js) > "$QA/migrate.log" 2>&1 || { tail -n 30 "$QA/migrate.log"; exit 1; }
+node qa/iphone-replay/stage.cjs
+(cd backend && PORT=4000 node dist/src/server.js) > "$QA/api.log" 2>&1 &
+
+mkdir -p frontend/public/iphone-qa-clips
+get_clip() {
+  local name=$1
+  local url=$2
+  curl --fail --retry 3 --silent --show-error "$url" -o "$QA/$name-source.mp4"
+  ffmpeg -nostdin -v error -y -ss 1 -i "$QA/$name-source.mp4" -t 5 -an -vf 'scale=640:-2' -pix_fmt yuv420p -c:v libx264 -movflags +faststart "frontend/public/iphone-qa-clips/$name.mp4"
+}
+get_clip push-up https://assets.mixkit.co/videos/731/731-720.mp4 &
+clip_one=$!
+get_clip bodyweight-reverse-lunge https://assets.mixkit.co/videos/52315/52315-720.mp4 &
+clip_two=$!
+get_clip lat-pulldown https://assets.mixkit.co/active_storage/video_items/100523/1725383056/100523-video-720.mp4 &
+clip_three=$!
+get_clip pull-ups https://assets.mixkit.co/active_storage/video_items/100552/1725385923/100552-video-720.mp4 &
+clip_four=$!
+for clip in "$clip_one" "$clip_two" "$clip_three" "$clip_four"; do wait "$clip"; done
+
+(cd frontend && ../node_modules/.bin/next dev --webpack --hostname localhost --port 3180) > "$QA/frontend.log" 2>&1 &
+for attempt in {1..36}; do
+  if curl --fail --silent --max-time 15 'http://localhost:3180/iphone-qa' -o /dev/null; then
+    curl --fail --silent --max-time 90 'http://localhost:3180/training-3d?view=compare' -o /dev/null
+    curl --fail --silent 'http://localhost:3180/api/v1/health/ready' -o /dev/null
+    exit 0
+  fi
+  sleep 2
+done
+tail -n 40 "$QA/frontend.log"
+tail -n 20 "$QA/api.log"
+exit 1

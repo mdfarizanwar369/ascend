@@ -1,0 +1,61 @@
+name: Owner replay iPhone simulator QA
+
+on:
+  push:
+    branches: ['codex/ascend-ios-replay-qa']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  replay:
+    runs-on: macos-26
+    timeout-minutes: 22
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099'
+      GOOGLE_CLOUD_PROJECT: 'demo-ascend-ios-qa'
+      GCLOUD_PROJECT: 'demo-ascend-ios-qa'
+      NEXT_PUBLIC_API_URL: '/api/v1'
+      NEXT_PUBLIC_FIREBASE_API_KEY: 'qa-only-key'
+      NEXT_PUBLIC_FIREBASE_APP_ID: '1:123456789:web:ascendiosqa'
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'localhost'
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: 'demo-ascend-ios-qa'
+      ASCEND_API_PROXY_ORIGIN: 'http://127.0.0.1:4000'
+      AI_PROVIDER: local
+      ZOE_SMART_NUDGES_WORKER: 'false'
+      APNS_ENABLED: 'false'
+      BOOTSTRAP_OWNER_EMAIL: 'platform-owner@example.test'
+      TRAINING_WEEK_3D_OWNER_PILOT: 'true'
+      SQUAT_COMPARISON_OWNER_PILOT: 'true'
+      TRAINING_POSE_REPLAY_OWNER_PILOT: 'true'
+      DATABASE_URL: 'postgresql://iosqa@127.0.0.1:55471/ascendqa'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53096517653
+          name: Ascend-iOS-simulator
+          path: ${{ runner.temp }}/ios-artifact
+      - name: Boot iPhone and install the Ascend release simulator app
+        run: bash qa/iphone-replay/simulator.sh
+      - name: Start isolated Ascend with synthetic accounts and licensed test clips
+        run: bash qa/iphone-replay/stage.sh
+      - name: Run replay and authorization tests in the installed app
+        run: bash qa/iphone-replay/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-replay-ios-results
+          path: |
+            ${{ runner.temp }}/iphone-qa/replay*.json
+            ${{ runner.temp }}/iphone-qa/replay*.png
+            ${{ runner.temp }}/iphone-qa/simulator.txt
+          if-no-files-found: ignore
+          retention-days: 3
