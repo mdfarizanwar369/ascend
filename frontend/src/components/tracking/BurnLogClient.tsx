@@ -10,7 +10,7 @@ import { completeWorkoutSchedule, getTrainingActivities } from "@/lib/ascendApi"
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Flame, ListChecks, Save, Trash2, Zap } from "lucide-react";
+import { ChevronDown, Flame, ListChecks, Save, Trash2, X, Zap } from "lucide-react";
 import { deleteBurnLog, estimateBurnFromText, getBurnLogs, getCurrentCoachHomework, getMe, getMySubscription, saveBurnLog, TrainerHomeworkAssignment } from "@/lib/ascendApi";
 import { Field, inputClass, selectClass } from "@/components/Field";
 import { localDateKey } from "@/lib/date";
@@ -23,6 +23,7 @@ import { trainerSessionCaptureEnabled } from "@/lib/trainerSessionFlag";
 import { CoachedSessionsCard } from "@/components/tracking/CoachedSessionsCard";
 import { MetricPulse } from "@/components/ExperienceVisuals";
 import { TrackingHero, TrackingPageHeader, TrackingStatus } from "@/components/tracking/TrackingVisuals";
+import { activityDraft, readActivityDraft, type ActivityDraft } from "./activityDraft";
 import { SavedWorkout3DLink } from "@/components/training3d/SavedWorkout3DLink";
 
 const burnRates: Record<string, number> = { Walking: 4, "Strength training": 6, Cycling: 8, Running: 10, "Group class": 7 };
@@ -54,17 +55,18 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
   const [loggingMode, setLoggingMode] = useState<"quick" | "detailed">(initialDetailed ? "detailed" : "quick");
   const [detailedBusy, setDetailedBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [activityType, setActivityType] = useState("Strength training");
-  const [customActivity, setCustomActivity] = useState("");
   const [activities, setActivities] = useState<TrainingActivityDefinition[]>([]);
+  const [checkingCatalog, setCheckingCatalog] = useState(true);
   const pilot = activities.length > 0;
-  const { activityDetailsFromText, isActivityVolume, needsActivityReview, resolveTrainingActivity } =
-    useMemo(() => createActivityLibrary(activities), [activities]);
-  const [durationMinutes, setDurationMinutes] = useState("");
+  const library = useMemo(() => createActivityLibrary(activities), [activities]);
+  const { isActivityVolume, resolveTrainingActivity } = library;
   const [activityText, setActivityText] = useState("");
-  const [appliedText, setAppliedText] = useState("");
-  const [volumeValue, setVolumeValue] = useState("");
-  const [volumeUnit, setVolumeUnit] = useState<ActivityVolume["unit"]>("lap");
+  const [manual, setManual] = useState<ActivityDraft | null>(null);
+  const [editing, setEditing] = useState(false);
+  const description = useRef<HTMLTextAreaElement>(null);
+  const parsed = useMemo(() => pilot ? readActivityDraft(library, activityText) : null, [pilot, library, activityText]);
+  const draft = manual ?? parsed?.details ?? activityDraft(library, "Strength training");
+  const { activityType, customActivity, durationMinutes, volumeUnit, volumeValue } = draft;
   const [todayCalories, setTodayCalories] = useState(0);
   const [todayLogs, setTodayLogs] = useState<Awaited<ReturnType<typeof getBurnLogs>>["burnLogs"]>([]);
   const [aiCalories, setAiCalories] = useState<number | null>(null);
@@ -88,21 +90,25 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
     if (scheduleId && nudgeUuid.test(scheduleId)) void completeWorkoutSchedule(scheduleId, burnLog.id).catch(() => setStatus("Workout saved. Please mark the planned session done in your workout schedule."));
   }, [scheduleId]);
 
-  const busy = loading || isSaving || !!deletingId || isEstimating || detailedBusy;
+  const busy = loading || checkingCatalog || isSaving || !!deletingId || isEstimating || detailedBusy;
   const activityName = activityType === "Other activity" ? customActivity.trim() : activityType;
   const sport = resolveTrainingActivity(activityType);
   const units = sport ? activityUnits(sport) : [];
   const rate = sport ? sport.caloriesPerMinute : burnRates[activityType] ?? 6;
   const estimatedCalories = aiCalories ?? (rate ? Math.round(rate * Number(durationMinutes || 0)) : undefined);
   const volume = units.length && volumeValue ? { value: Number(volumeValue.replace(",", ".")), unit: volumeUnit } : undefined;
-  const validTime = Number.isSafeInteger(Number(durationMinutes)) && Number(durationMinutes) > 0;
-  const canSave = !busy && activityName.length >= 2 && (!volume || (/^\d+(?:[.,]\d+)?$/.test(volumeValue) && isActivityVolume(volume, activityName)))
+  const validTime = Number.isSafeInteger(Number(durationMinutes)) && Number(durationMinutes) > 0
+    && (!pilot || (/^\d+$/.test(durationMinutes) && Number(durationMinutes) <= 1440));
+  const canSave = !busy && !(pilot && savedActivity) && activityName.length >= 2 && (!volume || (/^\d+(?:[.,]\d+)?$/.test(volumeValue) && isActivityVolume(volume, activityName)))
     && (durationMinutes ? validTime : Boolean(volume));
-  const enteredSport = activityDetailsFromText(activityText);
-  const reviewActivity = pilot && needsActivityReview(activityText);
   const search = activityText.trim().toLowerCase();
-  const suggestions = pilot && search.length >= 2 && !appliedText && !reviewActivity ? activities.filter(item =>
-    item.label !== enteredSport?.activity.label && [item.label, ...item.aliases].some(name => name.toLowerCase().includes(search))).slice(0, 5) : [];
+  const suggestions = pilot && search.length >= 2 && !manual && !parsed?.review ? activities.filter(item =>
+    item.label !== activityType && [item.label, ...item.aliases].some(name => name.toLowerCase().includes(search))).slice(0, 5) : [];
+  const detailsLine = [
+    volume && isActivityVolume(volume, activityName) && formatActivityVolume(volume),
+    validTime && durationMinutes + " min",
+    validTime && estimatedCalories !== undefined && "≈ " + estimatedCalories + " kcal"
+  ].filter(Boolean).join(" · ");
 
   function resetReceipt() {
     if (!savedActivity) return;
@@ -110,47 +116,32 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
     setStatus("");
   }
 
-  function selectActivity(label: string, quantity?: ActivityVolume) {
-    const match = resolveTrainingActivity(label);
-    const canonical = match?.label ?? label;
-    const available = !pilot || !!match || Object.hasOwn(burnRates, canonical);
-    setActivityType(available ? canonical : "Other activity");
-    setCustomActivity(available || label === "Other activity" ? "" : label);
-    setVolumeValue(quantity ? String(quantity.value) : "");
-    setVolumeUnit(quantity?.unit ?? (match && activityUnits(match)[0]) ?? "km");
-  }
-
-  function fillActivityDetails() {
-    if (!enteredSport || busy) return;
+  function changeDescription(text: string) {
     resetReceipt();
-    setAppliedText(activityText);
-    selectActivity(enteredSport.activity.label, enteredSport.volume);
-    setDurationMinutes(String(enteredSport.minutes ?? ""));
+    setActivityText(text);
+    setManual(null);
+    setEditing(false);
     setStatus("");
     setAiCalories(null);
     setEstimateNotes("");
   }
 
+  function updateDraft(changes: Partial<ActivityDraft>) {
+    setManual({ ...draft, ...changes });
+    setAiCalories(null);
+    setEstimateNotes("");
+  }
+
   async function estimateFromText() {
-    if (busy) return;
+    if (busy || pilot) return;
     resetReceipt();
     if (!canUseAiEstimate) {
       setStatus("Premium is required for AI burn estimates. You can still choose the activity and save it manually.");
       return;
     }
 
-    if (enteredSport) {
-      fillActivityDetails();
-      if (!enteredSport.minutes) {
-        setEstimateNotes("Add minutes to estimate calories.");
-        return;
-      }
-    }
-    const localEstimate = !pilot ? understandBurnText(activityText) : undefined;
-    if (localEstimate) {
-      setActivityType(localEstimate.activityType);
-      setDurationMinutes(String(localEstimate.durationMinutes));
-    }
+    const localEstimate = understandBurnText(activityText);
+    setManual(activityDraft(library, localEstimate.activityType, String(localEstimate.durationMinutes)));
     setIsEstimating(true);
     setAiCalories(null);
     setEstimateNotes("");
@@ -158,17 +149,12 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
 
     try {
       const response = await estimateBurnFromText(activityText);
-      if (!enteredSport) {
-        setAppliedText(activityText);
-        selectActivity(response.estimate.activityType);
-        setDurationMinutes(String(response.estimate.durationMinutes));
-      }
+      setManual(activityDraft(library, response.estimate.activityType, String(response.estimate.durationMinutes)));
       setAiCalories(response.estimate.caloriesBurned);
       setEstimateNotes(response.estimate.notes ?? "");
       setStatus("AI burn estimate ready. Review, then save.");
     } catch {
-      setStatus(localEstimate ? `Estimated ${localEstimate.activityType.toLowerCase()} for ${localEstimate.durationMinutes} minutes. Review, then save.`
-        : "Could not estimate calories. Check the activity details before saving.");
+      setStatus(`Estimated ${localEstimate.activityType.toLowerCase()} for ${localEstimate.durationMinutes} minutes. Review, then save.`);
     } finally {
       setIsEstimating(false);
     }
@@ -230,7 +216,8 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
       if (!isMounted || !user.is_platform_owner || !user.training_3d_access?.week) return;
       const catalog = await getTrainingActivities();
       if (isMounted) setActivities(catalog.activities);
-    }).catch(() => { if (isMounted) setActivities([]); });
+    }).catch(() => { if (isMounted) setActivities([]); })
+      .finally(() => { if (isMounted) setCheckingCatalog(false); });
     Promise.all([getMySubscription(), profile])
       .then(([subscriptionResponse, meResponse]) => {
         if (!isMounted) return;
@@ -269,6 +256,11 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
         caloriesBurned: validTime ? estimatedCalories : undefined,
         scheduleId: scheduleId && nudgeUuid.test(scheduleId) ? scheduleId : undefined
       });
+      if (pilot) {
+        setActivityText("");
+        setManual(null);
+        setEditing(false);
+      }
       rememberDashboardRecord("burn", saved.burnLog);
       setStatus("");
       void iosFeedback("success");
@@ -371,143 +363,146 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
 
         {!canUseDetailedCapture || loggingMode === "quick" ? (
         <form onSubmit={onSubmit} onChange={resetReceipt} className="ascend-surface mt-4 space-y-4 p-4">
-          <Field label="Tell Ascend what you did">
+          {pilot ? <>
             <div className="space-y-2">
-            <input
-              className={selectClass}
-              value={activityText} disabled={busy}
-                onChange={(event) => {
-                  if (pilot && appliedText) {
-                    setAppliedText("");
-                    setDurationMinutes("");
-                    setVolumeValue("");
-                  }
-                  setActivityText(event.target.value);
-                  setAiCalories(null);
-                  setEstimateNotes("");
-                }}
-              maxLength={500}
-              placeholder={pilot ? "Swam 10 laps breaststroke" : "Ran 30 minutes"}
-              />
-              {pilot ? <p className="text-xs leading-5 text-[#bcdeef]">Search {activities.length} sports and variations or type what you did.</p> : null}
-              {enteredSport ? <button type="button" disabled={busy} onClick={fillActivityDetails} aria-label="Use activity details"
-                className="ascend-pressable min-h-11 w-full rounded-xl border border-line bg-surface text-sm font-semibold text-white disabled:opacity-60">
-                Use activity details · {enteredSport.activity.label}
-              </button> : null}
-              {!!suggestions.length && <div className="flex flex-wrap gap-1.5">{suggestions.map(item =>
-                <button key={item.label} type="button" disabled={busy} className="ascend-pressable min-h-11 rounded-xl border border-[#33576c] bg-[#17242c] px-3 text-sm text-[#bcdeef]"
-                  onClick={() => { selectActivity(item.label); setActivityText(item.label); setAppliedText(item.label); setAiCalories(null); setEstimateNotes(""); }}>
-                  {item.label}
-                </button>)}</div>}
-              {reviewActivity ? <p className="text-sm text-[#bcdeef]">Choose the activity below. Log different sports or strokes separately, or use Other activity for a drill.</p> : null}
-              {!isIosFreeEdition() && <button
-                type="button"
-                disabled={busy || !activityText.trim() || reviewActivity}
-                onClick={estimateFromText}
-                className="ascend-pressable h-11 w-full rounded-xl border border-lime/40 bg-lime/10 font-semibold text-lime disabled:opacity-60"
-              >
-                {isEstimating ? "Estimating..." : canUseAiEstimate ? "Estimate with AI" : "Premium AI estimate"}
-              </button>}
+              <label htmlFor="activity-description" className="block text-sm font-medium text-zinc-200">Tell Ascend what you did</label>
+              <div className="relative">
+                <textarea
+                  ref={description} id="activity-description" rows={2} maxLength={500}
+                  className="ascend-field block w-full resize-none rounded-xl border py-3 pl-3 pr-11 text-base leading-6 outline-none focus:border-lime"
+                  value={activityText} disabled={busy} placeholder="Swam 10 laps breaststroke"
+                  onChange={event => changeDescription(event.target.value)}
+                />
+                {activityText && <button type="button" aria-label="Clear activity" disabled={busy}
+                  className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-zinc-400"
+                  onClick={() => { changeDescription(""); description.current?.focus(); }}><X size={18} /></button>}
+              </div>
+              {!search && !editing && !savedActivity && <p className="text-xs leading-5 text-[#bcdeef]">Search {activities.length} sports and variations or type what you did.</p>}
+              {!!suggestions.length && <div className="flex flex-wrap gap-1.5">
+                {suggestions.map(item =>
+                  <button key={item.label} type="button" disabled={busy} className="ascend-pressable min-h-11 rounded-xl border border-[#33576c] bg-[#17242c] px-3 text-sm text-[#bcdeef]"
+                    onClick={() => changeDescription(item.label)}>{item.label}</button>)}
+              </div>}
             </div>
-          </Field>
-
-          <div className="flex items-center gap-3" aria-hidden="true">
-            <span className="h-px flex-1 bg-line" />
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">or enter it yourself</span>
-            <span className="h-px flex-1 bg-line" />
-          </div>
-
-          <Field label="Activity">
-            <select
-              className={selectClass}
-              value={activityType} disabled={busy}
-              onChange={(event) => {
-                const sameSwim = sport?.swim && resolveTrainingActivity(event.target.value)?.swim;
-                if (sameSwim) setActivityType(event.target.value);
-                else selectActivity(event.target.value);
-                setAiCalories(null);
-                setEstimateNotes("");
-              }}
-            >
-              {pilot && Array.from(new Set(activities.map(item => item.category))).map(category => (
-                <optgroup key={category} label={category}>
-                  {activities.filter(item => item.category === category).map(item =>
-                    <option key={item.label} value={item.label}>{item.label}</option>)}
-                </optgroup>
-              ))}
-              {(pilot ? ["Strength training", "Group class", "Other activity"] : Object.keys(burnRates)).map((activity) => (
-                <option key={activity} value={activity}>
-                  {activity}
-                </option>
-              ))}
-            </select>
-          </Field>
-
-          {pilot && activityType === "Other activity" ? <Field label="Activity name">
-            <input className={inputClass} value={customActivity} disabled={busy} maxLength={100} placeholder="e.g. Climbing"
-              onChange={(event) => { setCustomActivity(event.target.value); setAiCalories(null); setEstimateNotes(""); }} />
-          </Field> : null}
-
-          {sport && units.length > 0 ? <div className="grid grid-cols-2 gap-3">
-            <Field label={sport.swim ? "Laps or distance" : sport.distance ? "Distance or laps" : "Quantity"}>
-              <input className={inputClass} disabled={busy} value={volumeValue} inputMode={["m", "km", "yd", "mi"].includes(volumeUnit) ? "decimal" : "numeric"}
-                maxLength={12} placeholder="Optional" onChange={event => {
-                  setVolumeValue(event.target.value); setAiCalories(null); setEstimateNotes("");
-                }} />
+            {!savedActivity && <div className="rounded-xl border border-line bg-ink/30 px-3 py-1">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 py-2 text-sm leading-5" aria-live="polite" aria-atomic="true">
+                  {activityName ? <>
+                    <p className="break-words font-semibold">{activityName}</p>
+                    {detailsLine && <p className="mt-1 text-lime">{detailsLine}</p>}
+                    {durationMinutes && !validTime ? <p className="mt-1 text-xs text-amber-200">Enter 1 to 1,440 whole minutes.</p>
+                      : !validTime && !volume ? <p className="mt-1 text-xs text-zinc-300">{units.length ? "Add a quantity or duration." : "Add the duration in minutes."}</p>
+                      : estimatedCalories === undefined ? <p className="mt-1 text-xs text-zinc-300">No calorie estimate available.</p>
+                      : !validTime ? <p className="mt-1 text-xs text-zinc-300">Add minutes for a calorie estimate, or save as is.</p> : null}
+                  </> : <p className="text-zinc-300">{parsed?.review ? "Check the wording. Log different sports or strokes separately."
+                    : search && !suggestions.length ? "No clear match. Try another name or choose an activity."
+                    : search ? "Select a match or keep typing." : "Prefer to enter it yourself?"}</p>}
+                </div>
+                <button type="button" disabled={busy} className="ascend-pressable inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-lime"
+                  aria-expanded={editing} aria-controls="activity-details" onClick={() => setEditing(!editing)}>
+                  {editing ? "Hide details" : activityName ? "Edit details" : "Enter manually"}
+                  <ChevronDown size={15} aria-hidden="true" className={editing ? "rotate-180" : ""} />
+                </button>
+              </div>
+            </div>}
+          </> : <>
+            <Field label="Tell Ascend what you did">
+              <input className={selectClass} value={activityText} disabled={busy} maxLength={500} placeholder="Ran 30 minutes"
+                onChange={event => { setActivityText(event.target.value); setAiCalories(null); setEstimateNotes(""); }} />
             </Field>
-            <Field label="Unit">
-              <select className={selectClass} value={volumeUnit} disabled={busy} onChange={event => {
-                setVolumeUnit(event.target.value as ActivityVolume["unit"]); setAiCalories(null); setEstimateNotes("");
-              }}>
-                {units.map(unit =>
-                  <option key={unit} value={unit}>{volumeLabels[unit]}</option>)}
+            {!isIosFreeEdition() && <button type="button" disabled={busy || !activityText.trim()} onClick={estimateFromText}
+              className="ascend-pressable h-11 w-full rounded-xl border border-lime/40 bg-lime/10 font-semibold text-lime disabled:opacity-60">
+              {isEstimating ? "Estimating..." : canUseAiEstimate ? "Estimate with AI" : "Premium AI estimate"}
+            </button>}
+            <div className="flex items-center gap-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-line" />
+              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">or enter it yourself</span>
+              <span className="h-px flex-1 bg-line" />
+            </div>
+          </>}
+
+          {(!pilot || editing) && <div id="activity-details" className="space-y-4">
+            <Field label="Activity">
+              <select
+                className={selectClass}
+                value={activityType} disabled={busy}
+                onChange={(event) => {
+                  const sameSwim = sport?.swim && resolveTrainingActivity(event.target.value)?.swim;
+                  updateDraft(sameSwim ? { activityType: event.target.value } : activityDraft(library, event.target.value, durationMinutes));
+                }}
+              >
+                {pilot && <option value="" disabled>Choose an activity</option>}
+                {pilot && Array.from(new Set(activities.map(item => item.category))).map(category => (
+                  <optgroup key={category} label={category}>
+                    {activities.filter(item => item.category === category).map(item =>
+                      <option key={item.label} value={item.label}>{item.label}</option>)}
+                  </optgroup>
+                ))}
+                {(pilot ? ["Strength training", "Group class", "Other activity"] : Object.keys(burnRates)).map((activity) => (
+                  <option key={activity} value={activity}>
+                    {activity}
+                  </option>
+                ))}
               </select>
             </Field>
-            {volume && !isActivityVolume(volume, activityName) ? <p className="col-span-2 text-xs text-amber-200">Check the distance or enter a positive whole count.</p> : null}
-          </div> : null}
 
-          <Field label="Minutes">
-            <input
-              className={inputClass}
-              value={durationMinutes} disabled={busy}
-              onChange={(event) => {
-                setDurationMinutes(event.target.value);
-                setAiCalories(null);
-                setEstimateNotes("");
-              }}
-              inputMode="numeric"
-              placeholder={volume ? "Optional" : "45"}
-            />
-          </Field>
+            {pilot && activityType === "Other activity" ? <Field label="Activity name">
+              <input className={inputClass} value={customActivity} disabled={busy} maxLength={100} placeholder="e.g. Climbing"
+                onChange={event => updateDraft({ customActivity: event.target.value })} />
+            </Field> : null}
 
-          <div className="ascend-inset p-4">
-            {sport ? <p className="mb-2 text-sm leading-5 text-[#bcdeef]">{sport.movement}</p> : null}
-            {estimatedCalories === undefined ? <p className="text-xs leading-5 text-zinc-300">Save the activity in 3D without a calorie estimate.</p> : volume && isActivityVolume(volume, activityName) && !validTime ? (
-              <div aria-live="polite">
-                <p className="text-base font-semibold text-[#bcdeef]">{activityName} · {formatActivityVolume(volume)}</p>
-                <p className="mt-1 text-sm leading-5 text-zinc-300">Save this in Your Week in 3D. Add minutes if you want a calorie estimate.</p>
-              </div>
-            ) : <>
+            {sport && units.length > 0 ? <div className="grid grid-cols-2 gap-3">
+              <Field label={sport.swim ? "Laps or distance" : sport.distance ? "Distance or laps" : "Quantity"}>
+                <input className={inputClass} disabled={busy} value={volumeValue} inputMode={["m", "km", "yd", "mi"].includes(volumeUnit) ? "decimal" : "numeric"}
+                  maxLength={12} placeholder="Optional" onChange={event => {
+                    updateDraft({ volumeValue: event.target.value });
+                  }} />
+              </Field>
+              <Field label="Unit">
+                <select className={selectClass} value={volumeUnit} disabled={busy} onChange={event => {
+                  updateDraft({ volumeUnit: event.target.value as ActivityVolume["unit"] });
+                }}>
+                  {units.map(unit =>
+                    <option key={unit} value={unit}>{volumeLabels[unit]}</option>)}
+                </select>
+              </Field>
+              {volume && !isActivityVolume(volume, activityName) ? <p className="col-span-2 text-xs text-amber-200">Check the distance or enter a positive whole count.</p> : null}
+            </div> : null}
+
+            <Field label="Minutes">
+              <input
+                className={inputClass}
+                value={durationMinutes} disabled={busy}
+                onChange={event => updateDraft({ durationMinutes: event.target.value })}
+                inputMode="numeric"
+                placeholder={volume ? "Optional" : "45"}
+              />
+            </Field>
+
+            {pilot && sport && <p className="text-sm leading-5 text-[#bcdeef]">{sport.movement}</p>}
+            {!pilot && <div className="ascend-inset p-4">
               <p className="text-sm text-zinc-400">Estimated burn</p>
               {validTime ? <p className="mt-1 text-3xl font-semibold">{estimatedCalories} kcal</p> : null}
               <p className="mt-2 text-sm leading-6 text-zinc-400">{estimateNotes || (validTime ? "A rough estimate. Effort and body weight affect your burn." : "Add minutes to estimate calories.")}</p>
-            </>}
-          </div>
+            </div>}
+          </div>}
 
           {ios && savedActivity && !status && <div className="flex items-center gap-3 font-semibold text-lime"><FeedbackRing tone="move" /> Move updated</div>}
           <TrackingStatus message={status || savedActivity?.message || ""} success={Boolean(savedActivity) && !deletingId && !status} actionHref="/dashboard"
             undo={ios && !scheduleId && undoEntry ? <button type="button" className="min-h-11 min-w-12 text-left font-semibold underline" disabled={!!deletingId}
               onClick={() => removeActivity(undoEntry, true)}>{deletingId === undoEntry.id ? "Removing…" : "Undo"}</button> : null} />
           {pilot && <SavedWorkout3DLink workoutId={savedActivity?.training3DWorkoutId} from="activity" />}
+          {pilot && savedActivity && <button type="button" disabled={busy} className="ascend-pressable min-h-11 w-full text-sm font-semibold text-lime"
+            onClick={() => { changeDescription(""); description.current?.focus(); }}>Log another activity</button>}
 
-          <button
+          {(!pilot || !savedActivity) && <button
             type="submit"
             disabled={!canSave}
             className="ascend-pressable flex h-12 w-full items-center justify-center rounded-xl bg-lime font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
             {ios && isSaving ? <span className="mr-2"><BusyIcon /></span> : <Save className="mr-2" size={18} />}
             {isSaving ? "Saving..." : "Save activity"}
-          </button>
+          </button>}
         </form>
         ) : (
           <WorkoutCapturePanel onBusyChange={setDetailedBusy} onSaved={handleDetailedSaved} />
