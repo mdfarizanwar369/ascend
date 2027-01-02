@@ -23,8 +23,9 @@ import { persistCompletedWorkout } from "../services/workoutCompletionService";
 import { completeScheduledWorkout, recordNudgeAction } from "../services/smartNudgeService";
 import { workoutEngineV2Enabled } from "../services/workoutPlanQualityService";
 import { env } from "../config/env";
-import { activityVolumeUnits, estimateWorkoutDurationMinutes, isActivityVolume, portionAdjustmentMagnitude } from "@ascend/shared";
-import { getTraining3DWorkoutId } from "../services/trainingWeek3DService";
+import { activityVolumeUnits, estimateWorkoutDurationMinutes, portionAdjustmentMagnitude } from "@ascend/shared";
+import { isActivityVolume, resolveTrainingActivity } from "../services/trainingActivityCatalog";
+import { getTraining3DWorkoutId, training3DAccess } from "../services/trainingWeek3DService";
 import {
   isPortionAwareEstimate,
   parsePortionAwareEstimateForSave,
@@ -197,11 +198,12 @@ const burnLogSchema = z.object({
   scheduleId: z.string().uuid().optional(),
   activityType: z.string().min(2),
   activityVolume: z.object({ value: z.number().positive(), unit: z.enum(activityVolumeUnits) }).optional(),
+  sports3D: z.boolean().optional(),
   durationMinutes: z.number().int().positive().optional(),
   caloriesBurned: z.number().int().nonnegative().optional(),
   loggedAt: z.string().datetime().optional()
 }).refine(input => !input.activityVolume || isActivityVolume(input.activityVolume, input.activityType), "Check the activity distance or lap count.")
-  .refine(input => input.durationMinutes !== undefined ? input.caloriesBurned !== undefined
+  .refine(input => input.durationMinutes !== undefined ? input.caloriesBurned !== undefined || (input.sports3D && !!resolveTrainingActivity(input.activityType))
     : input.activityVolume !== undefined && input.caloriesBurned === undefined, "Provide a duration and calories, or the distance or lap count alone.");
 
 const completedWorkoutSchema = z.object({
@@ -692,6 +694,10 @@ logsRouter.delete("/water-logs/:waterLogId", requireAuth, async (req, res, next)
 
 logsRouter.post("/burn-logs", requireAuth, async (req, res, next) => {
   try {
+    if ((req.body?.sports3D || req.body?.activityVolume !== undefined) &&
+        (!req.user!.isPlatformOwner || !training3DAccess(req.user!.isPlatformOwner).week)) {
+      return res.status(403).json({ error: "Activity details are unavailable." });
+    }
     const input = burnLogSchema.parse(req.body);
     const result = await query(
       `

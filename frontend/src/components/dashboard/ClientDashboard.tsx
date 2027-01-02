@@ -1297,7 +1297,9 @@ export function ClientDashboard() {
   const waterPreview = `${(todaysWaterMl / 1000).toFixed(1)}L today / ${weeklyWaterDays.size}/7 days`;
   const workoutPreview = latestBurnLog?.metadata?.activityVolume
     ? `${latestBurnLog.metadata.activityType} · ${formatActivityVolume(latestBurnLog.metadata.activityVolume)}`
-    : latestBurnLog
+    : latestBurnLog?.metadata?.activityType && latestBurnLog.metadata.caloriesBurned == null && !latestBurnLog.metadata.workoutTitle
+      ? [latestBurnLog.metadata.activityType, latestBurnLog.metadata.durationMinutes && latestBurnLog.metadata.durationMinutes + " min"].filter(Boolean).join(" / ")
+      : latestBurnLog
     ? latestBurnLog.metadata?.workoutTitle
       ? `${latestBurnLog.metadata.workoutTitle} / ${Number(latestBurnLog.metadata?.caloriesBurned ?? 0).toLocaleString()} kcal`
       : `${Number(latestBurnLog.metadata?.caloriesBurned ?? 0).toLocaleString()} kcal / ${formatShortDate(latestBurnLog.created_at)}`

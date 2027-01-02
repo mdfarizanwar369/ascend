@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { formatActivityVolume, resolveTrainingActivity, summarizeTrainingCoverage, trainingMuscles, type TrainingMuscle, type TrainingWeek3D, type TrainingWeekSession } from "@ascend/shared";
+import { formatActivityVolume, summarizeTrainingCoverage, trainingMuscles, type TrainingMuscle, type TrainingWeek3D, type TrainingWeekSession } from "@ascend/shared";
 import { TrainingCoverage3D } from "./TrainingCoverage3D";
 import { TrainingCoverageAtlas } from "./TrainingCoverageAtlas";
 import { muscleCoverageLabel } from "./trainingCoverageRegions";
@@ -69,15 +69,17 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
   const defaultAngle = workout || (activities > 0 && sets === 0) ? coverageSide(coverage) : "front";
   const angle = angleOverride ?? selected?.view ?? defaultAngle;
   const workouts = week ? sessions.length - activities : preview?.workouts ?? 0;
-  const ranked = [...trainingMuscles].sort((left, right) => counts[right.id] - counts[left.id] || activityMuscles[right.id] - activityMuscles[left.id]);
+  const ranked = trainingMuscles.filter(({ id }) => activities || (id !== "forearms" && id !== "adductors"))
+    .sort((left, right) => counts[right.id] - counts[left.id] || activityMuscles[right.id] - activityMuscles[left.id]);
   const highest = Math.max(1, ...Object.values(counts));
   const focused = trainingMuscles.find(({ id }) => id === muscle);
   const muscleGroups = ranked.filter(({ id }) => counts[id] > 0 || activityMuscles[id] > 0);
   const workoutMetrics = [{ label: workouts === 1 ? "Workout" : "Workouts", value: workouts }, { label: sets === 1 ? "Logged set" : "Logged sets", value: sets }];
   const singleActivity = sessions.length === 1 && sessions[0].activity ? sessions[0] : undefined;
-  const movement = singleActivity && resolveTrainingActivity(singleActivity.title)?.movement;
+  const movement = singleActivity?.activity?.movement;
   const volume = singleActivity?.activity?.volume;
-  const volumeLabel = volume && (volume.unit === "lap" ? "Laps" : volume.unit === "length" ? "Lengths" : `Distance (${volume.unit})`);
+  const volumeLabel = volume && (["m", "km", "mi", "yd"].includes(volume.unit) ? `Distance (${volume.unit})` :
+    volume.unit.charAt(0).toUpperCase() + volume.unit.slice(1) + (volume.value === 1 ? "" : "s"));
   const activityMetrics = [
     volume && volumeLabel ? { label: volumeLabel, value: volume.value } : { label: activities === 1 ? "Activity" : "Activities", value: activities },
     ...(activityMinutes ? [{ label: "Activity minutes", value: activityMinutes }]
@@ -200,7 +202,7 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
                   <article key={session.id} className="min-w-0 rounded-xl border border-[#33576c] bg-[#17242c] p-3">
                     <h3 className="break-words text-sm font-semibold">{session.title}</h3>
                     <p className="text-xs text-[#bcdeef]">{activitySummary(session)}</p>
-                    {!singleActivity && estimated.length ? <p className="mt-2 text-sm text-[#daedf7]">{resolveTrainingActivity(session.title)?.movement}</p> : null}
+                    {!singleActivity && session.activity.movement ? <p className="mt-2 text-sm text-[#daedf7]">{session.activity.movement}</p> : null}
                     <p className="mt-2 text-sm text-[#daedf7]">{estimated.length ? `Estimated muscle use: ${estimated.join(", ")}` : "Muscle coverage unavailable for this activity."}</p>
                   </article>
                 );

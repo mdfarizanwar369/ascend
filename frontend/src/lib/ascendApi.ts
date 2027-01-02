@@ -2,6 +2,7 @@ import {
   CoachingMode,
   Training3DAccess,
   ActivityVolume,
+  TrainingActivityDefinition,
   TrainingWeek3D,
   FoodBarcodeLookup,
   FoodNutritionLabelReading,
@@ -371,6 +372,10 @@ type MyProfileResponse = {
 export function getMe({ fresh = false } = {}) {
   if (fresh) return authed<MyProfileResponse>("/me");
   return authedCached<MyProfileResponse>("me:profile", "/me", 15_000);
+}
+
+export function getTrainingActivities() {
+  return authed<{ activities: TrainingActivityDefinition[] }>("/me/training-activities", { cache: "no-store" });
 }
 
 export function getTrainingWeek3D(weekStart?: string, signal?: AbortSignal, workoutId?: string) {
@@ -990,6 +995,7 @@ export function completeMission(missionId: string) {
 
 export function saveBurnLog(input: {
   activityType: string;
+  sports3D?: boolean;
   activityVolume?: ActivityVolume;
   durationMinutes?: number;
   caloriesBurned?: number;

@@ -853,7 +853,7 @@ const workoutCaptureSchema = z.object({
 aiRouter.post("/ai/burn-estimate", requireAuth, requireAiConsent, requireActivePlan("premium"), aiRateLimit, async (req, res, next) => {
   try {
     const text = z.string().trim().min(2).max(500).parse(req.body.text);
-    const estimate = await estimateBurnFromText(text);
+    const estimate = await estimateBurnFromText(text, req.user!.isPlatformOwner);
     if (!estimate) return res.status(422).json({ error: "Enter one activity and its duration in minutes to estimate calories." });
     res.json({ estimate });
   } catch (error) {

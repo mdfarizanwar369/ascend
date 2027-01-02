@@ -3,7 +3,7 @@ import { coverageIntensity } from "./trainingCoverageRegions";
 
 // Two views per row, with the neutral pose first. Rendered from the bundled TalkToFit rig
 // under the notices in public/exercise-visuals/talktofit-v2.2.4.
-const atlasMuscles = ["quads", "glutes", "hamstrings", "calves", "back", "chest", "shoulders", "biceps", "triceps", "core", "adductors"] as const;
+const atlasMuscles = ["quads", "glutes", "hamstrings", "calves", "back", "chest", "shoulders", "biceps", "triceps", "core", "adductors", "forearms"] as const;
 const artwork = "url('/training-coverage/client-muscle-atlas-v3.webp')";
 
 export function TrainingCoverageAtlas({ counts, activityCounts, view = "both", muscle = null, mini = false }: {

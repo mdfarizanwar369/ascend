@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { activityDetailsFromText, isActivityVolume, resolveTrainingActivity, summarizeTrainingCoverage, trainingActivities, trainingActivityFromText, trainingMuscles } from "@ascend/shared";
+import { summarizeTrainingCoverage, trainingMuscles } from "@ascend/shared";
+import { activityDetailsFromText, isActivityVolume, resolveTrainingActivity, trainingActivities, trainingActivityFromText } from "../services/trainingActivityCatalog";
 import { env } from "../config/env";
 import { getTraining3DWorkoutId, getTrainingWeek3D, isMonday, summarizeTrainingSessions, training3DAccess } from "../services/trainingWeek3DService";
 import { canViewWeeklyClientTraining3D, getCoachingClientTrainingDetail, getGymClientTrainingWeek } from "../services/coachingOverviewService";
@@ -65,10 +66,12 @@ describe("training recap", () => {
   });
 
   it("maps every selectable label to valid, nonduplicated regions and an explanation", () => {
+    expect(trainingActivities.length).toBeGreaterThan(100);
     const valid = new Set(trainingMuscles.map(({ id }) => id));
     for (const activity of trainingActivities) {
       expect(resolveTrainingActivity(activity.label)).toBe(activity);
       expect(trainingActivityFromText(activity.label)).toBe(activity);
+      expect(trainingActivityFromText("I did " + activity.label + " for 30 minutes")).toBe(activity);
       expect(activity.movement).toBeTruthy();
       expect(activity.muscles.length).toBeGreaterThan(0);
       expect(new Set(activity.muscles).size).toBe(activity.muscles.length);
@@ -106,6 +109,11 @@ describe("training recap", () => {
     ["I cycled 20.5 km for 1h 15min", "Cycling", 20.5, "km", 75],
     ["hiked 4 miles", "Hiking", 4, "mi", undefined],
     ["rowed 2000m", "Rowing", 2000, "m", undefined],
+    ["I played badminton doubles for 3 games in an hour", "Badminton · Doubles", 3, "game", 60],
+    ["I boxed five rounds", "Boxing", 5, "round", undefined],
+    ["Played 18 holes of golf", "Golf", 18, "hole", undefined],
+    ["Played table tennis for two hours and 3 sets", "Table tennis", 3, "set", 120],
+    ["swam 10 laps breaststroke kick", "Swimming · Breaststroke kick", 10, "lap", undefined],
   ] as const)("reads %s", (text, label, value, unit, minutes) => {
     const details = activityDetailsFromText(text);
     expect(details?.activity.label).toBe(label);
@@ -113,8 +121,8 @@ describe("training recap", () => {
     expect(details?.minutes).toBe(minutes);
   });
 
-  it.each(["swam freestyle and breaststroke", "played table tennis", "walking lunges", "butterfly stretch",
-    "American football", "didn't swim today", "swam using a kickboard", "freestyle wrestling", "I swam breaststroke and ran 3 km"])(
+  it.each(["swam freestyle and breaststroke", "walking lunges", "butterfly stretch",
+    "American football", "didn't swim today", "swam using a kickboard", "I swam breaststroke and ran 3 km"])(
     "does not assume a whole sport or stroke for %s", text => expect(trainingActivityFromText(text)).toBeUndefined());
 
   it("does not read pool dimensions, ranges or repeated intervals as totals", () => {
@@ -123,7 +131,20 @@ describe("training recap", () => {
     }
     expect(activityDetailsFromText("ran 1.5 km at 5 min/km")?.minutes).toBeUndefined();
     expect(resolveTrainingActivity("Freestyle swimming")?.muscles).toContain("triceps");
-    expect(resolveTrainingActivity("Table tennis")).toBeUndefined();
+    expect(resolveTrainingActivity("Table tennis")?.label).toBe("Table tennis");
+  });
+
+  it("requires platform ownership for sports even when strength recaps are public", async () => {
+    const swim = row("swim", { activityType: "Swimming", durationMinutes: 30 });
+    const now = new Date("2026-12-28T17:05:00Z");
+    query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [swim] });
+    expect(await getTrainingWeek3D("member", undefined, now, "swim")).toBeNull();
+    query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [swim] });
+    expect((await getTrainingWeek3D("member", undefined, now))?.sessions).toEqual([]);
+    expect(query.mock.calls[3][0]).not.toContain("activityVolume");
+    query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [swim] }).mockResolvedValueOnce({ rows: [swim] });
+    expect((await getTrainingWeek3D("owner", undefined, now, "swim", true))?.selectedWorkout?.activity?.minutes).toBe(30);
+    expect(getTraining3DWorkoutId(false, { id: "swim", metadata: swim.metadata })).toBeUndefined();
   });
 
   it("counts completed evidence, excludes warm-ups, and keeps planned or unmapped entries visible", () => {

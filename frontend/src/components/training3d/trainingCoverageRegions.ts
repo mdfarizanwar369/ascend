@@ -6,6 +6,7 @@ export const trainingCoverageModel = "male";
 export const coverageLabelPoints: Record<TrainingMuscle, [number, number, number]> = {
   quads: [.100, .713, -.17],
   adductors: [-.051, .764, -.152],
+  forearms: [-.264, 1.034, -.16],
   glutes: [.096, .942, -.36],
   hamstrings: [-.096, .666, -.37],
   calves: [.105, .37, -.36],
@@ -33,6 +34,7 @@ function muscleWeight(id: TrainingMuscle, x: number, height: number, front: numb
   const innerThigh = .047 - (height - .42) * .32;
   switch (id) {
     case "adductors": return oval(x, height, innerThigh, .416, .028, .059) * front;
+    case "forearms": return oval(x, height, .242 - (height - .57) * .16, .567, .055, .062);
     case "quads": return oval(x, height, .102, .394, .073, .116) * front *
       (1 - oval(x, height, innerThigh, .416, .034, .067));
     case "glutes": return oval(x, height, .085, .52, .090, .059) * back;

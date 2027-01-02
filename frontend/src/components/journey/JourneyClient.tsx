@@ -1072,7 +1072,7 @@ export function JourneyClient() {
             <Link href="/training-3d" prefetch={false}
               className="ascend-pressable flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-[#42725d] bg-[#162d24] p-4">
               <span><strong className="block text-white">Your Week in 3D</strong>
-                <span className="text-sm text-[#bbd7ca]">See the muscle groups used in your workouts and activities.</span>
+                <span className="text-sm text-[#bbd7ca]">{user.is_platform_owner ? "See the muscle groups used in your workouts and activities." : "See which muscles your logged workouts covered."}</span>
               </span>
               <span aria-hidden="true" className="text-[#a5efc5]">→</span>
             </Link>

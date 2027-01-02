@@ -12,6 +12,7 @@ export const trainingMuscles = [
   { id: "triceps", name: "Triceps", view: "back" },
   { id: "core", name: "Core", view: "front" },
   { id: "adductors", name: "Inner thighs", view: "front" },
+  { id: "forearms", name: "Forearms", view: "front" },
 ] as const;
 
 export type TrainingMuscle = typeof trainingMuscles[number]["id"];
@@ -21,9 +22,10 @@ export type TrainingWeekSession = {
   day: string;
   title: string;
   exercises: { name: string; sets: number | null; muscles: TrainingMuscle[] }[];
-  activity?: { minutes: number | null; volume?: ActivityVolume; muscles: TrainingMuscle[] };
+  activity?: { minutes: number | null; volume?: ActivityVolume; muscles: TrainingMuscle[]; movement?: string };
 };
 export type TrainingWeek3D = {
+  sports?: boolean;
   weekStart: string;
   currentWeekStart: string;
   timezone: string;

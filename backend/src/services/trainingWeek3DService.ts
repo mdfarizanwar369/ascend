@@ -1,4 +1,5 @@
-import { isActivityVolume, resolveTrainingActivity, resolveV2WorkoutExerciseVisual, type Training3DAccess, type TrainingMuscle, type TrainingWeek3D } from "@ascend/shared";
+import { resolveV2WorkoutExerciseVisual, type Training3DAccess, type TrainingMuscle, type TrainingWeek3D } from "@ascend/shared";
+import { isActivityVolume, resolveTrainingActivity } from "./trainingActivityCatalog";
 import { env } from "../config/env";
 import { query } from "../db/pool";
 import { localDateKey } from "./athleteService";
@@ -82,7 +83,8 @@ export function summarizeTrainingSessions(rows: TrainingWorkoutRow[], includeAct
       const volume = isActivityVolume(metadata.activityVolume, title) ? metadata.activityVolume : undefined;
       if (!minutes && !volume) continue;
       const activity = resolveTrainingActivity(title);
-      sessions.push({ id, day, title, exercises: [], activity: { minutes, ...(volume && { volume: { value: volume.value, unit: volume.unit } }), muscles: activity?.muscles ?? [] } });
+      sessions.push({ id, day, title, exercises: [], activity: { minutes, ...(volume && { volume: { value: volume.value, unit: volume.unit } }),
+        ...(activity && { movement: activity.movement }), muscles: activity?.muscles ?? [] } });
       seen.add(completionKey);
       continue;
     }
@@ -114,16 +116,16 @@ export function summarizeTrainingSessions(rows: TrainingWorkoutRow[], includeAct
   return sessions;
 }
 
-function savedWorkoutFor3D(workout: TrainingWorkoutRow) {
-  const session = summarizeTrainingSessions([workout], true)[0];
+function savedWorkoutFor3D(workout: TrainingWorkoutRow, includeActivities: boolean) {
+  const session = summarizeTrainingSessions([workout], includeActivities)[0];
   if (session?.activity?.muscles.length || session?.exercises.some(exercise => exercise.sets !== null && exercise.muscles.length > 0)) return session;
 }
 
 export function getTraining3DWorkoutId(isPlatformOwner: boolean, workout: { id: string; metadata: Record<string, unknown> }) {
-  return training3DAccess(isPlatformOwner).week && savedWorkoutFor3D({ ...workout, day: "" }) ? workout.id : undefined;
+  return training3DAccess(isPlatformOwner).week && savedWorkoutFor3D({ ...workout, day: "" }, isPlatformOwner) ? workout.id : undefined;
 }
 
-export async function getTrainingWeek3D(userId: string, requestedWeek?: string, now = new Date(), workoutId?: string): Promise<TrainingWeek3D | null> {
+export async function getTrainingWeek3D(userId: string, requestedWeek?: string, now = new Date(), workoutId?: string, isPlatformOwner = false): Promise<TrainingWeek3D | null> {
   const settings = await query<{ timezone: string }>(
     "select timezone from health_activity_settings where user_id = $1", [userId]
   );
@@ -141,22 +143,23 @@ export async function getTrainingWeek3D(userId: string, requestedWeek?: string, 
        where user_id = $1 and id = $2 and event_name = 'burn_log' and created_at <= $4`,
       [userId, workoutId, timezone, now.toISOString()]
     );
-    const selectedWorkout = workout && savedWorkoutFor3D(workout);
+    const selectedWorkout = workout && savedWorkoutFor3D(workout, isPlatformOwner);
     if (!selectedWorkout) return null;
     const period = getTrainingWeekPeriod(timezone, mondayOf(workout.day), now);
     if (!period) return null;
-    const week = await readTrainingWeekSessions(userId, timezone, period);
+    const week = await readTrainingWeekSessions(userId, timezone, period, undefined, isPlatformOwner);
     return { ...week, selectedDay: selectedWorkout.day, selectedWorkout };
   }
   const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
   if (!period) return null;
-  return readTrainingWeekSessions(userId, timezone, period);
+  return readTrainingWeekSessions(userId, timezone, period, undefined, isPlatformOwner);
 }
 
 export async function readTrainingWeekSessions(
   userId: string, timezone: string, period: NonNullable<ReturnType<typeof getTrainingWeekPeriod>>,
-  coaching?: { through: Date; gymId: string | null; trainerId: string | null }
+  coaching?: { through: Date; gymId: string | null; trainerId: string | null }, isPlatformOwner = false
 ): Promise<TrainingWeek3D> {
+  const includeActivities = !coaching && isPlatformOwner;
   const { rows } = await query<TrainingWorkoutRow>(
     `select id, to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, metadata
      from analytics_events
@@ -169,7 +172,7 @@ export async function readTrainingWeekSessions(
            and ($7::uuid is null or (member.assigned_trainer_id = $7 and exists (
              select 1 from trainers trainer where trainer.id = $7 and trainer.status = 'active'
            ))))` : ""}
-       and (jsonb_typeof(metadata->'exercises') = 'array' ${coaching ? "" : `or (
+       and (jsonb_typeof(metadata->'exercises') = 'array' ${!includeActivities ? "" : `or (
          jsonb_typeof(metadata->'activityType') = 'string' and (jsonb_typeof(metadata->'durationMinutes') = 'number'
            or jsonb_typeof(metadata->'activityVolume') = 'object')
        )`})
@@ -178,7 +181,7 @@ export async function readTrainingWeekSessions(
     [userId, period.weekStart, timezone, maxTrainingWeekSessions + 1, ...(coaching ? [coaching.through.toISOString(), coaching.gymId, coaching.trainerId] : [])],
   );
   return {
-    ...period, timezone, truncated: rows.length > maxTrainingWeekSessions,
-    sessions: summarizeTrainingSessions(rows.slice(0, maxTrainingWeekSessions), !coaching),
+    ...period, timezone, ...(includeActivities && { sports: true }), truncated: rows.length > maxTrainingWeekSessions,
+    sessions: summarizeTrainingSessions(rows.slice(0, maxTrainingWeekSessions), includeActivities),
   };
 }

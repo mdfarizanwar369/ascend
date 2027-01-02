@@ -1,7 +1,8 @@
+import { activityDetailsFromText, needsActivityReview } from "../services/trainingActivityCatalog";
 import OpenAI from "openai";
 import { assertAiProviderConsent } from "../services/aiConsentService";
 import { createHash } from "crypto";
-import { activityDetailsFromText, explicitActivityMinutes, FoodEstimate, FoodNutritionLabelReading, LOCAL_FOODS, needsActivityReview, PILOT_EXERCISE_VISUALS, WorkoutCaptureDraft, WorkoutCaptureSourceMode } from "@ascend/shared";
+import { explicitActivityMinutes, FoodEstimate, FoodNutritionLabelReading, LOCAL_FOODS, PILOT_EXERCISE_VISUALS, WorkoutCaptureDraft, WorkoutCaptureSourceMode } from "@ascend/shared";
 import { env } from "../config/env";
 import { assertFoodAiAllowance, getCachedFoodEstimate, imageHashFromDataUrl, logAiUsage, saveFoodEstimateCache } from "../services/aiUsageService";
 import { normalizeWithLocalFoodDatabase } from "../services/localFoodService";
@@ -2176,6 +2177,55 @@ export async function createTrainerHomeworkPlan(input: TrainerHomeworkPlannerInp
 
 function fallbackBurnEstimate(text: string) {
   const lower = text.toLowerCase();
+  const durationMatch = lower.match(/(\d+(?:\.\d+)?)\s*(min|mins|minute|minutes|km|kilometer|kilometers|k)/);
+  const amount = durationMatch ? Number(durationMatch[1]) : 30;
+  const unit = durationMatch?.[2] ?? "minutes";
+
+  let activityType = "Strength training";
+  let caloriesPerMinute = 6;
+  if (lower.includes("run") || lower.includes("jog")) {
+    activityType = "Running";
+    caloriesPerMinute = 10;
+  }
+  if (lower.includes("walk")) {
+    activityType = "Walking";
+    caloriesPerMinute = 4;
+  }
+  if (lower.includes("cycle") || lower.includes("bike")) {
+    activityType = "Cycling";
+    caloriesPerMinute = 8;
+  }
+  if (lower.includes("class") || lower.includes("hiit") || lower.includes("zumba")) {
+    activityType = "Group class";
+    caloriesPerMinute = 7;
+  }
+
+  const durationMinutes = unit.startsWith("km") || unit === "k" ? Math.round(amount * (activityType === "Running" ? 6 : 12)) : Math.round(amount);
+  return {
+    activityType,
+    durationMinutes: Math.max(durationMinutes, 1),
+    caloriesBurned: Math.max(Math.round(durationMinutes * caloriesPerMinute), 1),
+    notes: "Estimate based on activity type and duration. Actual burn varies by body weight and intensity."
+  };
+}
+
+async function legacyBurnEstimate(text: string) {
+  if (!providerConfigured()) return fallbackBurnEstimate(text);
+
+  try {
+    const reply = await createTextReply(
+      "Estimate exercise calories for a beginner fitness app. Return only strict JSON with activityType, durationMinutes, caloriesBurned, notes. Be practical, not medical.",
+      text,
+      JSON.stringify(fallbackBurnEstimate(text))
+    );
+    return JSON.parse(cleanJsonText(reply)) as ReturnType<typeof fallbackBurnEstimate>;
+  } catch {
+    return fallbackBurnEstimate(text);
+  }
+}
+
+function sportsBurnEstimate(text: string) {
+  const lower = text.toLowerCase();
   const details = activityDetailsFromText(text);
   const durationMinutes = details ? details.minutes : explicitActivityMinutes(text);
   if (!durationMinutes || needsActivityReview(text)) return null;
@@ -2193,8 +2243,9 @@ function fallbackBurnEstimate(text: string) {
   };
 }
 
-export async function estimateBurnFromText(text: string) {
-  const fallback = fallbackBurnEstimate(text);
+export async function estimateBurnFromText(text: string, isPlatformOwner = false) {
+  if (!isPlatformOwner) return legacyBurnEstimate(text);
+  const fallback = sportsBurnEstimate(text);
   if (!fallback || !providerConfigured()) return fallback;
 
   try {
