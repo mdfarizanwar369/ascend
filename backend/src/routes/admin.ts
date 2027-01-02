@@ -9,7 +9,8 @@ import { deleteStoredObjects } from "../integrations/s3";
 import { permanentDeletionBlock } from "../services/userDeletionService";
 import { getAdminGymScope, getTrainerGymId, getUserGymId, scopeAllowsGym } from "../services/adminScopeService";
 import { getDailyCoachingRolloutMetrics } from "../services/dailyCoachingDecisionService";
-import { canViewWeeklyClientTraining3D, getCoachingClientTrainingDetail, getGymClientTrainingWeek, getGymCoachingOverview } from "../services/coachingOverviewService";
+import { canViewWeeklyClientTraining3D, getClientTrainingGyms, getClientTrainingScope, getCoachingClientTrainingDetail, getGymClientTrainingWeek, getGymCoachingOverview } from "../services/coachingOverviewService";
+import { requireActivePlan } from "../middleware/subscription";
 
 export const adminRouter = Router();
 
@@ -73,14 +74,15 @@ adminRouter.get("/admin/coaching-overview", requireAuth, requireRole(["admin", "
     const { gymId } = z.object({ gymId: z.uuid().optional() }).parse(req.query);
     const scope = await getAdminGymScope(req.user!);
     if (gymId && !scopeAllowsGym(scope, gymId)) return res.status(403).json({ error: "This gym is outside your management access." });
-    res.json(await getGymCoachingOverview(scope, gymId, req.user!.gymId));
+    const overview = await getGymCoachingOverview(scope, gymId, req.user!.gymId);
+    res.json({ ...overview, ...(canViewWeeklyClientTraining3D(req.user!) ? { weeklyClientTraining3D: true } : {}) });
   } catch (error) {
     next(error);
   }
 });
 
 const clientTrainingWeekSchema = z.object({
-  gymId: z.uuid(),
+  gymId: z.union([z.uuid(), z.literal("independent")]),
   weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
   q: z.string().trim().max(100).default(""),
@@ -91,13 +93,32 @@ const privateTrainingWeek: RequestHandler = (_req, res, next) => {
   next();
 };
 
-adminRouter.get("/admin/coaching-overview/training-week", privateTrainingWeek, requireAuth, requirePlatformOwner, async (req, res, next) => {
-  if (!canViewWeeklyClientTraining3D(req.user!.isPlatformOwner)) return res.status(404).json({ error: "Not found" });
+const weeklyTrainingAccess = [privateTrainingWeek, requireAuth, requireRole(["trainer", "admin", "owner"]), requireActivePlan("trainer_pro")];
+
+adminRouter.get("/admin/coaching-overview/training-week/gyms", ...weeklyTrainingAccess, async (req, res, next) => {
+  const selection = clientTrainingWeekSchema.pick({ gymId: true }).partial().safeParse(req.query);
+  if (!selection.success) return res.status(400).json({ error: "Choose a valid gym." });
+  try {
+    const scope = await getClientTrainingScope(req.user!);
+    if (!scope) return res.status(404).json({ error: "Training recap unavailable." });
+    const gyms = await getClientTrainingGyms(scope);
+    const { gymId } = selection.data;
+    const gym = gymId ? gyms.find(item => item.id === gymId) : gyms.find(item => item.id === req.user!.gymId) ?? gyms[0];
+    if (gymId && !gym) return res.status(404).json({ error: "Gym not found." });
+    res.json({ gyms, gym: gym ?? null });
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminRouter.get("/admin/coaching-overview/training-week", ...weeklyTrainingAccess, async (req, res, next) => {
   const parsed = clientTrainingWeekSchema.safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: "Choose a gym and a valid training week." });
   try {
+    const scope = await getClientTrainingScope(req.user!);
+    if (!scope) return res.status(404).json({ error: "Training recap unavailable." });
     const { gymId, weekStart, page, q } = parsed.data;
-    const week = await getGymClientTrainingWeek(gymId, weekStart, page, q);
+    const week = await getGymClientTrainingWeek(scope, gymId === "independent" ? null : gymId, weekStart, page, q);
     if (week === "gym-not-found") return res.status(404).json({ error: "Gym not found." });
     if (week === "invalid-week") return res.status(400).json({ error: "Choose a current or past week beginning on Monday." });
     res.json(week);
@@ -108,13 +129,15 @@ adminRouter.get("/admin/coaching-overview/training-week", privateTrainingWeek, r
 
 const clientTrainingDetailSchema = clientTrainingWeekSchema.pick({ gymId: true, weekStart: true }).partial();
 
-adminRouter.get("/admin/coaching-overview/training-week/clients/:clientId", privateTrainingWeek, requireAuth, requirePlatformOwner, async (req, res, next) => {
-  if (!canViewWeeklyClientTraining3D(req.user!.isPlatformOwner)) return res.status(404).json({ error: "Not found" });
+adminRouter.get("/admin/coaching-overview/training-week/clients/:clientId", ...weeklyTrainingAccess, async (req, res, next) => {
   const client = z.uuid().safeParse(req.params.clientId);
   const details = clientTrainingDetailSchema.safeParse(req.query);
   if (!client.success || !details.success) return res.status(400).json({ error: "Choose a client and a valid training week." });
   try {
-    const week = await getCoachingClientTrainingDetail(details.data.gymId, client.data, details.data.weekStart);
+    const scope = await getClientTrainingScope(req.user!);
+    if (!scope) return res.status(404).json({ error: "Training recap unavailable." });
+    const gymId = details.data.gymId === "independent" ? null : details.data.gymId;
+    const week = await getCoachingClientTrainingDetail(scope, gymId, client.data, details.data.weekStart);
     if (week === "client-not-found") return res.status(404).json({ error: "Client not found." });
     if (week === "invalid-week") return res.status(400).json({ error: "Choose a current or past week beginning on Monday." });
     res.json(week);

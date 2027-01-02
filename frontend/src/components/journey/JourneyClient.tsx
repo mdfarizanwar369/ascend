@@ -1067,7 +1067,7 @@ export function JourneyClient() {
 
         {status ? <p className="mt-3 rounded-lg border border-amber/40 bg-amber/10 p-3 text-sm text-amber">{status}</p> : null}
 
-        {user?.is_platform_owner && user.training_3d_access?.week ? (
+        {user?.training_3d_access?.week ? (
           <div className="mt-4">
             <Link href="/training-3d" prefetch={false}
               className="ascend-pressable flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-[#42725d] bg-[#162d24] p-4">

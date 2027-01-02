@@ -9,8 +9,8 @@ export default async function ClientWeekly3DPage({ params }: { params: Promise<{
   const { clientId } = await params;
   return (
     <AppShell active="trainer" returnHref={`/trainer/clients/${encodeURIComponent(clientId)}`}>
-      <RoleGate allowedRoles={["trainer", "owner", "admin"]} requirePlatformOwner
-        fallbackTitle="Owner access only" fallbackMessage="This feature is unavailable for this account.">
+      <RoleGate allowedRoles={["trainer", "owner", "admin"]} requiredPlan="trainer_pro" planFeature="Client Weekly 3D"
+        fallbackTitle="Coaching access only" fallbackMessage="This feature is unavailable for this account.">
         <ClientProfileTrainingWeek key={clientId} clientId={clientId} />
       </RoleGate>
     </AppShell>

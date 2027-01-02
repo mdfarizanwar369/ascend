@@ -1,11 +1,12 @@
 import {
   COACHING_FOLLOW_UP_DAYS, COACHING_FOLLOW_UP_SESSIONS_LEFT, summarizeTrainingCoverage,
-  type CoachingClientTrainingWeek, type CoachingOverview, type CoachingOverviewClient, type CoachingOverviewTrainer,
+  type CoachingClientTrainingWeek, type CoachingOverview, type CoachingOverviewClient, type CoachingOverviewGym, type CoachingOverviewTrainer,
   type TrainerSessionWorksheet
 } from "@ascend/shared";
 import { env } from "../config/env";
 import { query } from "../db/pool";
-import { listAdminGyms, type AdminGymScope } from "./adminScopeService";
+import { getAdminGymScope, listAdminGyms, scopeAllowsGym, type AdminGymScope } from "./adminScopeService";
+import type { AuthUser } from "../middleware/auth";
 import { getTrainingWeekPeriod, maxTrainingWeekSessions, readTrainingWeekSessions, summarizeTrainingSessions, type TrainingWorkoutRow } from "./trainingWeek3DService";
 
 const trainingClientsPerPage = 16;
@@ -37,32 +38,69 @@ function validTimeZone(value: string) {
   }
 }
 
-export function canViewWeeklyClientTraining3D(isPlatformOwner: boolean) {
-  return isPlatformOwner && env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT;
+type ClientTrainingScope = AdminGymScope & { trainerId: string | null };
+
+export function canViewWeeklyClientTraining3D(user: Pick<AuthUser, "isPlatformOwner" | "roles" | "trainerId">) {
+  const hasCoachingRole = user.roles.includes("admin") || user.roles.includes("owner") ||
+    (user.roles.includes("trainer") && Boolean(user.trainerId));
+  return env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT && (user.isPlatformOwner || (env.TRAINING_3D_PUBLIC && hasCoachingRole));
 }
 
-export async function getCoachingClientTrainingDetail(gymId: string | undefined, clientId: string, requestedWeek?: string, now = new Date()) {
+export async function getClientTrainingScope(user: AuthUser): Promise<ClientTrainingScope | null> {
+  if (!canViewWeeklyClientTraining3D(user)) return null;
+  if (user.isPlatformOwner || user.roles.some(role => role === "owner" || role === "admin")) {
+    return { ...(await getAdminGymScope(user)), trainerId: null };
+  }
+  if (!user.trainerId) return null;
+  const { rows } = await query("select id from trainers where id = $1 and user_id = $2 and status = 'active'", [user.trainerId, user.id]);
+  return rows.length ? { gymIds: null, isPlatformOwner: false, trainerId: user.trainerId } : null;
+}
+
+export async function getClientTrainingGyms(scope: ClientTrainingScope) {
+  if (!scope.trainerId) return listAdminGyms(scope);
+  const { rows } = await query<CoachingOverviewGym>(`
+    select distinct coalesce(gym.id::text, 'independent') as id, coalesce(gym.name, 'Independent clients') as name,
+      coalesce(gym.timezone, 'Asia/Kuala_Lumpur') as "timeZone"
+    from users member
+    join trainers trainer on trainer.id = member.assigned_trainer_id and trainer.status = 'active'
+    left join gyms gym on gym.id = member.gym_id
+    where member.assigned_trainer_id = $1 and member.primary_role = 'client' and member.status = 'active'
+    order by name, id
+  `, [scope.trainerId]);
+  return rows;
+}
+
+export async function getCoachingClientTrainingDetail(scope: ClientTrainingScope, gymId: string | null | undefined, clientId: string, requestedWeek?: string, now = new Date()) {
   const { rows: [member] } = await query<{ gym_id: string | null; full_name: string; timezone: string | null }>(`
     select member.gym_id, member.full_name, coalesce(gym.timezone, settings.timezone) as timezone
     from users member
     left join gyms gym on member.gym_id = gym.id
     left join health_activity_settings settings on settings.user_id = member.id
-    where ($1::uuid is null or member.gym_id = $1)
+    where (not $3::boolean or member.gym_id is not distinct from $1::uuid)
       and member.id = $2 and member.primary_role = 'client' and member.status = 'active'
-  `, [gymId ?? null, clientId]);
+      and ($4::uuid[] is null or member.gym_id = any($4))
+      and ($5::uuid is null or (member.assigned_trainer_id = $5 and exists (
+        select 1 from trainers trainer where trainer.id = $5 and trainer.status = 'active'
+      )))
+  `, [gymId ?? null, clientId, gymId !== undefined, scope.gymIds, scope.trainerId]);
   if (!member) return "client-not-found";
-  const timezone = validTimeZone(member.timezone ?? "");
+  const timezone = validTimeZone((gymId === null ? undefined : member.timezone) ?? "");
   const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
   if (!period) return "invalid-week";
-  const week = await readTrainingWeekSessions(clientId, timezone, period, { through: now, gymId: member.gym_id });
+  const week = await readTrainingWeekSessions(clientId, timezone, period, { through: now, gymId: member.gym_id, trainerId: scope.trainerId });
   return { ...week, clientName: member.full_name };
 }
 
 export async function getGymClientTrainingWeek(
-  gymId: string, requestedWeek: string | undefined, page: number, search: string, now = new Date()
+  scope: ClientTrainingScope, gymId: string | null, requestedWeek: string | undefined, page: number, search: string, now = new Date()
 ): Promise<CoachingClientTrainingWeek | "gym-not-found" | "invalid-week"> {
-  const gyms = await query<{ timezone: string }>("select timezone from gyms where id = $1", [gymId]);
-  const gym = gyms.rows[0];
+  if (!scopeAllowsGym(scope, gymId) || (!gymId && !scope.trainerId)) return "gym-not-found";
+  const gym = gymId ? (await query<{ timezone: string }>(`
+    select gym.timezone from gyms gym where gym.id = $1 and ($2::uuid is null or exists (
+      select 1 from users member join trainers trainer on trainer.id = member.assigned_trainer_id and trainer.status = 'active'
+      where member.gym_id = gym.id and member.assigned_trainer_id = $2 and member.primary_role = 'client' and member.status = 'active'
+    ))
+  `, [gymId, scope.trainerId])).rows[0] : { timezone: "Asia/Kuala_Lumpur" };
   if (!gym) return "gym-not-found";
   const timezone = validTimeZone(gym.timezone);
   const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
@@ -73,7 +111,11 @@ export async function getGymClientTrainingWeek(
     from (
       select member.id, member.full_name
       from users member
-      where member.gym_id = $1 and member.primary_role = 'client' and member.status = 'active'
+      where (member.gym_id = $1::uuid or ($1::uuid is null and member.gym_id is null))
+        and member.primary_role = 'client' and member.status = 'active'
+        and ($9::uuid is null or (member.assigned_trainer_id = $9 and exists (
+          select 1 from trainers trainer where trainer.id = $9 and trainer.status = 'active'
+        )))
         and position(lower($4) in lower(member.full_name)) > 0
       order by member.full_name, member.id
       limit $5 offset $6
@@ -96,7 +138,7 @@ export async function getGymClientTrainingWeek(
     ) workouts on true
     order by client.full_name, client.id
   `, [gymId, period.weekStart, timezone, search, trainingClientsPerPage + 1,
-    (page - 1) * trainingClientsPerPage, maxTrainingWeekSessions + 1, now.toISOString()]);
+    (page - 1) * trainingClientsPerPage, maxTrainingWeekSessions + 1, now.toISOString(), scope.trainerId]);
 
   return {
     ...period, page, hasMore: rows.length > trainingClientsPerPage,
@@ -172,8 +214,5 @@ export async function getGymCoachingOverview(
       && packageProgress.sessionsPurchased - packageProgress.sessionNumber <= COACHING_FOLLOW_UP_SESSIONS_LEFT);
     return { id, name, trainerId: assignedTrainerId, packageProgress, lastSession, nextBooking, needsFollowUp };
   });
-  return {
-    gyms, gym, trainers, clients,
-    ...(canViewWeeklyClientTraining3D(scope.isPlatformOwner) ? { weeklyClientTraining3D: true } : {}),
-  };
+  return { gyms, gym, trainers, clients };
 }

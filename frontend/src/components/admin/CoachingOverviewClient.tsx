@@ -6,7 +6,7 @@ import {
   COACHING_FOLLOW_UP_DAYS, COACHING_FOLLOW_UP_SESSIONS_LEFT,
   type CoachingOverview, type CoachingOverviewClient as OverviewMember
 } from "@ascend/shared";
-import { getAdminCoachingOverview } from "@/lib/ascendApi";
+import { getAdminCoachingOverview, getWeeklyTrainingGyms } from "@/lib/ascendApi";
 import { CoachingClientTrainingWeekView } from "./CoachingClientTrainingWeek";
 
 const panel = "ascend-workspace-section border-line bg-surface";
@@ -168,7 +168,8 @@ export function CoachingOverviewClient({ weeklyOnly = false }: { weeklyOnly?: bo
 
   useEffect(() => {
     const request = new AbortController();
-    void getAdminCoachingOverview(gymId, request.signal).then((overview) => {
+    const load = weeklyOnly ? getWeeklyTrainingGyms : getAdminCoachingOverview;
+    void load(gymId, request.signal).then((overview) => {
       if (!request.signal.aborted) setData(overview);
     }).catch((failure: unknown) => {
       if (!request.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not load the coaching overview.");
@@ -176,7 +177,7 @@ export function CoachingOverviewClient({ weeklyOnly = false }: { weeklyOnly?: bo
       if (!request.signal.aborted) setLoading(false);
     });
     return () => request.abort();
-  }, [attempt, gymId]);
+  }, [attempt, gymId, weeklyOnly]);
 
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 pt-3">
@@ -193,7 +194,7 @@ export function CoachingOverviewClient({ weeklyOnly = false }: { weeklyOnly?: bo
           </select>
         </label> : data?.gym ? <p className="text-sm text-zinc-400">{data.gym.name}</p> : null}
       </header>
-      {loading ? <p role="status" className={`${panel} p-4 text-sm text-zinc-300`}>Loading coaching overview…</p>
+      {loading ? <p role="status" className={`${panel} p-4 text-sm text-zinc-300`}>{weeklyOnly ? "Loading client groups…" : "Loading coaching overview…"}</p>
         : error ? <div role="alert" className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4 text-sm`}>
           <p>{error}</p><button type="button" onClick={() => { setError(""); setLoading(true); setAttempt((value) => value + 1); }}
             className="ascend-pressable min-h-11 rounded-xl border border-line px-3 font-semibold text-calm">Try again</button>
@@ -207,13 +208,11 @@ export function CoachingOverviewClient({ weeklyOnly = false }: { weeklyOnly?: bo
                 <Box size={16} aria-hidden="true" />Weekly 3D
               </button>
             </div> : null}
-            {weeklyOnly && !data.weeklyClientTraining3D
-              ? <p role="status" className="text-sm text-zinc-300">This feature is unavailable for this account.</p>
-              : data.weeklyClientTraining3D && (weeklyOnly || view === "weekly")
+            {weeklyOnly || (data.weeklyClientTraining3D && view === "weekly")
               ? <CoachingClientTrainingWeekView key={data.gym.id} gymId={data.gym.id} />
               : <CoachingRoster key={data.gym.id} data={{ ...data, gym: data.gym }} />}
           </>
-            : <p className={`${panel} p-4 text-sm text-zinc-300`}>No gym is available for this account.</p>}
+            : <p className={`${panel} p-4 text-sm text-zinc-300`}>{weeklyOnly ? "No client training groups are available for this account." : "No gym is available for this account."}</p>}
     </div>
   );
 }

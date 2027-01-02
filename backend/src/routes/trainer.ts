@@ -18,7 +18,7 @@ import { notifyHumanCoachEvent } from "../services/notificationService";
 import { createCoachPresenceForEvent } from "../services/coachPresenceService";
 import { resolveNutritionTargets } from "../services/nutritionTargetService";
 import { getTrainerClientInsights } from "../services/trainerInsightsService";
-import { canViewWeeklyClientTraining3D, getCoachingClientTrainingDetail } from "../services/coachingOverviewService";
+import { getClientTrainingScope, getCoachingClientTrainingDetail } from "../services/coachingOverviewService";
 
 export const trainerRouter = Router();
 const momentumScoreTable = env.MOMENTUM_V2 ? "momentum_scores_v2" : "compliance_scores";
@@ -600,16 +600,17 @@ trainerRouter.get("/trainer/clients/:clientId", requireAuth, requireActivePlan("
       );
       client.body_composition_nutrition = bodyCompositionForNutrition(scanResult.rows.map(bodyCompositionScanFromDb)) ?? null;
     }
-    const weeklyClientTraining3D = canViewWeeklyClientTraining3D(req.user!.isPlatformOwner);
-    const [nutritionTargets, trainingWeek] = await Promise.all([
+    const [nutritionTargets, trainingScope] = await Promise.all([
       resolveNutritionTargets(req.params.clientId),
-      weeklyClientTraining3D ? getCoachingClientTrainingDetail(undefined, req.params.clientId).catch(() => undefined) : undefined,
+      getClientTrainingScope(req.user!).catch(() => null),
     ]);
+    const trainingWeek = trainingScope
+      ? await getCoachingClientTrainingDetail(trainingScope, undefined, req.params.clientId).catch(() => undefined) : undefined;
     client.nutrition_targets = nutritionTargets;
-    if (weeklyClientTraining3D) res.set("Cache-Control", "private, no-store");
+    if (trainingScope) res.set("Cache-Control", "private, no-store");
     res.json({
       client,
-      ...(weeklyClientTraining3D ? { weeklyClientTraining3D: true } : {}),
+      ...(trainingScope && trainingWeek !== "client-not-found" ? { weeklyClientTraining3D: true } : {}),
       ...(trainingWeek && typeof trainingWeek === "object" ? {
         weeklyClientTrainingSummary: { weekStart: trainingWeek.weekStart, workouts: trainingWeek.sessions.length },
       } : {}),

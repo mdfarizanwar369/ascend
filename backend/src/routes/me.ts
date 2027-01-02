@@ -27,7 +27,7 @@ export const meRouter = Router();
 meRouter.get("/me/training-week-3d", (_req, res, next) => {
   res.setHeader("Cache-Control", "private, no-store");
   next();
-}, requireAuth, requirePlatformOwner, async (req, res, next) => {
+}, requireAuth, async (req, res, next) => {
   if (!training3DAccess(req.user!.isPlatformOwner).week) return res.status(404).json({ error: "Not found" });
   const request = z.object({
     weekStart: z.string().refine(isMonday).optional(),
@@ -117,7 +117,7 @@ meRouter.get("/me", requireAuth, async (req, res) => {
       ...user,
       is_platform_owner: req.user!.isPlatformOwner,
       training_3d_access: training3DAccess(req.user!.isPlatformOwner),
-      weekly_client_training_3d: canViewWeeklyClientTraining3D(req.user!.isPlatformOwner),
+      weekly_client_training_3d: canViewWeeklyClientTraining3D(req.user!),
       voice_beta_enabled: voiceBetaEnabled(req.user!),
       exercise_visuals_enabled: hasExerciseVisualAccess(req.user!),
       body_scan_owner_preview_enabled: env.BODY_SCAN_UNIVERSAL_OWNER_PREVIEW && req.user!.isPlatformOwner,

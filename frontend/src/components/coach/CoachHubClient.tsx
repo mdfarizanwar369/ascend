@@ -256,6 +256,7 @@ function WorkoutPlannerCard({
   showExistingChoice,
   exerciseVisualsEnabled,
   exercise3DPilotEnabled,
+  exercise3DDemosEnabled,
   comparisonEnabled,
   returnExerciseIndex,
   workoutEngineV2Enabled,
@@ -281,6 +282,7 @@ function WorkoutPlannerCard({
   showExistingChoice: boolean;
   exerciseVisualsEnabled: boolean;
   exercise3DPilotEnabled: boolean;
+  exercise3DDemosEnabled: boolean;
   comparisonEnabled: boolean;
   returnExerciseIndex?: number;
   workoutEngineV2Enabled: boolean;
@@ -443,7 +445,7 @@ function WorkoutPlannerCard({
             {workout.exercises.map((exercise, index) => {
               const complete = checkedExercises.has(index);
               const expanded = expandedExerciseIndex === index;
-              const { visual, ownerVisual, exercise3D } = workoutCardVisual(exercise.name, workout.experienceVersion, exercise3DPilotEnabled);
+              const { visual, ownerVisual, exercise3D } = workoutCardVisual(exercise.name, workout.experienceVersion, exercise3DDemosEnabled);
               const showVisual = exerciseVisualsEnabled || workout.experienceVersion === 2 || Boolean(exercise3D);
               const reportVisual = exerciseVisualsEnabled && !ownerVisual;
               const hasValidSwap = exercise.alternatives?.some(candidate => !workout.exercises.some((other, otherIndex) =>
@@ -703,7 +705,7 @@ export function CoachHubClient({ openWorkout = false, compareExercise, compareSt
   const [workoutCompletionKey, setWorkoutCompletionKey] = useState<string | null>(null);
   const [workoutDraftOwnerUid, setWorkoutDraftOwnerUid] = useState<string | null>(null);
   const [verifiedExercise3DOwnerUid, setVerifiedExercise3DOwnerUid] = useState<string | null>(null);
-  const [verifiedComparisonOwnerUid, setVerifiedComparisonOwnerUid] = useState<string | null>(null);
+  const [verifiedComparisonUid, setVerifiedComparisonUid] = useState<string | null>(null);
   const [workoutDraftExpiresAt, setWorkoutDraftExpiresAt] = useState<string | null>(null);
   const [workoutDraftHydrated, setWorkoutDraftHydrated] = useState(false);
   const [workoutRestored, setWorkoutRestored] = useState(false);
@@ -717,20 +719,21 @@ export function CoachHubClient({ openWorkout = false, compareExercise, compareSt
   const allExercisesCompleted = Boolean(workout && workout.exercises.length > 0 && completedCount === workout.exercises.length);
   const canSaveWorkout = allExercisesCompleted || (workout?.experienceVersion === 2 && completedCount > 0);
   const exercise3DPilotEnabled = exerciseLibraryEnabled || verifiedExercise3DOwnerUid !== null && verifiedExercise3DOwnerUid === workoutDraftOwnerUid;
-  const comparisonEnabled = verifiedComparisonOwnerUid !== null && verifiedComparisonOwnerUid === workoutDraftOwnerUid;
+  const comparisonEnabled = verifiedComparisonUid !== null && verifiedComparisonUid === workoutDraftOwnerUid;
+  const exercise3DDemosEnabled = exercise3DPilotEnabled || comparisonEnabled;
   const returnExercise = comparisonEnabled ? getExerciseComparisonOption(compareExercise)?.id : undefined;
   const returnMove = compareStep === undefined ? undefined : workout?.exercises[compareStep];
   const returnExerciseIndex = returnExercise && returnMove && workout && plannerOpen &&
-    workoutCardVisual(returnMove.name, workout.experienceVersion, exercise3DPilotEnabled).exercise3D === returnExercise ? compareStep : undefined;
+    workoutCardVisual(returnMove.name, workout.experienceVersion, exercise3DDemosEnabled).exercise3D === returnExercise ? compareStep : undefined;
   const returnLibraryExercise = returnExerciseIndex === undefined ? returnExercise : undefined;
 
   useEffect(() => {
     if (!workoutDraftOwnerUid) return;
     let active = true;
     void getMe({ fresh: true }).then(({ user }) => {
-      if (active && user.is_platform_owner === true && getFirebaseClientAuth().currentUser?.uid === workoutDraftOwnerUid) {
-        setVerifiedExercise3DOwnerUid(workoutDraftOwnerUid);
-        setVerifiedComparisonOwnerUid(user.training_3d_access?.squat ? workoutDraftOwnerUid : null);
+      if (active && getFirebaseClientAuth().currentUser?.uid === workoutDraftOwnerUid) {
+        setVerifiedExercise3DOwnerUid(user.is_platform_owner === true ? workoutDraftOwnerUid : null);
+        setVerifiedComparisonUid(user.training_3d_access?.squat ? workoutDraftOwnerUid : null);
       }
     }).catch(() => undefined);
     return () => { active = false; };
@@ -1385,7 +1388,7 @@ export function CoachHubClient({ openWorkout = false, compareExercise, compareSt
         </section>
 
         <div className="space-y-3 py-4">
-          {exercise3DPilotEnabled ? <Exercise3DPilotPreview key={returnLibraryExercise ?? "library"}
+          {exercise3DDemosEnabled ? <Exercise3DPilotPreview key={returnLibraryExercise ?? "library"}
             comparisonEnabled={comparisonEnabled} returnExercise={returnLibraryExercise} /> : null}
           {adaptiveProgrammeAvailable && (!programme || programme.status === "ended") ? (
             <AdaptiveProgrammeSetupForm ownerPilot={exercise3DPilotEnabled} busy={isUpdatingProgramme} onStart={setup => void changeProgramme("start", setup)} />
@@ -1482,6 +1485,7 @@ export function CoachHubClient({ openWorkout = false, compareExercise, compareSt
               showExistingChoice={showExistingChoice}
               exerciseVisualsEnabled={exerciseVisualsEnabled}
               exercise3DPilotEnabled={exercise3DPilotEnabled}
+              exercise3DDemosEnabled={exercise3DDemosEnabled}
               comparisonEnabled={comparisonEnabled}
               returnExerciseIndex={returnExerciseIndex}
               workoutEngineV2Enabled={workoutEngineV2Enabled}

@@ -2539,6 +2539,12 @@ export function getAdminCoachingOverview(gymId?: string, signal?: AbortSignal) {
   return authed<CoachingOverview>(`/admin/coaching-overview${search}`, { signal });
 }
 
+export async function getWeeklyTrainingGyms(gymId?: string, signal?: AbortSignal): Promise<CoachingOverview> {
+  const search = gymId ? `?${new URLSearchParams({ gymId })}` : "";
+  const { gym, gyms } = await authed<Pick<CoachingOverview, "gym" | "gyms">>(`/admin/coaching-overview/training-week/gyms${search}`, { signal, cache: "no-store" });
+  return { gym, gyms, trainers: [], clients: [], weeklyClientTraining3D: true };
+}
+
 export function getCoachingClientTrainingWeek(
   gymId: string, params: { weekStart?: string; page: number; search: string }, signal?: AbortSignal
 ) {

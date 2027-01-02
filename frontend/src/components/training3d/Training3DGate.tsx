@@ -39,7 +39,7 @@ export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrig
         }
         void getMe({ fresh: true }).then(({ user }) => {
           if (!active || request !== version || auth.currentUser?.uid !== uid) return;
-          setAccess(user.is_platform_owner && user.training_3d_access
+          setAccess(user.training_3d_access
             ? { uid, flags: user.training_3d_access } : "unavailable");
         }).catch(() => {
           if (active && request === version) setAccess("unavailable");

@@ -113,6 +113,15 @@ describe("3D exercise owner pilot", () => {
     await waitFor(() => expect(mocks.updateProgramme).toHaveBeenCalledWith("start", expect.objectContaining({ ownerExerciseEquipment: [] })));
   });
 
+  it("shows comparison to a member with 3D access without enabling the owner workout setup", async () => {
+    mocks.profile.mockResolvedValue({ user: { is_platform_owner: false, training_3d_access: { week: true, squat: true, replay: true } } });
+    render(<CoachHubClient />);
+    fireEvent.click(await screen.findByRole("button", { name: "Exercise library" }));
+    const library = screen.getByRole("region", { name: "Exercise library" });
+    expect(await within(library).findByRole("link", { name: "Compare with Zoe" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Include exercises from the expanded library")).not.toBeInTheDocument();
+  });
+
   it("shows 3D in the workout and lets the verified platform owner browse additional demos", async () => {
     mocks.profile.mockResolvedValue({ user: { is_platform_owner: true } });
     mocks.today.mockResolvedValue({ dailyWorkout: squatWorkout });

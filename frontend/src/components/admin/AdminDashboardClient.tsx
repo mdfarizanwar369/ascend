@@ -144,7 +144,7 @@ export function AdminDashboardClient() {
     function refresh() {
       const request = ++version;
       void getMe({ fresh: true }).then(({ user }) => {
-        if (active && request === version) setTraining3D(user.is_platform_owner ? user.training_3d_access : undefined);
+        if (active && request === version) setTraining3D(user.training_3d_access);
       }).catch(() => {
         if (active && request === version) setTraining3D(undefined);
       });

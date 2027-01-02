@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "Gym Weekly 3D", robots: { index: fal
 export default function TrainerWeekly3DPage() {
   return (
     <AppShell active="trainer" returnHref="/trainer?view=clients">
-      <RoleGate allowedRoles={["trainer", "owner", "admin"]} requirePlatformOwner
-        fallbackTitle="Owner access only"
+      <RoleGate allowedRoles={["trainer", "owner", "admin"]} requiredPlan="trainer_pro" planFeature="Gym Weekly 3D"
+        fallbackTitle="Coaching access only"
         fallbackMessage="This feature is unavailable for this account.">
         <CoachingOverviewClient weeklyOnly />
       </RoleGate>
