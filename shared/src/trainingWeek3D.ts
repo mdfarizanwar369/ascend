@@ -1,3 +1,5 @@
+import type { ActivityVolume } from "./trainingActivities";
+
 export const trainingMuscles = [
   { id: "quads", name: "Quads", view: "front" },
   { id: "glutes", name: "Glutes", view: "back" },
@@ -9,6 +11,7 @@ export const trainingMuscles = [
   { id: "biceps", name: "Biceps", view: "front" },
   { id: "triceps", name: "Triceps", view: "back" },
   { id: "core", name: "Core", view: "front" },
+  { id: "adductors", name: "Inner thighs", view: "front" },
 ] as const;
 
 export type TrainingMuscle = typeof trainingMuscles[number]["id"];
@@ -18,7 +21,7 @@ export type TrainingWeekSession = {
   day: string;
   title: string;
   exercises: { name: string; sets: number | null; muscles: TrainingMuscle[] }[];
-  activity?: { minutes: number; muscles: TrainingMuscle[] };
+  activity?: { minutes: number | null; volume?: ActivityVolume; muscles: TrainingMuscle[] };
 };
 export type TrainingWeek3D = {
   weekStart: string;
@@ -41,7 +44,7 @@ export function summarizeTrainingCoverage(sessions: TrainingWeek3D["sessions"]) 
   for (const session of sessions) {
     if (session.activity) {
       activities++;
-      activityMinutes += session.activity.minutes;
+      activityMinutes += session.activity.minutes ?? 0;
       for (const muscle of session.activity.muscles) activityMuscles[muscle]++;
     }
     for (const exercise of session.exercises) {

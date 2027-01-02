@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { assertAiProviderConsent } from "../services/aiConsentService";
 import { createHash } from "crypto";
-import { FoodEstimate, FoodNutritionLabelReading, LOCAL_FOODS, PILOT_EXERCISE_VISUALS, trainingActivityFromText, WorkoutCaptureDraft, WorkoutCaptureSourceMode } from "@ascend/shared";
+import { activityDetailsFromText, explicitActivityMinutes, FoodEstimate, FoodNutritionLabelReading, LOCAL_FOODS, needsActivityReview, PILOT_EXERCISE_VISUALS, WorkoutCaptureDraft, WorkoutCaptureSourceMode } from "@ascend/shared";
 import { env } from "../config/env";
 import { assertFoodAiAllowance, getCachedFoodEstimate, imageHashFromDataUrl, logAiUsage, saveFoodEstimateCache } from "../services/aiUsageService";
 import { normalizeWithLocalFoodDatabase } from "../services/localFoodService";
@@ -2176,36 +2176,44 @@ export async function createTrainerHomeworkPlan(input: TrainerHomeworkPlannerInp
 
 function fallbackBurnEstimate(text: string) {
   const lower = text.toLowerCase();
-  const durationMatch = lower.match(/(\d+(?:\.\d+)?)\s*(min|mins|minute|minutes|km|kilometer|kilometers|k)/);
-  const amount = durationMatch ? Number(durationMatch[1]) : 30;
-  const unit = durationMatch?.[2] ?? "minutes";
-
-  const activity = trainingActivityFromText(text);
+  const details = activityDetailsFromText(text);
+  const durationMinutes = details ? details.minutes : explicitActivityMinutes(text);
+  if (!durationMinutes || needsActivityReview(text)) return null;
+  const activity = details?.activity;
   const isGroupClass = /\b(class|hiit|zumba)\b/.test(lower);
-  const activityType = activity?.label ?? (isGroupClass ? "Group class" : "Strength training");
+  const strength = /\b(?:strength|weights?|resistance|lifting|bodybuilding)\b/.test(lower);
+  const activityType = activity?.label ?? (isGroupClass ? "Group class" : strength ? "Strength training" : "Other activity");
   const caloriesPerMinute = activity?.caloriesPerMinute ?? (isGroupClass ? 7 : 6);
 
-  const durationMinutes = unit.startsWith("km") || unit === "k" ? Math.round(amount * (activityType === "Running" ? 6 : 12)) : Math.round(amount);
   return {
     activityType,
-    durationMinutes: Math.max(durationMinutes, 1),
+    durationMinutes,
     caloriesBurned: Math.max(Math.round(durationMinutes * caloriesPerMinute), 1),
     notes: "Estimate based on activity type and duration. Actual burn varies by body weight and intensity."
   };
 }
 
 export async function estimateBurnFromText(text: string) {
-  if (!providerConfigured()) return fallbackBurnEstimate(text);
+  const fallback = fallbackBurnEstimate(text);
+  if (!fallback || !providerConfigured()) return fallback;
 
   try {
     const reply = await createTextReply(
       "Estimate exercise calories for a beginner fitness app. Return only strict JSON with activityType, durationMinutes, caloriesBurned, notes. Be practical, not medical.",
       text,
-      JSON.stringify(fallbackBurnEstimate(text))
+      JSON.stringify(fallback)
     );
-    return JSON.parse(cleanJsonText(reply)) as ReturnType<typeof fallbackBurnEstimate>;
+    const result = JSON.parse(cleanJsonText(reply));
+    if (result?.durationMinutes !== fallback.durationMinutes || !Number.isSafeInteger(result.caloriesBurned)
+      || result.caloriesBurned < 0 || typeof result.activityType !== "string") return fallback;
+    return {
+      ...fallback,
+      activityType: activityDetailsFromText(text)?.activity.label ?? result.activityType,
+      caloriesBurned: result.caloriesBurned,
+      notes: typeof result.notes === "string" ? result.notes : fallback.notes
+    };
   } catch {
-    return fallbackBurnEstimate(text);
+    return fallback;
   }
 }
 

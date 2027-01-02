@@ -79,7 +79,9 @@ export function TrainingCoverage3D({ counts, activityCounts, muscle, angle, onAn
     const visible = trainingMuscles.filter(({ id, view }) => view === angle && (counts[id] > 0 || (activityCounts?.[id] ?? 0) > 0))
       .sort((a, b) => {
         if (!coaching && angle === "front") {
-          const emphasis = (id: TrainingMuscle) => Number(id === "core" || id === "quads");
+          const emphasis = (id: TrainingMuscle) => activityCounts?.adductors && !counts[id]
+            ? Number(id === "adductors" || id === "quads") * 2
+            : Number(id === "core" || id === "quads");
           return emphasis(b.id) - emphasis(a.id) || counts[b.id] - counts[a.id] || (activityCounts?.[b.id] ?? 0) - (activityCounts?.[a.id] ?? 0);
         }
         return counts[b.id] - counts[a.id] || (activityCounts?.[b.id] ?? 0) - (activityCounts?.[a.id] ?? 0);

@@ -854,6 +854,7 @@ aiRouter.post("/ai/burn-estimate", requireAuth, requireAiConsent, requireActiveP
   try {
     const text = z.string().trim().min(2).max(500).parse(req.body.text);
     const estimate = await estimateBurnFromText(text);
+    if (!estimate) return res.status(422).json({ error: "Enter one activity and its duration in minutes to estimate calories." });
     res.json({ estimate });
   } catch (error) {
     next(error);

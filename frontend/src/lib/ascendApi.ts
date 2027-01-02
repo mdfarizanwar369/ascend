@@ -1,6 +1,7 @@
 import {
   CoachingMode,
   Training3DAccess,
+  ActivityVolume,
   TrainingWeek3D,
   FoodBarcodeLookup,
   FoodNutritionLabelReading,
@@ -766,6 +767,7 @@ export function getBurnLogs(options: HistoryPageOptions = {}) {
       id: string;
       metadata: {
         activityType?: string;
+        activityVolume?: ActivityVolume;
         durationMinutes?: number;
         caloriesBurned?: number;
         estimatedCaloriesBurned?: number;
@@ -988,8 +990,9 @@ export function completeMission(missionId: string) {
 
 export function saveBurnLog(input: {
   activityType: string;
-  durationMinutes: number;
-  caloriesBurned: number;
+  activityVolume?: ActivityVolume;
+  durationMinutes?: number;
+  caloriesBurned?: number;
   loggedAt?: string;
   scheduleId?: string;
 }) {
@@ -1004,6 +1007,7 @@ export function saveBurnLog(input: {
       id: string;
       metadata: {
         activityType?: string;
+        activityVolume?: ActivityVolume;
         durationMinutes?: number;
         caloriesBurned?: number;
       };

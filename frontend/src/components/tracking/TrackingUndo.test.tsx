@@ -74,3 +74,23 @@ it("avoids a one-tap delete for a scheduled workout", async () => {
   await logWalk();
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
+
+it("saves a breaststroke lap count without inheriting old minutes or calories", async () => {
+  render(<BurnLogClient />);
+  const minutes = screen.getByLabelText("Minutes");
+  await waitFor(() => expect(minutes).toBeEnabled());
+  fireEvent.change(minutes, { target: { value: "35" } });
+  fireEvent.change(screen.getByPlaceholderText("Swam 10 laps breaststroke"), {
+    target: { value: "I went swimming using breast stroke for 10 laps" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Use activity details" }));
+  expect(minutes).toHaveValue("");
+  expect(screen.getByLabelText("Activity")).toHaveValue("Swimming · Breaststroke");
+  expect(screen.getByLabelText("Laps or distance")).toHaveValue("10");
+  expect(screen.getByLabelText("Unit")).toHaveValue("lap");
+  fireEvent.click(screen.getByRole("button", { name: "Save activity" }));
+  await screen.findByText("Move updated");
+  expect(JSON.parse(JSON.stringify(api.saveBurnLog.mock.calls[0][0]))).toEqual({
+    activityType: "Swimming · Breaststroke", activityVolume: { value: 10, unit: "lap" }
+  });
+});

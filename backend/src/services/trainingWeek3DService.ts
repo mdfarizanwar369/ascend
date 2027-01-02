@@ -1,4 +1,4 @@
-import { resolveTrainingActivity, resolveV2WorkoutExerciseVisual, type Training3DAccess, type TrainingMuscle, type TrainingWeek3D } from "@ascend/shared";
+import { isActivityVolume, resolveTrainingActivity, resolveV2WorkoutExerciseVisual, type Training3DAccess, type TrainingMuscle, type TrainingWeek3D } from "@ascend/shared";
 import { env } from "../config/env";
 import { query } from "../db/pool";
 import { localDateKey } from "./athleteService";
@@ -76,10 +76,13 @@ export function summarizeTrainingSessions(rows: TrainingWorkoutRow[], includeAct
     if (seen.has(completionKey)) continue;
     if (!Array.isArray(metadata.exercises) || !metadata.exercises.length) {
       const title = typeof metadata.activityType === "string" ? metadata.activityType.trim().slice(0, 100) : "";
-      const minutes = metadata.durationMinutes;
-      if (!includeActivities || !title || typeof minutes !== "number" || !Number.isSafeInteger(minutes) || minutes <= 0) continue;
+      if (!includeActivities || !title) continue;
+      const duration = metadata.durationMinutes;
+      const minutes = typeof duration === "number" && Number.isSafeInteger(duration) && duration > 0 ? duration : null;
+      const volume = isActivityVolume(metadata.activityVolume, title) ? metadata.activityVolume : undefined;
+      if (!minutes && !volume) continue;
       const activity = resolveTrainingActivity(title);
-      sessions.push({ id, day, title, exercises: [], activity: { minutes, muscles: activity?.muscles ?? [] } });
+      sessions.push({ id, day, title, exercises: [], activity: { minutes, ...(volume && { volume: { value: volume.value, unit: volume.unit } }), muscles: activity?.muscles ?? [] } });
       seen.add(completionKey);
       continue;
     }
@@ -167,7 +170,8 @@ export async function readTrainingWeekSessions(
              select 1 from trainers trainer where trainer.id = $7 and trainer.status = 'active'
            ))))` : ""}
        and (jsonb_typeof(metadata->'exercises') = 'array' ${coaching ? "" : `or (
-         jsonb_typeof(metadata->'activityType') = 'string' and jsonb_typeof(metadata->'durationMinutes') = 'number'
+         jsonb_typeof(metadata->'activityType') = 'string' and (jsonb_typeof(metadata->'durationMinutes') = 'number'
+           or jsonb_typeof(metadata->'activityVolume') = 'object')
        )`})
      order by created_at desc, id desc
      limit $4`,

@@ -5,6 +5,7 @@ export const trainingCoverageModel = "male";
 // Label positions on the resting model, shared by both recaps.
 export const coverageLabelPoints: Record<TrainingMuscle, [number, number, number]> = {
   quads: [.100, .713, -.17],
+  adductors: [-.051, .764, -.152],
   glutes: [.096, .942, -.36],
   hamstrings: [-.096, .666, -.37],
   calves: [.105, .37, -.36],
@@ -29,8 +30,11 @@ function oval(x: number, y: number, cx: number, cy: number, rx: number, ry: numb
 
 function muscleWeight(id: TrainingMuscle, x: number, height: number, front: number, back: number) {
   // Areas follow the resting squat rig. Leave gaps between adjacent regions and across the sternum.
+  const innerThigh = .047 - (height - .42) * .32;
   switch (id) {
-    case "quads": return oval(x, height, .079, .395, .082, .13) * front;
+    case "adductors": return oval(x, height, innerThigh, .416, .028, .059) * front;
+    case "quads": return oval(x, height, .102, .394, .073, .116) * front *
+      (1 - oval(x, height, innerThigh, .416, .034, .067));
     case "glutes": return oval(x, height, .085, .52, .090, .059) * back;
     case "hamstrings": return oval(x, height, .086, .368, .070, .112) * back;
     case "calves": return oval(x, height, .096, .205, .078, .084) * (.12 + back * .88);

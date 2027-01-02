@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { summarizeTrainingCoverage, trainingMuscles, type TrainingMuscle, type TrainingWeek3D } from "@ascend/shared";
+import { formatActivityVolume, resolveTrainingActivity, summarizeTrainingCoverage, trainingMuscles, type TrainingMuscle, type TrainingWeek3D, type TrainingWeekSession } from "@ascend/shared";
 import { TrainingCoverage3D } from "./TrainingCoverage3D";
 import { TrainingCoverageAtlas } from "./TrainingCoverageAtlas";
 import { muscleCoverageLabel } from "./trainingCoverageRegions";
@@ -26,11 +26,21 @@ function coverageSide(coverage: Coverage) {
   return trainedSide(coverage.sets > 0 ? coverage.muscles : coverage.activityMuscles);
 }
 
+function activitySummary(session: TrainingWeekSession) {
+  const activity = session.activity;
+  return [activity?.volume && formatActivityVolume(activity.volume), activity?.minutes && `${activity.minutes} min`, trainingDayLabel(session.day)].filter(Boolean).join(" · ");
+}
+
 export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { week: TrainingWeek3D | null; preview?: Preview; coaching?: boolean }) {
   const savedWorkout = week?.selectedWorkout;
   const [selection, setSelection] = useState(savedWorkout ? "workout" : week?.selectedDay ?? "week");
   const [muscle, setMuscle] = useState<TrainingMuscle | null>(null);
   const [angleOverride, setAngle] = useState<"front" | "back" | null>(null);
+  const savedDay = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // A saved weekend session can initially be outside the phone's scrollable day strip.
+    if (savedWorkout) savedDay.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [savedWorkout]);
 
   const allSessions = week?.sessions ?? noSessions;
   const recap = useMemo(() => summarizeTrainingCoverage(allSessions), [allSessions]);
@@ -64,7 +74,15 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
   const focused = trainingMuscles.find(({ id }) => id === muscle);
   const muscleGroups = ranked.filter(({ id }) => counts[id] > 0 || activityMuscles[id] > 0);
   const workoutMetrics = [{ label: workouts === 1 ? "Workout" : "Workouts", value: workouts }, { label: sets === 1 ? "Logged set" : "Logged sets", value: sets }];
-  const activityMetrics = [{ label: activities === 1 ? "Activity" : "Activities", value: activities }, { label: "Activity minutes", value: activityMinutes }];
+  const singleActivity = sessions.length === 1 && sessions[0].activity ? sessions[0] : undefined;
+  const movement = singleActivity && resolveTrainingActivity(singleActivity.title)?.movement;
+  const volume = singleActivity?.activity?.volume;
+  const volumeLabel = volume && (volume.unit === "lap" ? "Laps" : volume.unit === "length" ? "Lengths" : `Distance (${volume.unit})`);
+  const activityMetrics = [
+    volume && volumeLabel ? { label: volumeLabel, value: volume.value } : { label: activities === 1 ? "Activity" : "Activities", value: activities },
+    ...(activityMinutes ? [{ label: "Activity minutes", value: activityMinutes }]
+      : volume ? [{ label: "Activity", value: 1 }] : []),
+  ];
   const metrics = [
     ...((workouts || !activities) ? workoutMetrics : []),
     ...(activities ? activityMetrics : []),
@@ -130,7 +148,7 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
                 const active = selected?.day === day.day;
                 const logged = day.sessions.length > 0;
                 return (
-                  <button key={day.day} type="button" aria-label={`${day.label}, ${trainingDayLabel(day.day)}${logged ? day.coverage.activities ? ", activities logged" : ", workouts logged" : ""}`}
+                  <button key={day.day} type="button" ref={savedWorkout?.day === day.day ? savedDay : undefined} aria-label={`${day.label}, ${trainingDayLabel(day.day)}${logged ? day.coverage.activities ? ", activities logged" : ", workouts logged" : ""}`}
                     aria-pressed={active} onClick={() => selectPeriod(day.day)}
                     className={`${periodButton} pb-1 pt-0.5 ${active ? "border-[#83f5bb] bg-[#17372b] text-[#b7ffdb]" : "border-transparent text-[#bbcbc6] hover:border-[#476557]"}`}>
                     {!coaching ? day.label : null}
@@ -146,13 +164,13 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
         </div>
       ) : null}
 
-      {workout ? <p className="text-sm font-semibold text-[#d6e7df]">{workout.title} · {workout.activity ? `${workout.activity.minutes} min · ` : ""}{trainingDayLabel(workout.day)}</p> : null}
+      {workout ? <p className="text-sm font-semibold text-[#d6e7df]">{workout.title} · {activitySummary(workout)}</p> : null}
       <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1.13fr)_minmax(0,0.87fr)]">
         <TrainingCoverage3D counts={counts} activityCounts={activityMuscles} muscle={muscle} angle={angle} onAngleChange={setAngle}
           coaching={coaching} periodTitle={sessionTitle}
           onMuscleChange={id => setMuscle(current => id === current ? null : id)} />
         <div className="grid min-w-0 gap-3">
-          <dl className={`grid min-w-0 divide-x divide-[#303939] border-y border-[#303939] py-1 ${coaching ? "grid-cols-2" : metrics.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
+          <dl className={`grid min-w-0 divide-x divide-[#303939] border-y border-[#303939] py-1 ${metrics.length === 2 ? "grid-cols-2" : metrics.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
             {metrics.map(({ label, value }) => (
               <div key={label} className="flex min-w-0 flex-col gap-1 px-2 py-2.5 text-center sm:px-3">
                 <dt className="order-last text-[11px] leading-snug text-[#bacbc3] sm:text-xs">{label}</dt>
@@ -160,6 +178,7 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
               </div>
             ))}
           </dl>
+          {movement ? <p className="rounded-xl border border-[#33576c] bg-[#17242c] px-3 py-2 text-sm leading-5 text-[#daedf7]">{movement}</p> : null}
           {!coaching ? breakdown : null}
         </div>
       </div>
@@ -180,7 +199,8 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
                 return (
                   <article key={session.id} className="min-w-0 rounded-xl border border-[#33576c] bg-[#17242c] p-3">
                     <h3 className="break-words text-sm font-semibold">{session.title}</h3>
-                    <p className="text-xs text-[#bcdeef]">{session.activity.minutes} min · <time dateTime={session.day}>{trainingDayLabel(session.day)}</time></p>
+                    <p className="text-xs text-[#bcdeef]">{activitySummary(session)}</p>
+                    {!singleActivity && estimated.length ? <p className="mt-2 text-sm text-[#daedf7]">{resolveTrainingActivity(session.title)?.movement}</p> : null}
                     <p className="mt-2 text-sm text-[#daedf7]">{estimated.length ? `Estimated muscle use: ${estimated.join(", ")}` : "Muscle coverage unavailable for this activity."}</p>
                   </article>
                 );

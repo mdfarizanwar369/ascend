@@ -23,7 +23,7 @@ import { persistCompletedWorkout } from "../services/workoutCompletionService";
 import { completeScheduledWorkout, recordNudgeAction } from "../services/smartNudgeService";
 import { workoutEngineV2Enabled } from "../services/workoutPlanQualityService";
 import { env } from "../config/env";
-import { estimateWorkoutDurationMinutes, portionAdjustmentMagnitude } from "@ascend/shared";
+import { activityVolumeUnits, estimateWorkoutDurationMinutes, isActivityVolume, portionAdjustmentMagnitude } from "@ascend/shared";
 import { getTraining3DWorkoutId } from "../services/trainingWeek3DService";
 import {
   isPortionAwareEstimate,
@@ -196,10 +196,13 @@ const waterLogSchema = z.object({
 const burnLogSchema = z.object({
   scheduleId: z.string().uuid().optional(),
   activityType: z.string().min(2),
-  durationMinutes: z.number().int().positive(),
-  caloriesBurned: z.number().int().nonnegative(),
+  activityVolume: z.object({ value: z.number().positive(), unit: z.enum(activityVolumeUnits) }).optional(),
+  durationMinutes: z.number().int().positive().optional(),
+  caloriesBurned: z.number().int().nonnegative().optional(),
   loggedAt: z.string().datetime().optional()
-});
+}).refine(input => !input.activityVolume || isActivityVolume(input.activityVolume, input.activityType), "Check the activity distance or lap count.")
+  .refine(input => input.durationMinutes !== undefined ? input.caloriesBurned !== undefined
+    : input.activityVolume !== undefined && input.caloriesBurned === undefined, "Provide a duration and calories, or the distance or lap count alone.");
 
 const completedWorkoutSchema = z.object({
   workoutCompletionKey: z.string().uuid(),
@@ -701,6 +704,7 @@ logsRouter.post("/burn-logs", requireAuth, async (req, res, next) => {
         req.user!.gymId ?? null,
         {
           activityType: input.activityType,
+          activityVolume: input.activityVolume,
           durationMinutes: input.durationMinutes,
           caloriesBurned: input.caloriesBurned
         },

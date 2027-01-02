@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { summarizeTrainingCoverage, trainingActivityFromText } from "@ascend/shared";
+import { activityDetailsFromText, isActivityVolume, resolveTrainingActivity, summarizeTrainingCoverage, trainingActivities, trainingActivityFromText, trainingMuscles } from "@ascend/shared";
 import { env } from "../config/env";
 import { getTraining3DWorkoutId, getTrainingWeek3D, isMonday, summarizeTrainingSessions, training3DAccess } from "../services/trainingWeek3DService";
 import { canViewWeeklyClientTraining3D, getCoachingClientTrainingDetail, getGymClientTrainingWeek } from "../services/coachingOverviewService";
@@ -49,11 +49,11 @@ describe("training recap", () => {
       exercises: [{ name: "Push-Up", completedSets: 3 }] });
     const sessions = summarizeTrainingSessions([swim, run, custom, gym], true);
     expect(sessions.map(session => session.id)).toEqual(["swim", "run", "custom", "gym"]);
-    expect(sessions[0]).toMatchObject({ exercises: [], activity: { minutes: 30, muscles: ["shoulders", "back", "chest", "core", "glutes"] } });
+    expect(sessions[0]).toMatchObject({ exercises: [], activity: { minutes: 30, muscles: ["shoulders", "back", "chest", "core", "quads", "hamstrings"] } });
     expect(sessions[2].activity).toEqual({ minutes: 50, muscles: [] });
     expect(summarizeTrainingCoverage(sessions)).toMatchObject({
       sets: 3, activities: 3, activityMinutes: 102,
-      muscles: { chest: 3, quads: 0, back: 0 }, activityMuscles: { chest: 1, back: 1, quads: 1, glutes: 2 },
+      muscles: { chest: 3, quads: 0, back: 0 }, activityMuscles: { chest: 1, back: 1, quads: 2, glutes: 1 },
     });
     expect(summarizeTrainingSessions([swim, run, gym]).map(session => session.id)).toEqual(["gym"]);
   });
@@ -62,6 +62,68 @@ describe("training recap", () => {
     expect(trainingActivityFromText("I went swimming for 30 minutes")).toMatchObject({ label: "Swimming" });
     expect(trainingActivityFromText("I swam and ran today")).toBeUndefined();
     expect(trainingActivityFromText("Single-arm dumbbell row")).toBeUndefined();
+  });
+
+  it("maps every selectable label to valid, nonduplicated regions and an explanation", () => {
+    const valid = new Set(trainingMuscles.map(({ id }) => id));
+    for (const activity of trainingActivities) {
+      expect(resolveTrainingActivity(activity.label)).toBe(activity);
+      expect(trainingActivityFromText(activity.label)).toBe(activity);
+      expect(activity.movement).toBeTruthy();
+      expect(activity.muscles.length).toBeGreaterThan(0);
+      expect(new Set(activity.muscles).size).toBe(activity.muscles.length);
+      expect(activity.muscles.every(id => valid.has(id))).toBe(true);
+    }
+  });
+
+  it("preserves a stroke and lap count without assuming a distance, duration, set count or individual effort", () => {
+    const details = activityDetailsFromText("I went swimming using breast stroke for 10 laps")!;
+    expect(details.activity.label).toBe("Swimming · Breaststroke");
+    expect(details.volume).toEqual({ unit: "lap", value: 10 });
+    expect(details.minutes).toBeUndefined();
+    const swim = row("swim", { activityType: details.activity.label, activityVolume: details.volume });
+    const run = row("run", { activityType: "Running", durationMinutes: 15 });
+    const sessions = summarizeTrainingSessions([swim, swim, run], true);
+    expect(sessions[0].activity).toMatchObject({ minutes: null, volume: details.volume });
+    expect(summarizeTrainingCoverage(sessions)).toMatchObject({ activities: 2, activityMinutes: 15, sets: 0,
+      activityMuscles: { adductors: 1, quads: 2, hamstrings: 2, back: 1, chest: 1, biceps: 1, glutes: 1 } });
+    expect(summarizeTrainingSessions([swim])).toHaveLength(0);
+    expect(summarizeTrainingSessions([row("bad", { activityType: "Rowing", activityVolume: { value: -1, unit: "m" } })], true)).toHaveLength(0);
+    expect(isActivityVolume({ unit: "lap", value: 1.5 }, details.activity.label)).toBe(false);
+    expect(isActivityVolume({ unit: "length", value: 10 }, "Cycling")).toBe(false);
+    expect(isActivityVolume(details.volume, "Strength training")).toBe(false);
+  });
+
+  it.each([
+    ["swam 10 laps breaststroke in a 25m pool", "Swimming · Breaststroke", 10, "lap", undefined],
+    ["I swam ten laps of breast stroke", "Swimming · Breaststroke", 10, "lap", undefined],
+    ["berenang gaya dada 10 pusingan 15 minit", "Swimming · Breaststroke", 10, "lap", 15],
+    ["12 lengths front crawl", "Swimming · Freestyle", 12, "length", undefined],
+    ["I swam freestyle 1,500 metres in 40 min", "Swimming · Freestyle", 1500, "m", 40],
+    ["back stroke 500 yards in 15 minutes", "Swimming · Backstroke", 500, "yd", 15],
+    ["Swam 4 laps butterfly", "Swimming · Butterfly", 4, "lap", undefined],
+    ["ran 5k in 25min", "Running", 5, "km", 25],
+    ["I cycled 20.5 km for 1h 15min", "Cycling", 20.5, "km", 75],
+    ["hiked 4 miles", "Hiking", 4, "mi", undefined],
+    ["rowed 2000m", "Rowing", 2000, "m", undefined],
+  ] as const)("reads %s", (text, label, value, unit, minutes) => {
+    const details = activityDetailsFromText(text);
+    expect(details?.activity.label).toBe(label);
+    expect(details?.volume).toEqual({ unit, value });
+    expect(details?.minutes).toBe(minutes);
+  });
+
+  it.each(["swam freestyle and breaststroke", "played table tennis", "walking lunges", "butterfly stretch",
+    "American football", "didn't swim today", "swam using a kickboard", "freestyle wrestling", "I swam breaststroke and ran 3 km"])(
+    "does not assume a whole sport or stroke for %s", text => expect(trainingActivityFromText(text)).toBeUndefined());
+
+  it("does not read pool dimensions, ranges or repeated intervals as totals", () => {
+    for (const text of ["swam in a 25m pool", "swam 5-10 laps", "swam 4 x 100m", "swam 1.5 laps", "swam -10 laps", "swam twenty-five laps", "swam 5 laps then 3 laps"]) {
+      expect(activityDetailsFromText(text)?.volume).toBeUndefined();
+    }
+    expect(activityDetailsFromText("ran 1.5 km at 5 min/km")?.minutes).toBeUndefined();
+    expect(resolveTrainingActivity("Freestyle swimming")?.muscles).toContain("triceps");
+    expect(resolveTrainingActivity("Table tennis")).toBeUndefined();
   });
 
   it("counts completed evidence, excludes warm-ups, and keeps planned or unmapped entries visible", () => {
