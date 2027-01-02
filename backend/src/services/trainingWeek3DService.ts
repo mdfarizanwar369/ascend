@@ -67,7 +67,13 @@ function mappedMuscles(name: string): TrainingMuscle[] {
   return musclePatterns.filter(([, pattern]) => pattern.test(targetMuscles)).map(([id]) => id);
 }
 
-export function summarizeTrainingSessions(rows: TrainingWorkoutRow[], includeActivities = false): TrainingWeek3D["sessions"] {
+// All weekly views read the same eligible logs. Session parsing validates the values before display.
+export const trainingLogPredicate = `(jsonb_typeof(metadata->'exercises') = 'array' or (
+  jsonb_typeof(metadata->'activityType') = 'string' and (jsonb_typeof(metadata->'durationMinutes') = 'number'
+    or jsonb_typeof(metadata->'activityVolume') = 'object')
+))`;
+
+export function summarizeTrainingSessions(rows: TrainingWorkoutRow[]): TrainingWeek3D["sessions"] {
   const seen = new Set<string>();
   const sessions: TrainingWeek3D["sessions"] = [];
   for (const { id, day, metadata } of rows) {
@@ -77,7 +83,7 @@ export function summarizeTrainingSessions(rows: TrainingWorkoutRow[], includeAct
     if (seen.has(completionKey)) continue;
     if (!Array.isArray(metadata.exercises) || !metadata.exercises.length) {
       const title = typeof metadata.activityType === "string" ? metadata.activityType.trim().slice(0, 100) : "";
-      if (!includeActivities || !title) continue;
+      if (!title) continue;
       const duration = metadata.durationMinutes;
       const minutes = typeof duration === "number" && Number.isSafeInteger(duration) && duration > 0 ? duration : null;
       const volume = isActivityVolume(metadata.activityVolume, title) ? metadata.activityVolume : undefined;
@@ -117,7 +123,7 @@ export function summarizeTrainingSessions(rows: TrainingWorkoutRow[], includeAct
 }
 
 function savedPersonalWorkoutFor3D(workout: TrainingWorkoutRow) {
-  const session = summarizeTrainingSessions([workout], true)[0];
+  const session = summarizeTrainingSessions([workout])[0];
   if (session?.activity?.muscles.length || session?.exercises.some(exercise => exercise.sets !== null && exercise.muscles.length > 0)) return session;
 }
 
@@ -159,8 +165,6 @@ export async function readTrainingWeekSessions(
   userId: string, timezone: string, period: NonNullable<ReturnType<typeof getTrainingWeekPeriod>>,
   coaching?: { through: Date; gymId: string | null; trainerId: string | null }
 ): Promise<TrainingWeek3D> {
-  // Quick Activity maps belong to the signed-in user's own week. Coaching views stay workout-only.
-  const includeActivities = !coaching;
   const { rows } = await query<TrainingWorkoutRow>(
     `select id, to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, metadata
      from analytics_events
@@ -173,16 +177,13 @@ export async function readTrainingWeekSessions(
            and ($7::uuid is null or (member.assigned_trainer_id = $7 and exists (
              select 1 from trainers trainer where trainer.id = $7 and trainer.status = 'active'
            ))))` : ""}
-       and (jsonb_typeof(metadata->'exercises') = 'array' ${!includeActivities ? "" : `or (
-         jsonb_typeof(metadata->'activityType') = 'string' and (jsonb_typeof(metadata->'durationMinutes') = 'number'
-           or jsonb_typeof(metadata->'activityVolume') = 'object')
-       )`})
+       and ${trainingLogPredicate}
      order by created_at desc, id desc
      limit $4`,
     [userId, period.weekStart, timezone, maxTrainingWeekSessions + 1, ...(coaching ? [coaching.through.toISOString(), coaching.gymId, coaching.trainerId] : [])],
   );
   return {
-    ...period, timezone, ...(includeActivities && { sports: true }), truncated: rows.length > maxTrainingWeekSessions,
-    sessions: summarizeTrainingSessions(rows.slice(0, maxTrainingWeekSessions), includeActivities),
+    ...period, timezone, sports: true, truncated: rows.length > maxTrainingWeekSessions,
+    sessions: summarizeTrainingSessions(rows.slice(0, maxTrainingWeekSessions)),
   };
 }

@@ -1,6 +1,6 @@
 # Ascend sports and muscle coverage
 
-**148 selectable sports and variations** in Quick Activity for everyone with access to Your Week in 3D. Multiple entries can describe the same sport. Spelling variants and translations do not count as additional entries. The sports maps appear in each person's own week. Coaching Overview still shows workout coverage only.
+**148 selectable sports and variations** in Quick Activity for everyone with access to Your Week in 3D. Multiple entries can describe the same sport. Spelling variants and translations do not count as additional entries. Saved activities appear in the member's own week and in the client wall and Weekly 3D views for coaches who already have access to that client. Blue shows estimated muscle use. Green shows logged sets and takes priority where they overlap. The breakdown counts both separately.
 
 ## How to read the evidence
 

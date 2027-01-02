@@ -7,7 +7,7 @@ import { env } from "../config/env";
 import { query } from "../db/pool";
 import { getAdminGymScope, listAdminGyms, scopeAllowsGym, type AdminGymScope } from "./adminScopeService";
 import type { AuthUser } from "../middleware/auth";
-import { getTrainingWeekPeriod, maxTrainingWeekSessions, readTrainingWeekSessions, summarizeTrainingSessions, type TrainingWorkoutRow } from "./trainingWeek3DService";
+import { getTrainingWeekPeriod, maxTrainingWeekSessions, readTrainingWeekSessions, summarizeTrainingSessions, trainingLogPredicate, type TrainingWorkoutRow } from "./trainingWeek3DService";
 
 const trainingClientsPerPage = 16;
 
@@ -131,7 +131,7 @@ export async function getGymClientTrainingWeek(
           and event.created_at >= ($2::date::timestamp at time zone $3)
           and event.created_at < (($2::date + 7)::timestamp at time zone $3)
           and event.created_at <= $8::timestamptz
-          and jsonb_typeof(event.metadata->'exercises') = 'array'
+          and ${trainingLogPredicate}
         order by event.created_at desc, event.id desc
         limit $7
       ) log
@@ -144,11 +144,15 @@ export async function getGymClientTrainingWeek(
     ...period, page, hasMore: rows.length > trainingClientsPerPage,
     clients: rows.slice(0, trainingClientsPerPage).map(({ id, name, workouts }) => {
       const sessions = summarizeTrainingSessions(workouts.slice(0, maxTrainingWeekSessions));
-      const { muscles, sets, unmappedSets, uncountedExercises } = summarizeTrainingCoverage(sessions);
+      const coverage = summarizeTrainingCoverage(sessions);
+      const activityNames = [...new Set(sessions.filter(session => session.activity).map(session => session.title))];
       return {
-        id, name, workouts: sessions.length, latestWorkoutDay: sessions[0]?.day ?? null,
+        id, name, workouts: sessions.length - coverage.activities,
+        latestWorkoutDay: sessions.find(session => !session.activity)?.day ?? null,
+        latestTrainingDay: sessions[0]?.day ?? null,
+        activityNames: activityNames.slice(0, 2), moreActivityNames: Math.max(0, activityNames.length - 2),
         truncated: workouts.length > maxTrainingWeekSessions,
-        muscles, sets, unmappedSets, uncountedExercises,
+        ...coverage,
       };
     }),
   };

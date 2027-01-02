@@ -606,13 +606,15 @@ trainerRouter.get("/trainer/clients/:clientId", requireAuth, requireActivePlan("
     ]);
     const trainingWeek = trainingScope
       ? await getCoachingClientTrainingDetail(trainingScope, undefined, req.params.clientId).catch(() => undefined) : undefined;
+    const activities = trainingWeek && typeof trainingWeek === "object"
+      ? trainingWeek.sessions.filter(session => session.activity).length : 0;
     client.nutrition_targets = nutritionTargets;
     if (trainingScope) res.set("Cache-Control", "private, no-store");
     res.json({
       client,
       ...(trainingScope && trainingWeek !== "client-not-found" ? { weeklyClientTraining3D: true } : {}),
       ...(trainingWeek && typeof trainingWeek === "object" ? {
-        weeklyClientTrainingSummary: { weekStart: trainingWeek.weekStart, workouts: trainingWeek.sessions.length },
+        weeklyClientTrainingSummary: { weekStart: trainingWeek.weekStart, workouts: trainingWeek.sessions.length - activities, activities },
       } : {}),
     });
   } catch (error) {

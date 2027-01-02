@@ -50,7 +50,7 @@ describe("training recap", () => {
     const custom = row("custom", { activityType: "Curling", durationMinutes: 50 });
     const gym = row("gym", { activityType: "Strength training", source: "ai_workout_capture",
       exercises: [{ name: "Push-Up", completedSets: 3 }] });
-    const sessions = summarizeTrainingSessions([swim, run, custom, gym], true);
+    const sessions = summarizeTrainingSessions([swim, run, custom, gym]);
     expect(sessions.map(session => session.id)).toEqual(["swim", "run", "custom", "gym"]);
     expect(sessions[0]).toMatchObject({ exercises: [], activity: { minutes: 30, muscles: ["shoulders", "back", "chest", "core", "quads", "hamstrings"] } });
     expect(sessions[2].activity).toEqual({ minutes: 50, muscles: [] });
@@ -58,7 +58,6 @@ describe("training recap", () => {
       sets: 3, activities: 3, activityMinutes: 102,
       muscles: { chest: 3, quads: 0, back: 0 }, activityMuscles: { chest: 1, back: 1, quads: 2, glutes: 1 },
     });
-    expect(summarizeTrainingSessions([swim, run, gym]).map(session => session.id)).toEqual(["gym"]);
   });
 
   it("recognizes a swimming log from a phrase and leaves ambiguous activities for review", () => {
@@ -99,12 +98,11 @@ describe("training recap", () => {
     expect(details.minutes).toBeUndefined();
     const swim = row("swim", { activityType: details.activity.label, activityVolume: details.volume });
     const run = row("run", { activityType: "Running", durationMinutes: 15 });
-    const sessions = summarizeTrainingSessions([swim, swim, run], true);
+    const sessions = summarizeTrainingSessions([swim, swim, run]);
     expect(sessions[0].activity).toMatchObject({ minutes: null, volume: details.volume });
     expect(summarizeTrainingCoverage(sessions)).toMatchObject({ activities: 2, activityMinutes: 15, sets: 0,
       activityMuscles: { adductors: 1, quads: 2, hamstrings: 2, back: 1, chest: 1, biceps: 1, glutes: 1 } });
-    expect(summarizeTrainingSessions([swim])).toHaveLength(0);
-    expect(summarizeTrainingSessions([row("bad", { activityType: "Rowing", activityVolume: { value: -1, unit: "m" } })], true)).toHaveLength(0);
+    expect(summarizeTrainingSessions([row("bad", { activityType: "Rowing", activityVolume: { value: -1, unit: "m" } })])).toHaveLength(0);
     expect(isActivityVolume({ unit: "lap", value: 1.5 }, details.activity.label)).toBe(false);
     expect(isActivityVolume({ unit: "length", value: 10 }, "Cycling")).toBe(false);
     expect(isActivityVolume(details.volume, "Strength training")).toBe(false);
@@ -285,6 +283,25 @@ describe("weekly client training in Coaching Overview", () => {
     expect(query.mock.calls[1][1].slice(0, 7)).toEqual(["gym-id", today, "Asia/Kuala_Lumpur", "", 17, 0, 301]);
   });
 
+  it("shows sports-only and mixed weeks without counting laps or minutes as lifting sets", async () => {
+    const swim = row("swim", { activityType: "Swimming · Breaststroke", activityVolume: { unit: "lap", value: 10 }, notes: "private" });
+    const run = row("run", { activityType: "Running", durationMinutes: 20 });
+    const gym = row("gym", { source: "ai_workout_capture", exercises: [{ name: "Bodyweight Squat", completedSets: 4 }] });
+    query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur" }] }).mockResolvedValueOnce({ rows: [
+      { id: "a", name: "Alice", workouts: [swim, swim] },
+      { id: "b", name: "Ben", workouts: [run, { ...run, id: "run2" }, swim, row("cycle", { activityType: "Cycling", durationMinutes: 5 }), gym] },
+    ] });
+    const week = await getGymClientTrainingWeek(ownerScope, "gym-id", today, 1, "", new Date("2026-12-29T00:00:00Z"));
+    expect(query.mock.calls[1][0]).toContain("activityVolume");
+    expect(week).toMatchObject({ clients: [
+      { workouts: 0, sets: 0, activities: 1, activityMinutes: 0, latestWorkoutDay: null, latestTrainingDay: today,
+        activityNames: ["Swimming · Breaststroke"], moreActivityNames: 0, muscles: { quads: 0 }, activityMuscles: { adductors: 1, quads: 1 } },
+      { workouts: 1, sets: 4, activities: 4, activityMinutes: 45, latestWorkoutDay: today,
+        activityNames: ["Running", "Swimming · Breaststroke"], moreActivityNames: 1, muscles: { quads: 4 }, activityMuscles: { quads: 4 } },
+    ] });
+    expect(JSON.stringify(week)).not.toContain("private");
+  });
+
   it("only reads a selected active client in the requested gym", async () => {
     const now = new Date("2026-12-28T16:05:00Z");
     query.mockResolvedValueOnce({ rows: [] });
@@ -294,12 +311,18 @@ describe("weekly client training in Coaching Overview", () => {
 
     query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur", gym_id: "right-gym", full_name: "Alice" }] }).mockResolvedValueOnce({ rows: [
       row("one", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 2 }] }),
-      row("swim", { activityType: "Swimming", durationMinutes: 30 }),
+      row("swim", { activityType: "Swimming · Breaststroke", activityVolume: { unit: "lap", value: 10 }, notes: "private", caloriesBurned: 180 }),
+      row("unknown", { activityType: "Custom game", durationMinutes: 30 }),
     ] });
     const detail = await getCoachingClientTrainingDetail({ ...ownerScope, trainerId: "trainer-id" }, "right-gym", "a", today, now);
-    expect(detail).not.toHaveProperty("sports");
-    expect(query.mock.calls[2][0]).not.toContain("activityVolume");
-    expect(detail).toMatchObject({ clientName: "Alice", weekStart: today, sessions: [{ id: "one", day: today, exercises: [{ name: "Push-Up", sets: 2 }] }] });
+    expect(query.mock.calls[2][0]).toContain("activityVolume");
+    expect(detail).toMatchObject({ clientName: "Alice", weekStart: today, sports: true, sessions: [
+      { id: "one", day: today, exercises: [{ name: "Push-Up", sets: 2 }] },
+      { id: "swim", title: "Swimming · Breaststroke", activity: { minutes: null, volume: { unit: "lap", value: 10 },
+        muscles: expect.arrayContaining(["adductors", "quads"]), movement: expect.any(String) } },
+      { id: "unknown", activity: { minutes: 30, muscles: [] } },
+    ] });
+    expect(JSON.stringify(detail)).not.toMatch(/private|caloriesBurned/);
     expect(query.mock.calls[2][0]).toContain("member.gym_id is not distinct from $6::uuid");
     expect(query.mock.calls[1][1]).toEqual(["right-gym", "a", true, null, "trainer-id"]);
     expect(query.mock.calls[2][0]).toContain("member.assigned_trainer_id = $7");

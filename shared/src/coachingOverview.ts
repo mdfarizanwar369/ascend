@@ -30,11 +30,14 @@ export type CoachingClientTrainingWeek = {
   currentWeekStart: string;
   page: number;
   hasMore: boolean;
-  clients: (Pick<ReturnType<typeof summarizeTrainingCoverage>, "sets" | "muscles" | "unmappedSets" | "uncountedExercises"> & {
+  clients: (ReturnType<typeof summarizeTrainingCoverage> & {
     id: string;
     name: string;
     workouts: number;
     latestWorkoutDay: string | null;
+    latestTrainingDay: string | null;
+    activityNames: string[];
+    moreActivityNames: number;
     truncated: boolean;
   })[];
 };
