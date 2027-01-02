@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { summarizeTrainingCoverage, trainingMuscles } from "@ascend/shared";
 import { activityDetailsFromText, isActivityVolume, resolveTrainingActivity, trainingActivities, trainingActivityFromText } from "../services/trainingActivityCatalog";
@@ -76,6 +78,17 @@ describe("training recap", () => {
       expect(activity.muscles.length).toBeGreaterThan(0);
       expect(new Set(activity.muscles).size).toBe(activity.muscles.length);
       expect(activity.muscles.every(id => valid.has(id))).toBe(true);
+    }
+  });
+
+  it("keeps each displayed activity map and explanation paired with its sources", () => {
+    const rows = readFileSync(resolve(process.cwd(), "../docs/activity-muscle-evidence.md"), "utf8")
+      .split(/\r?\n/).filter(line => line.startsWith("| ") && line.includes("](https://"));
+    expect(rows).toHaveLength(trainingActivities.length);
+    for (const { label, muscles, movement } of trainingActivities) {
+      const regions = muscles.map(id => id === "adductors" ? "inner thighs" : id).join(", ");
+      expect(movement).not.toMatch(/[a-z]\.\d/i);
+      expect(rows.filter(row => row.startsWith(`| ${label} | ${regions} | ${movement} | [`)), label).toHaveLength(1);
     }
   });
 
