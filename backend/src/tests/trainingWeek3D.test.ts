@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { summarizeTrainingCoverage, trainingActivityFromText } from "@ascend/shared";
 import { env } from "../config/env";
 import { getTraining3DWorkoutId, getTrainingWeek3D, isMonday, summarizeTrainingSessions, training3DAccess } from "../services/trainingWeek3DService";
 import { canViewWeeklyClientTraining3D, getCoachingClientTrainingDetail, getGymClientTrainingWeek } from "../services/coachingOverviewService";
@@ -40,6 +41,29 @@ describe("3D access", () => {
 });
 
 describe("training recap", () => {
+  it("keeps logged activities and estimated coverage separate from recorded sets", () => {
+    const swim = row("swim", { activityType: "Pool Swimming", durationMinutes: 30, caloriesBurned: 400 });
+    const run = row("run", { activityType: "Running", durationMinutes: 22 });
+    const custom = row("custom", { activityType: "Curling", durationMinutes: 50 });
+    const gym = row("gym", { activityType: "Strength training", source: "ai_workout_capture",
+      exercises: [{ name: "Push-Up", completedSets: 3 }] });
+    const sessions = summarizeTrainingSessions([swim, run, custom, gym], true);
+    expect(sessions.map(session => session.id)).toEqual(["swim", "run", "custom", "gym"]);
+    expect(sessions[0]).toMatchObject({ exercises: [], activity: { minutes: 30, muscles: ["shoulders", "back", "chest", "core", "glutes"] } });
+    expect(sessions[2].activity).toEqual({ minutes: 50, muscles: [] });
+    expect(summarizeTrainingCoverage(sessions)).toMatchObject({
+      sets: 3, activities: 3, activityMinutes: 102,
+      muscles: { chest: 3, quads: 0, back: 0 }, activityMuscles: { chest: 1, back: 1, quads: 1, glutes: 2 },
+    });
+    expect(summarizeTrainingSessions([swim, run, gym]).map(session => session.id)).toEqual(["gym"]);
+  });
+
+  it("recognizes a swimming log from a phrase and leaves ambiguous activities for review", () => {
+    expect(trainingActivityFromText("I went swimming for 30 minutes")).toMatchObject({ label: "Swimming" });
+    expect(trainingActivityFromText("I swam and ran today")).toBeUndefined();
+    expect(trainingActivityFromText("Single-arm dumbbell row")).toBeUndefined();
+  });
+
   it("counts completed evidence, excludes warm-ups, and keeps planned or unmapped entries visible", () => {
     const workout = {
       source: "ai_workout_capture", workoutCompletionKey: "same", exercises: [

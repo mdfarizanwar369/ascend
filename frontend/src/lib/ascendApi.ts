@@ -999,6 +999,7 @@ export function saveBurnLog(input: {
   invalidateCached("coach:");
   invalidateCached("athlete:");
   return authed<{
+    training3DWorkoutId?: string;
     burnLog: {
       id: string;
       metadata: {

@@ -1,4 +1,4 @@
-import { resolveV2WorkoutExerciseVisual, type Training3DAccess, type TrainingMuscle, type TrainingWeek3D } from "@ascend/shared";
+import { resolveTrainingActivity, resolveV2WorkoutExerciseVisual, type Training3DAccess, type TrainingMuscle, type TrainingWeek3D } from "@ascend/shared";
 import { env } from "../config/env";
 import { query } from "../db/pool";
 import { localDateKey } from "./athleteService";
@@ -66,14 +66,23 @@ function mappedMuscles(name: string): TrainingMuscle[] {
   return musclePatterns.filter(([, pattern]) => pattern.test(targetMuscles)).map(([id]) => id);
 }
 
-export function summarizeTrainingSessions(rows: TrainingWorkoutRow[]): TrainingWeek3D["sessions"] {
+export function summarizeTrainingSessions(rows: TrainingWorkoutRow[], includeActivities = false): TrainingWeek3D["sessions"] {
   const seen = new Set<string>();
   const sessions: TrainingWeek3D["sessions"] = [];
   for (const { id, day, metadata } of rows) {
-    if (!metadata || !Array.isArray(metadata.exercises) || !metadata.exercises.length) continue;
+    if (!metadata) continue;
     const completionKey = typeof metadata.workoutCompletionKey === "string" && metadata.workoutCompletionKey
       ? metadata.workoutCompletionKey : id;
     if (seen.has(completionKey)) continue;
+    if (!Array.isArray(metadata.exercises) || !metadata.exercises.length) {
+      const title = typeof metadata.activityType === "string" ? metadata.activityType.trim().slice(0, 100) : "";
+      const minutes = metadata.durationMinutes;
+      if (!includeActivities || !title || typeof minutes !== "number" || !Number.isSafeInteger(minutes) || minutes <= 0) continue;
+      const activity = resolveTrainingActivity(title);
+      sessions.push({ id, day, title, exercises: [], activity: { minutes, muscles: activity?.muscles ?? [] } });
+      seen.add(completionKey);
+      continue;
+    }
     const source = typeof metadata.source === "string" ? metadata.source : undefined;
     const evidence = workoutEvidenceTypeForSource(source);
     const observed = evidence === "observed_performance";
@@ -103,8 +112,8 @@ export function summarizeTrainingSessions(rows: TrainingWorkoutRow[]): TrainingW
 }
 
 function savedWorkoutFor3D(workout: TrainingWorkoutRow) {
-  const session = summarizeTrainingSessions([workout])[0];
-  return session?.exercises.some(exercise => exercise.sets !== null && exercise.muscles.length > 0) ? session : undefined;
+  const session = summarizeTrainingSessions([workout], true)[0];
+  if (session?.activity?.muscles.length || session?.exercises.some(exercise => exercise.sets !== null && exercise.muscles.length > 0)) return session;
 }
 
 export function getTraining3DWorkoutId(isPlatformOwner: boolean, workout: { id: string; metadata: Record<string, unknown> }) {
@@ -157,13 +166,15 @@ export async function readTrainingWeekSessions(
            and ($7::uuid is null or (member.assigned_trainer_id = $7 and exists (
              select 1 from trainers trainer where trainer.id = $7 and trainer.status = 'active'
            ))))` : ""}
-       and jsonb_typeof(metadata->'exercises') = 'array'
+       and (jsonb_typeof(metadata->'exercises') = 'array' ${coaching ? "" : `or (
+         jsonb_typeof(metadata->'activityType') = 'string' and jsonb_typeof(metadata->'durationMinutes') = 'number'
+       )`})
      order by created_at desc, id desc
      limit $4`,
     [userId, period.weekStart, timezone, maxTrainingWeekSessions + 1, ...(coaching ? [coaching.through.toISOString(), coaching.gymId, coaching.trainerId] : [])],
   );
   return {
     ...period, timezone, truncated: rows.length > maxTrainingWeekSessions,
-    sessions: summarizeTrainingSessions(rows.slice(0, maxTrainingWeekSessions)),
+    sessions: summarizeTrainingSessions(rows.slice(0, maxTrainingWeekSessions), !coaching),
   };
 }

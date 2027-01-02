@@ -728,7 +728,8 @@ logsRouter.post("/burn-logs", requireAuth, async (req, res, next) => {
       return null;
     });
     const debrief = await prepareWorkoutDebriefForResponse(req.user!, initializedDebrief);
-    res.status(201).json({ burnLog, debrief });
+    const training3DWorkoutId = getTraining3DWorkoutId(req.user!.isPlatformOwner, burnLog);
+    res.status(201).json({ burnLog, debrief, training3DWorkoutId });
   } catch (error) {
     next(error);
   }

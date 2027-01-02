@@ -56,21 +56,23 @@ export function TrainingWeek({ workoutId }: { workoutId?: string }) {
           ) : null}
         </div>
       </header>
-      {loading ? <p role="status" className="text-sm text-[#c0d3ca]">Loading workouts…</p> : null}
+      {loading ? <p role="status" className="text-sm text-[#c0d3ca]">Loading training…</p> : null}
       {failed ? (
         <div className="rounded-xl border border-[#344343] bg-[#161d1e] p-3">
-          <p role="status" className="text-sm text-[#c0d3ca]">Couldn’t load your workouts.</p>
-          <button type="button" className="ascend-pressable mt-2 min-h-11 rounded-xl bg-[#83f5bb] px-3 text-sm font-semibold text-[#102821]" onClick={() => load({ ...request })}>Retry loading workouts</button>
+          <p role="status" className="text-sm text-[#c0d3ca]">Couldn’t load your training.</p>
+          <button type="button" className="ascend-pressable mt-2 min-h-11 rounded-xl bg-[#83f5bb] px-3 text-sm font-semibold text-[#102821]" onClick={() => load({ ...request })}>Try again</button>
           {request.workoutId ? <button type="button" onClick={() => load({})} className="ml-3 min-h-11 text-sm text-[#a5efc5]">View current week</button> : null}
         </div>
       ) : null}
       {week && !loading && !failed && week.sessions.length === 0 && !week.selectedWorkout ? (
         <div className="rounded-xl border border-[#344343] bg-[#161d1e] p-4">
-          <h2 className="font-semibold">No workouts logged this week</h2>
-          <p className="mt-1 text-sm text-[#c0d3ca]">Log an exercise with completed sets to see where you trained.</p>
+          <h2 className="font-semibold">No training logged this week</h2>
+          <p className="mt-1 text-sm text-[#c0d3ca]">Log a sport, activity, or workout to see your week here.</p>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Link href="/burn-log" prefetch={false}
+              className="ascend-pressable inline-flex min-h-11 items-center rounded-xl bg-[#83f5bb] px-3 text-sm font-semibold text-[#102821]">Log activity</Link>
             <Link href="/burn-log?mode=detailed" prefetch={false}
-              className="ascend-pressable inline-flex min-h-11 items-center rounded-xl bg-[#83f5bb] px-3 text-sm font-semibold text-[#102821]">Log a workout</Link>
+              className="ascend-pressable inline-flex min-h-11 items-center rounded-xl border border-[#42725d] px-3 text-sm font-semibold text-[#bcf8d7]">Log a workout</Link>
           </div>
         </div>
       ) : null}

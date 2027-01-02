@@ -6,8 +6,9 @@ import { coverageIntensity } from "./trainingCoverageRegions";
 const atlasMuscles = ["quads", "glutes", "hamstrings", "calves", "back", "chest", "shoulders", "biceps", "triceps", "core"] as const;
 const artwork = "url('/training-coverage/client-muscle-atlas-v2.webp')";
 
-export function TrainingCoverageAtlas({ counts, view = "both", muscle = null, mini = false }: {
+export function TrainingCoverageAtlas({ counts, activityCounts, view = "both", muscle = null, mini = false }: {
   counts: Record<TrainingMuscle, number>;
+  activityCounts?: Record<TrainingMuscle, number>;
   view?: "front" | "back" | "both";
   muscle?: TrainingMuscle | null;
   mini?: boolean;
@@ -20,10 +21,14 @@ export function TrainingCoverageAtlas({ counts, view = "both", muscle = null, mi
   return (
     <span aria-hidden="true" className={`relative block w-full ${view === "both" ? "aspect-[330/246] max-w-60" : `aspect-[165/246] ${mini ? "max-w-8" : "max-w-[12.5rem]"}`}`}>
       <span className="absolute inset-0" style={background} />
-      {atlasMuscles.map((id, index) => counts[id] > 0 && (!muscle || muscle === id) ? (
-        <span key={id} className="absolute inset-0"
-          style={{ ...background, backgroundPositionY: `${(index + 1) * 10}%`, opacity: coverageIntensity(counts[id]) }} />
-      ) : null)}
+      {atlasMuscles.map((id, index) => {
+        const estimated = counts[id] <= 0 && (activityCounts?.[id] ?? 0) > 0;
+        return (counts[id] > 0 || estimated) && (!muscle || muscle === id) ? (
+          <span key={id} className="absolute inset-0"
+            style={{ ...background, backgroundPositionY: `${(index + 1) * 10}%`,
+              opacity: estimated ? .84 : coverageIntensity(counts[id]), filter: estimated ? "hue-rotate(66deg)" : undefined }} />
+        ) : null;
+      })}
     </span>
   );
 }

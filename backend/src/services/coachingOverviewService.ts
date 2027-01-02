@@ -144,10 +144,11 @@ export async function getGymClientTrainingWeek(
     ...period, page, hasMore: rows.length > trainingClientsPerPage,
     clients: rows.slice(0, trainingClientsPerPage).map(({ id, name, workouts }) => {
       const sessions = summarizeTrainingSessions(workouts.slice(0, maxTrainingWeekSessions));
+      const { muscles, sets, unmappedSets, uncountedExercises } = summarizeTrainingCoverage(sessions);
       return {
         id, name, workouts: sessions.length, latestWorkoutDay: sessions[0]?.day ?? null,
         truncated: workouts.length > maxTrainingWeekSessions,
-        ...summarizeTrainingCoverage(sessions),
+        muscles, sets, unmappedSets, uncountedExercises,
       };
     }),
   };

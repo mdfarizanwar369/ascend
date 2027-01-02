@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { assertAiProviderConsent } from "../services/aiConsentService";
 import { createHash } from "crypto";
-import { FoodEstimate, FoodNutritionLabelReading, LOCAL_FOODS, PILOT_EXERCISE_VISUALS, WorkoutCaptureDraft, WorkoutCaptureSourceMode } from "@ascend/shared";
+import { FoodEstimate, FoodNutritionLabelReading, LOCAL_FOODS, PILOT_EXERCISE_VISUALS, trainingActivityFromText, WorkoutCaptureDraft, WorkoutCaptureSourceMode } from "@ascend/shared";
 import { env } from "../config/env";
 import { assertFoodAiAllowance, getCachedFoodEstimate, imageHashFromDataUrl, logAiUsage, saveFoodEstimateCache } from "../services/aiUsageService";
 import { normalizeWithLocalFoodDatabase } from "../services/localFoodService";
@@ -2180,24 +2180,10 @@ function fallbackBurnEstimate(text: string) {
   const amount = durationMatch ? Number(durationMatch[1]) : 30;
   const unit = durationMatch?.[2] ?? "minutes";
 
-  let activityType = "Strength training";
-  let caloriesPerMinute = 6;
-  if (lower.includes("run") || lower.includes("jog")) {
-    activityType = "Running";
-    caloriesPerMinute = 10;
-  }
-  if (lower.includes("walk")) {
-    activityType = "Walking";
-    caloriesPerMinute = 4;
-  }
-  if (lower.includes("cycle") || lower.includes("bike")) {
-    activityType = "Cycling";
-    caloriesPerMinute = 8;
-  }
-  if (lower.includes("class") || lower.includes("hiit") || lower.includes("zumba")) {
-    activityType = "Group class";
-    caloriesPerMinute = 7;
-  }
+  const activity = trainingActivityFromText(text);
+  const isGroupClass = /\b(class|hiit|zumba)\b/.test(lower);
+  const activityType = activity?.label ?? (isGroupClass ? "Group class" : "Strength training");
+  const caloriesPerMinute = activity?.caloriesPerMinute ?? (isGroupClass ? 7 : 6);
 
   const durationMinutes = unit.startsWith("km") || unit === "k" ? Math.round(amount * (activityType === "Running" ? 6 : 12)) : Math.round(amount);
   return {

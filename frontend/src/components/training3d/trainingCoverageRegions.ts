@@ -53,9 +53,17 @@ export function coverageIntensity(sets: number) {
   return sets > 0 ? Math.min(.98, .45 + .065 * sets) : 0;
 }
 
-export function createCoveragePaint(counts: Record<TrainingMuscle, number>, selected: TrainingMuscle | null) {
-  const active = trainingMuscles.filter(({ id }) => counts[id] > 0 && (!selected || selected === id))
-    .map(({ id }) => ({ id, intensity: coverageIntensity(counts[id]) }));
+export function muscleCoverageLabel(sets: number, activities: number) {
+  const setLabel = `${sets} ${sets === 1 ? "set" : "sets"}`;
+  if (!activities) return setLabel;
+  const activityLabel = `${activities} ${activities === 1 ? "activity" : "activities"}`;
+  return sets ? `${setLabel} · ${activityLabel}` : activityLabel;
+}
+
+export function createCoveragePaint(counts: Record<TrainingMuscle, number>, selected: TrainingMuscle | null, activityCounts?: Record<TrainingMuscle, number>) {
+  // Negative paint is the fixed activity tint. Set counts retain the existing gradient.
+  const active = trainingMuscles.filter(({ id }) => (counts[id] > 0 || (activityCounts?.[id] ?? 0) > 0) && (!selected || selected === id))
+    .map(({ id }) => ({ id, intensity: counts[id] > 0 ? coverageIntensity(counts[id]) : -.78 }));
   if (!active.length) return () => 0;
   return (x: number, y: number, z: number) => {
     const height = y / 1.81;
@@ -63,7 +71,8 @@ export function createCoveragePaint(counts: Record<TrainingMuscle, number>, sele
     const front = frontOf(height, z);
     let level = 0;
     for (const { id, intensity } of active) {
-      level = Math.max(level, muscleWeight(id, width, height, front, 1 - front) * intensity);
+      const candidate = muscleWeight(id, width, height, front, 1 - front) * intensity;
+      if (Math.abs(candidate) > Math.abs(level)) level = candidate;
     }
     return level;
   };

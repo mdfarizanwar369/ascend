@@ -18,6 +18,7 @@ export type TrainingWeekSession = {
   day: string;
   title: string;
   exercises: { name: string; sets: number | null; muscles: TrainingMuscle[] }[];
+  activity?: { minutes: number; muscles: TrainingMuscle[] };
 };
 export type TrainingWeek3D = {
   weekStart: string;
@@ -31,10 +32,18 @@ export type TrainingWeek3D = {
 
 export function summarizeTrainingCoverage(sessions: TrainingWeek3D["sessions"]) {
   const muscles = Object.fromEntries(trainingMuscles.map(({ id }) => [id, 0])) as Record<TrainingMuscle, number>;
+  const activityMuscles = { ...muscles };
   let sets = 0;
   let unmappedSets = 0;
   let uncountedExercises = 0;
+  let activities = 0;
+  let activityMinutes = 0;
   for (const session of sessions) {
+    if (session.activity) {
+      activities++;
+      activityMinutes += session.activity.minutes;
+      for (const muscle of session.activity.muscles) activityMuscles[muscle]++;
+    }
     for (const exercise of session.exercises) {
       if (exercise.sets === null) {
         uncountedExercises++;
@@ -45,5 +54,5 @@ export function summarizeTrainingCoverage(sessions: TrainingWeek3D["sessions"]) 
       for (const muscle of exercise.muscles) muscles[muscle] += exercise.sets;
     }
   }
-  return { sets, muscles, unmappedSets, uncountedExercises };
+  return { sets, muscles, unmappedSets, uncountedExercises, activities, activityMinutes, activityMuscles };
 }
