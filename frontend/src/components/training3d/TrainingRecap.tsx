@@ -15,7 +15,7 @@ const noSessions: TrainingWeek3D["sessions"] = [];
 const emptyCoverage = summarizeTrainingCoverage(noSessions);
 
 type Coverage = ReturnType<typeof summarizeTrainingCoverage>;
-type Preview = Pick<Coverage, "muscles" | "sets" | "unmappedSets" | "uncountedExercises"> & { workouts: number; truncated: boolean };
+type Preview = Coverage & { workouts: number; truncated: boolean };
 
 function trainedSide(counts: Coverage["muscles"]) {
   const balance = trainingMuscles.reduce((total, group) => total + (group.view === "back" ? counts[group.id] : -counts[group.id]), 0);
@@ -34,6 +34,7 @@ function activitySummary(session: TrainingWeekSession) {
 export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { week: TrainingWeek3D | null; preview?: Preview; coaching?: boolean }) {
   const savedWorkout = week?.selectedWorkout;
   const [selection, setSelection] = useState(savedWorkout ? "workout" : week?.selectedDay ?? "week");
+  const [activityId, setActivityId] = useState("");
   const [muscle, setMuscle] = useState<TrainingMuscle | null>(null);
   const [angleOverride, setAngle] = useState<"front" | "back" | null>(null);
   const savedDay = useRef<HTMLButtonElement>(null);
@@ -62,12 +63,15 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
 
   const selected = timeline.find(({ day }) => day === selection);
   const workout = selection === "workout" ? savedWorkout : undefined;
-  const savedWorkoutCoverage = useMemo(() => savedWorkout ? summarizeTrainingCoverage([savedWorkout]) : emptyCoverage, [savedWorkout]);
-  const coverage = workout ? savedWorkoutCoverage : selected?.coverage ?? (week ? recap : { ...emptyCoverage, ...preview });
+  const periodSessions = selected?.sessions ?? allSessions;
+  const activityOptions = coaching && periodSessions.length > 1
+    ? periodSessions.filter(session => session.activity) : noSessions;
+  const isolated = workout ?? activityOptions.find(session => session.id === activityId);
+  const coverage = isolated ? summarizeTrainingCoverage([isolated]) : selected?.coverage ?? (week ? recap : { ...emptyCoverage, ...preview });
   const { muscles: counts, sets, unmappedSets, uncountedExercises, activities, activityMinutes, activityMuscles } = coverage;
-  const sessions = workout ? [workout] : selected?.sessions ?? allSessions;
-  const defaultAngle = workout || (activities > 0 && sets === 0) ? coverageSide(coverage) : "front";
-  const angle = angleOverride ?? selected?.view ?? defaultAngle;
+  const sessions = isolated ? [isolated] : periodSessions;
+  const defaultAngle = isolated || selected || (activities > 0 && sets === 0) ? coverageSide(coverage) : "front";
+  const angle = angleOverride ?? defaultAngle;
   const workouts = week ? sessions.length - activities : preview?.workouts ?? 0;
   const ranked = trainingMuscles.filter(({ id }) => activities || (id !== "forearms" && id !== "adductors"))
     .sort((left, right) => counts[right.id] - counts[left.id] || activityMuscles[right.id] - activityMuscles[left.id]);
@@ -91,12 +95,13 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
     ...(!(activities && workouts) && !coaching ? [{ label: "Muscle groups", value: muscleGroups.length }] : []),
   ];
   const entriesLabel = activities ? workouts ? "Logged training" : "Logged activities" : "Logged workouts";
-  const sessionTitle = workout?.title ?? (selected
+  const sessionTitle = isolated?.title ?? singleActivity?.title ?? (selected
     ? selected.sessions.length === 1 ? selected.sessions[0].title : trainingDayLabel(selected.day)
     : null);
 
   function selectPeriod(period: string) {
     setSelection(period);
+    setActivityId("");
     setAngle(null);
     setMuscle(null);
   }
@@ -128,7 +133,7 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
           {uncountedExercises ? `${uncountedExercises} ${uncountedExercises === 1 ? "exercise entry has" : "exercise entries have"} no recorded set count.` : ""}
         </p>
       ) : null}
-      {(week?.truncated ?? preview?.truncated) ? <p className="mt-3 text-xs text-[#bacbc3]">This week shows the most recent 300 workout records.</p> : null}
+      {(week?.truncated ?? preview?.truncated) ? <p className="mt-3 text-xs text-[#bacbc3]">This week shows the most recent 300 training records.</p> : null}
     </section>
   );
 
@@ -166,13 +171,23 @@ export function TrainingRecap({ week, preview, coaching = Boolean(preview) }: { 
         </div>
       ) : null}
 
+      {activityOptions.length ? (
+        <select aria-label="Show activity on body" value={activityId} onChange={event => {
+          setActivityId(event.target.value);
+          setAngle(null);
+          setMuscle(null);
+        }} className="min-h-11 w-full min-w-0 truncate rounded-xl border border-[#33576c] bg-[#17242c] px-3 text-base font-medium text-[#c1e7fc]">
+          <option value="">All training · {activityOptions.length} {activityOptions.length === 1 ? "activity" : "activities"}</option>
+          {activityOptions.map(session => <option key={session.id} value={session.id}>{session.title} · {activitySummary(session)}</option>)}
+        </select>
+      ) : null}
       {workout ? <p className="text-sm font-semibold text-[#d6e7df]">{workout.title} · {activitySummary(workout)}</p> : null}
       <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1.13fr)_minmax(0,0.87fr)]">
         <TrainingCoverage3D counts={counts} activityCounts={activityMuscles} muscle={muscle} angle={angle} onAngleChange={setAngle}
           coaching={coaching} periodTitle={sessionTitle}
           onMuscleChange={id => setMuscle(current => id === current ? null : id)} />
         <div className="grid min-w-0 gap-3">
-          <dl className={`grid min-w-0 divide-x divide-[#303939] border-y border-[#303939] py-1 ${metrics.length === 2 ? "grid-cols-2" : metrics.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
+          <dl className={`grid min-w-0 divide-x divide-[#303939] border-y border-[#303939] py-1 ${metrics.length === 1 ? "grid-cols-1" : metrics.length === 2 ? "grid-cols-2" : metrics.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
             {metrics.map(({ label, value }) => (
               <div key={label} className="flex min-w-0 flex-col gap-1 px-2 py-2.5 text-center sm:px-3">
                 <dt className="order-last text-[11px] leading-snug text-[#bacbc3] sm:text-xs">{label}</dt>

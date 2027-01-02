@@ -33,15 +33,15 @@ export function ClientProfileTrainingWeek({ clientId }: { clientId: string }) {
             </p>
           </header>
           {week.sessions.length ? <TrainingRecap week={week} coaching />
-            : <p className="rounded-xl border border-[#344343] bg-[#161d1e] p-3 text-sm text-[#bacbc3]">No workouts with exercise details were logged this week.</p>}
+            : <p className="rounded-xl border border-[#344343] bg-[#161d1e] p-3 text-sm text-[#bacbc3]">No workouts or activities logged this week.</p>}
         </>
       ) : failed ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#344343] bg-[#161d1e] p-3 text-sm">
-          <p role="alert" className="text-[#c5d7ce]">Couldn’t load this client’s weekly workouts.</p>
+          <p role="alert" className="text-[#c5d7ce]">Couldn’t load this client’s weekly training.</p>
           <button type="button" className="ascend-pressable min-h-11 rounded-lg border border-line px-3 font-semibold"
             onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Try again</button>
         </div>
-      ) : <p role="status" className="text-sm text-[#c5d7ce]">Loading weekly workouts…</p>}
+      ) : <p role="status" className="text-sm text-[#c5d7ce]">Loading weekly training…</p>}
     </div>
   );
 }

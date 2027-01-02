@@ -717,7 +717,14 @@ export function TrainerClientDetailClient({ clientId, draftJustSaved = false, dr
             <h2 className="text-xs font-semibold text-[#bcf8d7]">This week</h2>
             {weekly3D.summary ? (
               <>
-                <p className="text-sm font-semibold text-white">{weekly3D.summary.workouts} {weekly3D.summary.workouts === 1 ? "workout" : "workouts"}</p>
+                <p className="text-sm font-semibold text-white">
+                  {[
+                    weekly3D.summary.workouts || !weekly3D.summary.activities
+                      ? `${weekly3D.summary.workouts} ${weekly3D.summary.workouts === 1 ? "workout" : "workouts"}` : null,
+                    weekly3D.summary.activities
+                      ? `${weekly3D.summary.activities} ${weekly3D.summary.activities === 1 ? "activity" : "activities"}` : null,
+                  ].filter(Boolean).join(" · ")}
+                </p>
                 <p className="text-xs text-[#bed8cd]">{trainingDayLabel(weekly3D.summary.weekStart)} – {trainingDayLabel(shiftTrainingDay(weekly3D.summary.weekStart, 6))}</p>
               </>
             ) : null}
