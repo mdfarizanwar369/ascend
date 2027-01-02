@@ -21,8 +21,17 @@ import { hasExerciseVisualAccess } from "../services/exerciseVisualAccess";
 import { getVoiceTodayData, voiceTodayQuery } from "../services/voiceTodayService";
 import { getTrainingWeek3D, isMonday, training3DAccess } from "../services/trainingWeek3DService";
 import { canViewWeeklyClientTraining3D } from "../services/coachingOverviewService";
+import { trainingActivities } from "../services/trainingActivityCatalog";
 
 export const meRouter = Router();
+
+meRouter.get("/me/training-activities", (_req, res, next) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  next();
+}, requireAuth, requirePlatformOwner, (req, res) => {
+  if (!training3DAccess(req.user!.isPlatformOwner).week) return res.status(404).json({ error: "Not found" });
+  res.json({ activities: trainingActivities });
+});
 
 meRouter.get("/me/training-week-3d", (_req, res, next) => {
   res.setHeader("Cache-Control", "private, no-store");
@@ -35,7 +44,7 @@ meRouter.get("/me/training-week-3d", (_req, res, next) => {
   }).strict().refine(value => !(value.weekStart && value.workoutId)).safeParse(req.query);
   if (!request.success) return res.status(400).json({ error: "Choose a valid week beginning on Monday." });
   try {
-    const week = await getTrainingWeek3D(req.user!.id, request.data.weekStart, new Date(), request.data.workoutId);
+    const week = await getTrainingWeek3D(req.user!.id, request.data.weekStart, new Date(), request.data.workoutId, req.user!.isPlatformOwner);
     if (!week) return request.data.workoutId
       ? res.status(404).json({ error: "This workout has no available 3D recap." })
       : res.status(400).json({ error: "This week is out of range." });

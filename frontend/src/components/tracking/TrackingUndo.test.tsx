@@ -6,7 +6,7 @@ import { WeightLogClient } from "./WeightLogClient";
 const api = vi.hoisted(() => ({
   getWeightLogs: vi.fn(), saveWeightLog: vi.fn(), deleteWeightLog: vi.fn(),
   getBurnLogs: vi.fn(), saveBurnLog: vi.fn(), deleteBurnLog: vi.fn(),
-  getMe: vi.fn(), getMySubscription: vi.fn(),
+  getMe: vi.fn(), getMySubscription: vi.fn(), getTrainingActivities: vi.fn(),
   forgetDashboardRecord: vi.fn(), rememberDashboardRecord: vi.fn(), iosFeedback: vi.fn()
 }));
 vi.mock("@/lib/ascendApi", () => api);
@@ -73,4 +73,36 @@ it("avoids a one-tap delete for a scheduled workout", async () => {
   render(<BurnLogClient scheduleId="44444444-4444-4444-8444-444444444444" />);
   await logWalk();
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+});
+
+it("saves a breaststroke lap count without inheriting old minutes or calories", async () => {
+  api.getMe.mockResolvedValue({ user: { is_platform_owner: true, training_3d_access: { week: true } }, roles: ["owner"] });
+  api.getTrainingActivities.mockResolvedValue({ activities: [{ label: "Swimming · Breaststroke", aliases: ["breast stroke"], swim: true, distance: true, category: "Water", muscles: ["quads"] }] });
+  render(<BurnLogClient />);
+  const minutes = screen.getByLabelText("Minutes");
+  await waitFor(() => expect(minutes).toBeEnabled());
+  fireEvent.change(minutes, { target: { value: "35" } });
+  fireEvent.change(await screen.findByPlaceholderText("Swam 10 laps breaststroke"), {
+    target: { value: "I went swimming using breast stroke for 10 laps" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Use activity details" }));
+  expect(minutes).toHaveValue("");
+  expect(screen.getByLabelText("Activity")).toHaveValue("Swimming · Breaststroke");
+  expect(screen.getByLabelText("Laps or distance")).toHaveValue("10");
+  expect(screen.getByLabelText("Unit")).toHaveValue("lap");
+  fireEvent.click(screen.getByRole("button", { name: "Save activity" }));
+  await screen.findByText("Move updated");
+  expect(JSON.parse(JSON.stringify(api.saveBurnLog.mock.calls[0][0]))).toEqual({
+    sports3D: true, activityType: "Swimming · Breaststroke", activityVolume: { value: 10, unit: "lap" }
+  });
+});
+
+it("keeps the original Quick Activity choices for a gym owner", async () => {
+  api.getMe.mockResolvedValue({ user: { is_platform_owner: false, training_3d_access: { week: true } }, roles: ["owner"] });
+  render(<BurnLogClient />);
+  await waitFor(() => expect(screen.getByLabelText("Minutes")).toBeEnabled());
+  fireEvent.change(screen.getByPlaceholderText("Ran 30 minutes"), { target: { value: "I swam ten laps breaststroke" } });
+  expect(api.getTrainingActivities).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Use activity details" })).toBeNull();
+  expect(screen.getAllByRole("option")).toHaveLength(5);
 });

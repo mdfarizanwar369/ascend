@@ -6,13 +6,14 @@ import { trainingMuscles, type TrainingMuscle } from "@ascend/shared";
 import { exercise3DLibrary } from "@/lib/exercise3DAssets";
 import type { ExercisePlayer } from "@/vendor/talktofit";
 import { readCoverageModel } from "@/vendor/talktofit/asset";
-import { coverageLabelPoints, createCoveragePaint, pickTrainingMuscle, trainingCoverageModel } from "./trainingCoverageRegions";
+import { coverageLabelPoints, createCoveragePaint, muscleCoverageLabel, pickTrainingMuscle, trainingCoverageModel } from "./trainingCoverageRegions";
 import { TrainingCoverageAtlas } from "./TrainingCoverageAtlas";
 
 const modelURL = "/training-coverage/neutral-male-v1.bin";
 
-export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMuscleChange, coaching, periodTitle }: {
+export function TrainingCoverage3D({ counts, activityCounts, muscle, angle, onAngleChange, onMuscleChange, coaching, periodTitle }: {
   counts: Record<TrainingMuscle, number>;
+  activityCounts?: Record<TrainingMuscle, number>;
   muscle: TrainingMuscle | null;
   angle: "front" | "back";
   onAngleChange: (angle: "front" | "back") => void;
@@ -64,8 +65,8 @@ export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMus
   }, []);
 
   useEffect(() => {
-    if (body === "ready") player.current?.setCoverage(createCoveragePaint(counts, muscle));
-  }, [body, counts, muscle]);
+    if (body === "ready") player.current?.setCoverage(createCoveragePaint(counts, muscle, activityCounts));
+  }, [body, counts, muscle, activityCounts]);
   useEffect(() => {
     if (body !== "ready") return;
     player.current?.showFrom([0, 0.07, angle === "front" ? 1 : -1]);
@@ -75,20 +76,22 @@ export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMus
     const instance = player.current;
     const target = canvas.current;
     if (body !== "ready" || !aligned || !instance || !target) return;
-    const visible = trainingMuscles.filter(({ id, view }) => view === angle && counts[id] > 0)
+    const visible = trainingMuscles.filter(({ id, view }) => view === angle && (counts[id] > 0 || (activityCounts?.[id] ?? 0) > 0))
       .sort((a, b) => {
         if (!coaching && angle === "front") {
-          const emphasis = (id: TrainingMuscle) => Number(id === "core" || id === "quads");
-          return emphasis(b.id) - emphasis(a.id) || counts[b.id] - counts[a.id];
+          const emphasis = (id: TrainingMuscle) => activityCounts?.adductors && !counts[id]
+            ? Number(id === "adductors" || id === "quads") * 2
+            : Number(id === "core" || id === "quads");
+          return emphasis(b.id) - emphasis(a.id) || counts[b.id] - counts[a.id] || (activityCounts?.[b.id] ?? 0) - (activityCounts?.[a.id] ?? 0);
         }
-        return counts[b.id] - counts[a.id];
+        return counts[b.id] - counts[a.id] || (activityCounts?.[b.id] ?? 0) - (activityCounts?.[a.id] ?? 0);
       }).slice(0, 2);
     const update = () => setLabels(visible.map(({ id, name }) => ({ name, ...instance.projectCoveragePoint(coverageLabelPoints[id]) })));
     update();
     const size = new ResizeObserver(update);
     size.observe(target);
     return () => size.disconnect();
-  }, [body, aligned, angle, counts, coaching]);
+  }, [body, aligned, angle, counts, activityCounts, coaching]);
 
   function look(view: "front" | "back") {
     if (view === angle) player.current?.showFrom([0, .07, view === "front" ? 1 : -1]);
@@ -97,6 +100,8 @@ export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMus
   }
 
   const focused = trainingMuscles.find(({ id }) => id === muscle);
+  const hasActivityCoverage = Boolean(activityCounts && Object.values(activityCounts).some(count => count > 0));
+  const hasSetCoverage = Object.values(counts).some(count => count > 0);
   const angleButtons = (
     <div role="group" aria-label="Body angle" className="flex w-fit rounded-full border border-[#3b4847] bg-[#141a1a]/95 p-0.5">
       {(["front", "back"] as const).map(view => (
@@ -116,7 +121,7 @@ export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMus
         {body !== "ready" ? (
           <div role="img" aria-label={angle === "front" ? "Front view of training coverage" : "Back view of training coverage"}
             className="pointer-events-none absolute inset-x-10 inset-y-5 flex items-center justify-center">
-            <TrainingCoverageAtlas counts={counts} view={angle} muscle={muscle} />
+            <TrainingCoverageAtlas counts={counts} activityCounts={activityCounts} view={angle} muscle={muscle} />
           </div>
         ) : null}
         <canvas ref={canvas} role={body === "ready" ? "img" : undefined}
@@ -140,7 +145,7 @@ export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMus
         )) : null}
         {focused ? (
           <div className={`absolute flex items-center rounded-full border border-[#5a826f] bg-[#101918]/95 text-xs font-semibold text-[#e1faeb] ${coaching ? "bottom-3 left-2" : "left-3 top-3"}`}>
-            <p role="status" className="px-3">{focused.name} · {counts[focused.id]} {counts[focused.id] === 1 ? "set" : "sets"}</p>
+            <p role="status" className="px-3">{focused.name} · {muscleCoverageLabel(counts[focused.id], activityCounts?.[focused.id] ?? 0)}</p>
             <button type="button" onClick={() => onMuscleChange(null)} aria-label="Clear muscle selection" className="grid size-11 place-items-center rounded-full"><X size={15} aria-hidden="true" /></button>
           </div>
         ) : null}
@@ -151,10 +156,14 @@ export function TrainingCoverage3D({ counts, muscle, angle, onAngleChange, onMus
       </div>
       <div className={`flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1.5 ${coaching ? "border-t border-[#303939]" : ""}`}>
         {!coaching ? angleButtons : null}
-        <span className="flex items-center gap-1.5 text-xs text-[#acc1b9]">
+        {(!hasActivityCoverage || hasSetCoverage) ? <span className="flex items-center gap-1.5 text-xs text-[#acc1b9]">
           <span aria-hidden="true" className="h-1 w-5 rounded-full bg-gradient-to-r from-[#395b4e] to-[#9dffca]" />
-          Brighter means more sets
-        </span>
+          {hasActivityCoverage ? "Logged sets" : "Brighter means more sets"}
+        </span> : null}
+        {hasActivityCoverage ? <span className="flex items-center gap-1.5 text-xs text-[#bcdeef]">
+          <span aria-hidden="true" className="h-1 w-5 rounded-full bg-[#80d9ff]" />
+          Estimated muscle use
+        </span> : null}
       </div>
     </section>
   );

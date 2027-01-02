@@ -392,11 +392,12 @@ export class ExercisePlayer {
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-          float mark = smoothstep(0.0, 1.0, clamp(paint_bias + vPaint * paint_gain, 0.0, 1.0));
+          float mark = smoothstep(0.0, 1.0, clamp(paint_bias + ${graphite ? 'abs(vPaint)' : 'vPaint'} * paint_gain, 0.0, 1.0));
           ${graphite ? `
           float anatomy = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
           diffuseColor.rgb = vec3(0.013, 0.016, 0.020) + anatomy * vec3(0.118, 0.127, 0.137);
-          diffuseColor.rgb = mix(diffuseColor.rgb, paint_tint * (0.37 + anatomy * 0.63), 0.94 * mark);
+          vec3 coverageTint = vPaint < 0.0 ? vec3(0.24, 0.68, 1.0) : paint_tint;
+          diffuseColor.rgb = mix(diffuseColor.rgb, coverageTint * (0.37 + anatomy * 0.63), 0.94 * mark);
           ` : `
           diffuseColor.rgb = mix(diffuseColor.rgb, paint_tint, paint_most * mark);`}`,
         )
@@ -413,8 +414,8 @@ export class ExercisePlayer {
       if (coverage) {
         for (let i = 0; i < paint.count; i++) {
           const offset = i * 3
-          const level = THREE.MathUtils.clamp(coverage(position[offset], position[offset + 1], position[offset + 2]), 0, 1)
-          paint.setX(i, level > 0 ? 0.5 - Math.sin(Math.asin(1 - 2 * level) / 3) : 0)
+          const level = THREE.MathUtils.clamp(coverage(position[offset], position[offset + 1], position[offset + 2]), -1, 1)
+          paint.setX(i, Math.sign(level) * (0.5 - Math.sin(Math.asin(1 - 2 * Math.abs(level)) / 3)))
         }
       } else {
         paint.array.fill(0)

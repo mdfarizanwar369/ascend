@@ -1,6 +1,8 @@
 import {
   CoachingMode,
   Training3DAccess,
+  ActivityVolume,
+  TrainingActivityDefinition,
   TrainingWeek3D,
   FoodBarcodeLookup,
   FoodNutritionLabelReading,
@@ -370,6 +372,10 @@ type MyProfileResponse = {
 export function getMe({ fresh = false } = {}) {
   if (fresh) return authed<MyProfileResponse>("/me");
   return authedCached<MyProfileResponse>("me:profile", "/me", 15_000);
+}
+
+export function getTrainingActivities() {
+  return authed<{ activities: TrainingActivityDefinition[] }>("/me/training-activities", { cache: "no-store" });
 }
 
 export function getTrainingWeek3D(weekStart?: string, signal?: AbortSignal, workoutId?: string) {
@@ -766,6 +772,7 @@ export function getBurnLogs(options: HistoryPageOptions = {}) {
       id: string;
       metadata: {
         activityType?: string;
+        activityVolume?: ActivityVolume;
         durationMinutes?: number;
         caloriesBurned?: number;
         estimatedCaloriesBurned?: number;
@@ -988,8 +995,10 @@ export function completeMission(missionId: string) {
 
 export function saveBurnLog(input: {
   activityType: string;
-  durationMinutes: number;
-  caloriesBurned: number;
+  sports3D?: boolean;
+  activityVolume?: ActivityVolume;
+  durationMinutes?: number;
+  caloriesBurned?: number;
   loggedAt?: string;
   scheduleId?: string;
 }) {
@@ -999,10 +1008,12 @@ export function saveBurnLog(input: {
   invalidateCached("coach:");
   invalidateCached("athlete:");
   return authed<{
+    training3DWorkoutId?: string;
     burnLog: {
       id: string;
       metadata: {
         activityType?: string;
+        activityVolume?: ActivityVolume;
         durationMinutes?: number;
         caloriesBurned?: number;
       };

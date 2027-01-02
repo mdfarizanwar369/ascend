@@ -14,7 +14,7 @@ type View = "week" | "compare";
 type Access = { uid: string; flags: Training3DAccess } | "pending" | "unavailable";
 
 export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrigin, compareOrigin, compareStep, fromOwner = false }: {
-  view: View; initialExerciseId?: string; workoutId?: string; workoutOrigin?: "coach" | "log";
+  view: View; initialExerciseId?: string; workoutId?: string; workoutOrigin?: "coach" | "log" | "activity";
   compareOrigin?: "workout" | "library"; compareStep?: number; fromOwner?: boolean;
 }) {
   const [access, setAccess] = useState<Access>("pending");
@@ -65,12 +65,13 @@ export function Training3DGate({ view, initialExerciseId, workoutId, workoutOrig
   const enabled = typeof access === "object" && (view === "week" ? access.flags.week : access.flags.squat);
   const fromCoach = view === "compare" || Boolean(workoutId && workoutOrigin === "coach");
   const fromLog = view === "week" && Boolean(workoutId && workoutOrigin === "log");
+  const fromActivity = view === "week" && Boolean(workoutId && workoutOrigin === "activity");
   const returnToExercise = view === "compare" && compareOrigin && initialExerciseId;
   const returnQuery = new URLSearchParams(returnToExercise ? { compareExercise: returnToExercise } : {});
   if (returnToExercise && compareOrigin === "workout" && compareStep !== undefined) returnQuery.set("compareStep", String(compareStep));
-  const backHref = fromOwner ? "/admin" : returnToExercise ? `/coach?${returnQuery}` : fromCoach ? "/coach" : fromLog ? "/burn-log?mode=detailed" : "/journey";
+  const backHref = fromOwner ? "/admin" : returnToExercise ? `/coach?${returnQuery}` : fromCoach ? "/coach" : fromLog ? "/burn-log?mode=detailed" : fromActivity ? "/burn-log" : "/journey";
   const backLabel = fromOwner ? "Owner workspace" : returnToExercise ? compareOrigin === "library" ? "Exercise library" : "Exercise details"
-    : fromCoach ? "Coach Zoe" : fromLog ? "Workout log" : "Journey";
+    : fromCoach ? "Coach Zoe" : fromLog ? "Workout log" : fromActivity ? "Movement" : "Journey";
   return (
     <main className={`min-h-screen px-4 pb-10 text-white ${enabled && view === "week" ? "bg-[#101516] pt-2" : "ascend-page pt-5"}`}>
       <div className="mx-auto max-w-4xl">

@@ -10,7 +10,7 @@ export default async function Training3DPage({ searchParams }: {
   return <Training3DGate view={view === "compare" || view === "squat" ? "compare" : "week"}
     initialExerciseId={view === "squat" ? "bodyweight-squat" : exercise}
     workoutId={typeof workout === "string" ? workout : undefined}
-    workoutOrigin={from === "coach" || from === "log" ? from : undefined}
+    workoutOrigin={from === "coach" || from === "log" || from === "activity" ? from : undefined}
     compareOrigin={from === "workout" || from === "library" ? from : undefined}
     compareStep={typeof step === "string" && /^\d{1,3}$/.test(step) ? Number(step) : undefined}
     fromOwner={from === "owner"} />;

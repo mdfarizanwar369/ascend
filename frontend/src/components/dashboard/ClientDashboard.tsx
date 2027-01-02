@@ -2,7 +2,7 @@
 
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AscendDNAService, AscendDnaEvent, buildCoachZoeProactiveInsight, calculateAdaptiveNutritionTargets, calculateTodayRecoverySignal, CoachingMode, combineTodayActivityCalories } from "@ascend/shared";
+import { AscendDNAService, AscendDnaEvent, buildCoachZoeProactiveInsight, calculateAdaptiveNutritionTargets, calculateTodayRecoverySignal, CoachingMode, combineTodayActivityCalories, formatActivityVolume } from "@ascend/shared";
 import { Activity, ArrowRight, Beef, CalendarDays, Check, ChevronDown, Droplets, Flame, HeartPulse, Home, Plus, Scale, Sparkles, Target, Trophy, UserRound, X, Zap } from "lucide-react";
 import { ptBookingEnabled } from "@/lib/ptBookingFlag";
 import { useMonthlyChallengesAvailable } from "@/lib/useMonthlyChallengesAvailable";
@@ -1295,7 +1295,11 @@ export function ClientDashboard() {
     ? `${asNumber(latestWeight.weight_kg).toFixed(1)}kg${weightDelta !== null ? ` / ${weightDelta > 0 ? "+" : ""}${weightDelta.toFixed(1)}kg` : ""}`
     : "Record your first weight check-in";
   const waterPreview = `${(todaysWaterMl / 1000).toFixed(1)}L today / ${weeklyWaterDays.size}/7 days`;
-  const workoutPreview = latestBurnLog
+  const workoutPreview = latestBurnLog?.metadata?.activityVolume
+    ? `${latestBurnLog.metadata.activityType} · ${formatActivityVolume(latestBurnLog.metadata.activityVolume)}`
+    : latestBurnLog?.metadata?.activityType && latestBurnLog.metadata.caloriesBurned == null && !latestBurnLog.metadata.workoutTitle
+      ? [latestBurnLog.metadata.activityType, latestBurnLog.metadata.durationMinutes && latestBurnLog.metadata.durationMinutes + " min"].filter(Boolean).join(" / ")
+      : latestBurnLog
     ? latestBurnLog.metadata?.workoutTitle
       ? `${latestBurnLog.metadata.workoutTitle} / ${Number(latestBurnLog.metadata?.caloriesBurned ?? 0).toLocaleString()} kcal`
       : `${Number(latestBurnLog.metadata?.caloriesBurned ?? 0).toLocaleString()} kcal / ${formatShortDate(latestBurnLog.created_at)}`

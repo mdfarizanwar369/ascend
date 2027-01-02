@@ -5,6 +5,8 @@ export const trainingCoverageModel = "male";
 // Label positions on the resting model, shared by both recaps.
 export const coverageLabelPoints: Record<TrainingMuscle, [number, number, number]> = {
   quads: [.100, .713, -.17],
+  adductors: [-.051, .764, -.152],
+  forearms: [-.264, 1.034, -.16],
   glutes: [.096, .942, -.36],
   hamstrings: [-.096, .666, -.37],
   calves: [.105, .37, -.36],
@@ -29,8 +31,12 @@ function oval(x: number, y: number, cx: number, cy: number, rx: number, ry: numb
 
 function muscleWeight(id: TrainingMuscle, x: number, height: number, front: number, back: number) {
   // Areas follow the resting squat rig. Leave gaps between adjacent regions and across the sternum.
+  const innerThigh = .047 - (height - .42) * .32;
   switch (id) {
-    case "quads": return oval(x, height, .079, .395, .082, .13) * front;
+    case "adductors": return oval(x, height, innerThigh, .416, .028, .059) * front;
+    case "forearms": return oval(x, height, .242 - (height - .57) * .16, .567, .055, .062);
+    case "quads": return oval(x, height, .102, .394, .073, .116) * front *
+      (1 - oval(x, height, innerThigh, .416, .034, .067));
     case "glutes": return oval(x, height, .085, .52, .090, .059) * back;
     case "hamstrings": return oval(x, height, .086, .368, .070, .112) * back;
     case "calves": return oval(x, height, .096, .205, .078, .084) * (.12 + back * .88);
@@ -53,9 +59,17 @@ export function coverageIntensity(sets: number) {
   return sets > 0 ? Math.min(.98, .45 + .065 * sets) : 0;
 }
 
-export function createCoveragePaint(counts: Record<TrainingMuscle, number>, selected: TrainingMuscle | null) {
-  const active = trainingMuscles.filter(({ id }) => counts[id] > 0 && (!selected || selected === id))
-    .map(({ id }) => ({ id, intensity: coverageIntensity(counts[id]) }));
+export function muscleCoverageLabel(sets: number, activities: number) {
+  const setLabel = `${sets} ${sets === 1 ? "set" : "sets"}`;
+  if (!activities) return setLabel;
+  const activityLabel = `${activities} ${activities === 1 ? "activity" : "activities"}`;
+  return sets ? `${setLabel} · ${activityLabel}` : activityLabel;
+}
+
+export function createCoveragePaint(counts: Record<TrainingMuscle, number>, selected: TrainingMuscle | null, activityCounts?: Record<TrainingMuscle, number>) {
+  // Negative paint is the fixed activity tint. Set counts retain the existing gradient.
+  const active = trainingMuscles.filter(({ id }) => (counts[id] > 0 || (activityCounts?.[id] ?? 0) > 0) && (!selected || selected === id))
+    .map(({ id }) => ({ id, intensity: counts[id] > 0 ? coverageIntensity(counts[id]) : -.78 }));
   if (!active.length) return () => 0;
   return (x: number, y: number, z: number) => {
     const height = y / 1.81;
@@ -63,7 +77,8 @@ export function createCoveragePaint(counts: Record<TrainingMuscle, number>, sele
     const front = frontOf(height, z);
     let level = 0;
     for (const { id, intensity } of active) {
-      level = Math.max(level, muscleWeight(id, width, height, front, 1 - front) * intensity);
+      const candidate = muscleWeight(id, width, height, front, 1 - front) * intensity;
+      if (Math.abs(candidate) > Math.abs(level)) level = candidate;
     }
     return level;
   };
