@@ -75,26 +75,106 @@ it("avoids a one-tap delete for a scheduled workout", async () => {
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
 
-it("saves a breaststroke lap count without inheriting old minutes or calories", async () => {
+async function ownerForm() {
   api.getMe.mockResolvedValue({ user: { is_platform_owner: true, training_3d_access: { week: true } }, roles: ["owner"] });
-  api.getTrainingActivities.mockResolvedValue({ activities: [{ label: "Swimming · Breaststroke", aliases: ["breast stroke"], swim: true, distance: true, category: "Water", muscles: ["quads"] }] });
+  api.getTrainingActivities.mockResolvedValue({ activities: [
+    { label: "Swimming · Breaststroke", aliases: ["breaststroke", "breast stroke"], swim: true, distance: true, category: "Water", muscles: ["quads"], caloriesPerMinute: 7 },
+    { label: "Swimming · Freestyle", aliases: ["freestyle"], swim: true, distance: true, category: "Water", muscles: ["shoulders"], caloriesPerMinute: 7 },
+    { label: "Running", aliases: ["ran"], distance: true, category: "Land", muscles: ["calves"], caloriesPerMinute: 10 },
+    { label: "Boxing", aliases: ["boxed"], unit: "round", category: "Combat", muscles: ["shoulders"] },
+  ] });
   render(<BurnLogClient />);
-  const minutes = screen.getByLabelText("Minutes");
-  await waitFor(() => expect(minutes).toBeEnabled());
-  fireEvent.change(minutes, { target: { value: "35" } });
-  fireEvent.change(await screen.findByPlaceholderText("Swam 10 laps breaststroke"), {
-    target: { value: "I went swimming using breast stroke for 10 laps" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Use activity details" }));
-  expect(minutes).toHaveValue("");
-  expect(screen.getByLabelText("Activity")).toHaveValue("Swimming · Breaststroke");
-  expect(screen.getByLabelText("Laps or distance")).toHaveValue("10");
-  expect(screen.getByLabelText("Unit")).toHaveValue("lap");
-  fireEvent.click(screen.getByRole("button", { name: "Save activity" }));
+  const input = await screen.findByPlaceholderText("Swam 10 laps breaststroke");
+  await waitFor(() => expect(input).toBeEnabled());
+  return {
+    type: (value: string) => fireEvent.change(input, { target: { value } }),
+    save: screen.getByRole("button", { name: "Save activity" }),
+  };
+}
+
+it("saves a typed stroke and laps in one tap without inheriting an earlier duration or estimating on the server", async () => {
+  const { type, save } = await ownerForm();
+  type("Ran 35 minutes");
+  expect(screen.getByText("35 min · ≈ 350 kcal")).toBeVisible();
+  type("I went swimming using breast stroke for 10 laps");
+  expect(screen.getByText("Swimming · Breaststroke")).toBeVisible();
+  expect(screen.getByText("10 laps")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Use activity details|Estimate with AI/ })).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(api.saveBurnLog).not.toHaveBeenCalled();
+  fireEvent.click(save);
   await screen.findByText("Move updated");
+  expect(api.saveBurnLog).toHaveBeenCalledTimes(1);
   expect(JSON.parse(JSON.stringify(api.saveBurnLog.mock.calls[0][0]))).toEqual({
     sports3D: true, activityType: "Swimming · Breaststroke", activityVolume: { value: 10, unit: "lap" }
   });
+  expect(screen.queryByRole("button", { name: "Save activity" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Log another activity" }));
+  expect(screen.getByRole("button", { name: "Save activity" })).toBeDisabled();
+});
+
+it("fills optional fields, keeps a manual correction and drops it when the sentence changes", async () => {
+  const { type, save } = await ownerForm();
+  type("I swam 10 laps breaststroke in 20 minutes");
+  expect(screen.getByText("10 laps · 20 min · ≈ 140 kcal")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+  expect(screen.getByLabelText("Minutes")).toHaveValue("20");
+  expect(screen.getByLabelText("Activity")).toHaveValue("Swimming · Breaststroke");
+  expect(screen.getByLabelText("Laps or distance")).toHaveValue("10");
+  expect(screen.getByLabelText("Unit")).toHaveValue("lap");
+  fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "25" } });
+  expect(screen.getByText("10 laps · 25 min · ≈ 175 kcal")).toBeVisible();
+  type("I boxed 5 rounds");
+  expect(screen.getByText("5 rounds")).toBeVisible();
+  expect(screen.queryByText(/175 kcal/)).toBeNull();
+  expect(screen.queryByLabelText("Minutes")).toBeNull();
+  fireEvent.click(save);
+  await screen.findByText("Move updated");
+  expect(JSON.parse(JSON.stringify(api.saveBurnLog.mock.calls[0][0]))).toEqual({
+    sports3D: true, activityType: "Boxing", activityVolume: { value: 5, unit: "round" }
+  });
+});
+
+it("blocks stale saves on empty, mixed, unrecognized, incomplete and negated text", async () => {
+  const { type, save } = await ownerForm();
+  for (const next of ["", "Running", "Something else for 10 minutes", "I swam 5 laps freestyle and 5 laps breaststroke", "I never ran 30 minutes", "I ran and did strength training for 20 min"]) {
+    type("Ran 3 km");
+    expect(save).toBeEnabled();
+    type(next);
+    expect(save).toBeDisabled();
+    expect(screen.queryByText("3 km")).toBeNull();
+  }
+  expect(api.saveBurnLog).not.toHaveBeenCalled();
+});
+
+it("keeps corrected details for a retry and saves one timed entry", async () => {
+  api.saveBurnLog.mockRejectedValueOnce(new Error("Offline"));
+  const { type, save } = await ownerForm();
+  type("Ran 3 km in 20 minutes");
+  fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+  fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "22" } });
+  fireEvent.click(save);
+  await screen.findByText("Offline");
+  expect(screen.getByText("3 km · 22 min · ≈ 220 kcal")).toBeVisible();
+  fireEvent.click(save);
+  await screen.findByText("Move updated");
+  expect(api.saveBurnLog).toHaveBeenLastCalledWith(expect.objectContaining({
+    sports3D: true, activityType: "Running", activityVolume: { value: 3, unit: "km" }, durationMinutes: 22, caloriesBurned: 220,
+  }));
+});
+
+it("keeps manual entry available if a name is unclear and clears stale details on reset", async () => {
+  const { type, save } = await ownerForm();
+  type("10 minutes outdoors");
+  expect(save).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Enter manually" }));
+  expect(screen.getByLabelText("Activity")).toHaveValue("");
+  expect(screen.getByLabelText("Minutes")).toHaveValue("10");
+  fireEvent.change(screen.getByLabelText("Activity"), { target: { value: "Running" } });
+  expect(screen.getByText("10 min · ≈ 100 kcal")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Clear activity" }));
+  expect(save).toBeDisabled();
+  expect(screen.queryByLabelText("Minutes")).toBeNull();
 });
 
 it("keeps the original Quick Activity choices for a gym owner", async () => {
