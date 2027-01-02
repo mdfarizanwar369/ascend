@@ -695,7 +695,7 @@ logsRouter.delete("/water-logs/:waterLogId", requireAuth, async (req, res, next)
 logsRouter.post("/burn-logs", requireAuth, async (req, res, next) => {
   try {
     if ((req.body?.sports3D || req.body?.activityVolume !== undefined) &&
-        (!req.user!.isPlatformOwner || !training3DAccess(req.user!.isPlatformOwner).week)) {
+        !training3DAccess(req.user!.isPlatformOwner).week) {
       return res.status(403).json({ error: "Activity details are unavailable." });
     }
     const input = burnLogSchema.parse(req.body);

@@ -147,17 +147,21 @@ describe("training recap", () => {
     expect(resolveTrainingActivity("Table tennis")?.label).toBe("Table tennis");
   });
 
-  it("requires platform ownership for sports even when strength recaps are public", async () => {
-    const swim = row("swim", { activityType: "Swimming", durationMinutes: 30 });
+  it("includes the member's sports in their personal week and exact saved recap", async () => {
+    const swim = row("swim", { activityType: "Swimming · Breaststroke", activityVolume: { unit: "lap", value: 10 } });
     const now = new Date("2026-12-28T17:05:00Z");
     query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [swim] });
-    expect(await getTrainingWeek3D("member", undefined, now, "swim")).toBeNull();
-    query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [swim] });
-    expect((await getTrainingWeek3D("member", undefined, now))?.sessions).toEqual([]);
-    expect(query.mock.calls[3][0]).not.toContain("activityVolume");
+    const week = await getTrainingWeek3D("member", undefined, now);
+    expect(week).toMatchObject({ sports: true, sessions: [{ id: "swim", exercises: [], activity: {
+      minutes: null, volume: { unit: "lap", value: 10 }, muscles: expect.arrayContaining(["adductors"])
+    } }] });
+    expect(query.mock.calls[1][0]).toContain("activityVolume");
     query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [swim] }).mockResolvedValueOnce({ rows: [swim] });
-    expect((await getTrainingWeek3D("owner", undefined, now, "swim", true))?.selectedWorkout?.activity?.minutes).toBe(30);
-    expect(getTraining3DWorkoutId(false, { id: "swim", metadata: swim.metadata })).toBeUndefined();
+    expect((await getTrainingWeek3D("member", undefined, now, "swim"))?.selectedWorkout).toEqual(week?.sessions[0]);
+    expect(query.mock.calls[3][0]).toContain("where user_id = $1 and id = $2");
+    expect(query.mock.calls[3][1].slice(0, 2)).toEqual(["member", "swim"]);
+    query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
+    expect(await getTrainingWeek3D("other", undefined, now, "swim")).toBeNull();
   });
 
   it("counts completed evidence, excludes warm-ups, and keeps planned or unmapped entries visible", () => {
@@ -199,13 +203,21 @@ describe("training recap", () => {
       env.TRAINING_3D_PUBLIC = false;
       env.TRAINING_WEEK_3D_OWNER_PILOT = true;
       const qualified = row("saved", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 3 }] });
+      const swim = row("swim", { activityType: "Swimming", durationMinutes: 30 });
+      expect(getTraining3DWorkoutId(true, swim)).toBe("swim");
+      expect(getTraining3DWorkoutId(false, swim)).toBeUndefined();
       expect(getTraining3DWorkoutId(true, qualified)).toBe("saved");
       expect(getTraining3DWorkoutId(false, qualified)).toBeUndefined();
       env.TRAINING_3D_PUBLIC = true;
       expect(getTraining3DWorkoutId(false, qualified)).toBe("saved");
+      expect(getTraining3DWorkoutId(false, swim)).toBe("swim");
+      expect(getTraining3DWorkoutId(false, row("custom", { activityType: "Unknown sport", durationMinutes: 5 }))).toBeUndefined();
       expect(getTraining3DWorkoutId(false, row("planned", {
         source: "coach_zoe_workout_planner", exercises: [{ name: "Push-Up", sets: 3 }],
       }))).toBeUndefined();
+      env.TRAINING_WEEK_3D_OWNER_PILOT = false;
+      expect(getTraining3DWorkoutId(false, swim)).toBeUndefined();
+      expect(getTraining3DWorkoutId(true, swim)).toBeUndefined();
     } finally {
       [env.TRAINING_3D_PUBLIC, env.TRAINING_WEEK_3D_OWNER_PILOT] = previous;
     }
@@ -282,8 +294,11 @@ describe("weekly client training in Coaching Overview", () => {
 
     query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur", gym_id: "right-gym", full_name: "Alice" }] }).mockResolvedValueOnce({ rows: [
       row("one", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 2 }] }),
+      row("swim", { activityType: "Swimming", durationMinutes: 30 }),
     ] });
     const detail = await getCoachingClientTrainingDetail({ ...ownerScope, trainerId: "trainer-id" }, "right-gym", "a", today, now);
+    expect(detail).not.toHaveProperty("sports");
+    expect(query.mock.calls[2][0]).not.toContain("activityVolume");
     expect(detail).toMatchObject({ clientName: "Alice", weekStart: today, sessions: [{ id: "one", day: today, exercises: [{ name: "Push-Up", sets: 2 }] }] });
     expect(query.mock.calls[2][0]).toContain("member.gym_id is not distinct from $6::uuid");
     expect(query.mock.calls[1][1]).toEqual(["right-gym", "a", true, null, "trainer-id"]);

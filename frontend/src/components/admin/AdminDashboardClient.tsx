@@ -136,7 +136,7 @@ export function AdminDashboardClient() {
   const [notifications, setNotifications] = useState<AdminNotifications | null>(null);
   const [loadFailures, setLoadFailures] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [training3D, setTraining3D] = useState<Training3DAccess & { sports?: boolean }>();
+  const [training3D, setTraining3D] = useState<Training3DAccess>();
 
   useEffect(() => {
     let active = true;
@@ -144,8 +144,7 @@ export function AdminDashboardClient() {
     function refresh() {
       const request = ++version;
       void getMe({ fresh: true }).then(({ user }) => {
-        if (active && request === version) setTraining3D(user.training_3d_access
-          ? { ...user.training_3d_access, sports: user.is_platform_owner === true } : undefined);
+        if (active && request === version) setTraining3D(user.training_3d_access ?? undefined);
       }).catch(() => {
         if (active && request === version) setTraining3D(undefined);
       });
@@ -277,7 +276,7 @@ export function AdminDashboardClient() {
         <h2 className="text-base font-semibold">Training in 3D</h2>
         <div className="mt-2 flex flex-wrap gap-2">
           {training3D.week ? <Link href="/training-3d?from=owner" prefetch={false} className="ascend-pressable inline-flex min-h-11 items-center rounded-lg border border-lime/25 px-3 text-sm font-semibold text-lime">Your Week in 3D</Link> : null}
-          {training3D.week && training3D.sports ? <Link href="/burn-log" prefetch={false} className="ascend-pressable inline-flex min-h-11 items-center rounded-lg border border-[#33576c] bg-[#17242c] px-3 text-sm font-semibold text-[#bcdeef]">Log a sport</Link> : null}
+          {training3D.week ? <Link href="/burn-log" prefetch={false} className="ascend-pressable inline-flex min-h-11 items-center rounded-lg border border-[#33576c] bg-[#17242c] px-3 text-sm font-semibold text-[#bcdeef]">Log a sport</Link> : null}
           {training3D.squat ? <Link href="/training-3d?view=compare&from=owner" prefetch={false} className="ascend-pressable inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm font-semibold text-zinc-100">Compare with Zoe</Link> : null}
         </div>
       </section> : null}

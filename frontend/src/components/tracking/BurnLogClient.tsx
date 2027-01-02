@@ -57,14 +57,14 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
   const [loading, setLoading] = useState(true);
   const [activities, setActivities] = useState<TrainingActivityDefinition[]>([]);
   const [checkingCatalog, setCheckingCatalog] = useState(true);
-  const pilot = activities.length > 0;
+  const hasSportsCatalog = activities.length > 0;
   const library = useMemo(() => createActivityLibrary(activities), [activities]);
   const { isActivityVolume, resolveTrainingActivity } = library;
   const [activityText, setActivityText] = useState("");
   const [manual, setManual] = useState<ActivityDraft | null>(null);
   const [editing, setEditing] = useState(false);
   const description = useRef<HTMLTextAreaElement>(null);
-  const parsed = useMemo(() => pilot ? readActivityDraft(library, activityText) : null, [pilot, library, activityText]);
+  const parsed = useMemo(() => hasSportsCatalog ? readActivityDraft(library, activityText) : null, [hasSportsCatalog, library, activityText]);
   const draft = manual ?? parsed?.details ?? activityDraft(library, "Strength training");
   const { activityType, customActivity, durationMinutes, volumeUnit, volumeValue } = draft;
   const [todayCalories, setTodayCalories] = useState(0);
@@ -98,11 +98,11 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
   const estimatedCalories = aiCalories ?? (rate ? Math.round(rate * Number(durationMinutes || 0)) : undefined);
   const volume = units.length && volumeValue ? { value: Number(volumeValue.replace(",", ".")), unit: volumeUnit } : undefined;
   const validTime = Number.isSafeInteger(Number(durationMinutes)) && Number(durationMinutes) > 0
-    && (!pilot || (/^\d+$/.test(durationMinutes) && Number(durationMinutes) <= 1440));
-  const canSave = !busy && !(pilot && savedActivity) && activityName.length >= 2 && (!volume || (/^\d+(?:[.,]\d+)?$/.test(volumeValue) && isActivityVolume(volume, activityName)))
+    && (!hasSportsCatalog || (/^\d+$/.test(durationMinutes) && Number(durationMinutes) <= 1440));
+  const canSave = !busy && !(hasSportsCatalog && savedActivity) && activityName.length >= 2 && (!volume || (/^\d+(?:[.,]\d+)?$/.test(volumeValue) && isActivityVolume(volume, activityName)))
     && (durationMinutes ? validTime : Boolean(volume));
   const search = activityText.trim().toLowerCase();
-  const suggestions = pilot && search.length >= 2 && !manual && !parsed?.review ? activities.filter(item =>
+  const suggestions = hasSportsCatalog && search.length >= 2 && !manual && !parsed?.review ? activities.filter(item =>
     item.label !== activityType && [item.label, ...item.aliases].some(name => name.toLowerCase().includes(search))).slice(0, 5) : [];
   const detailsLine = [
     volume && isActivityVolume(volume, activityName) && formatActivityVolume(volume),
@@ -133,7 +133,7 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
   }
 
   async function estimateFromText() {
-    if (busy || pilot) return;
+    if (busy || hasSportsCatalog) return;
     resetReceipt();
     if (!canUseAiEstimate) {
       setStatus("Premium is required for AI burn estimates. You can still choose the activity and save it manually.");
@@ -213,7 +213,7 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
 
     const profile = getMe({ fresh: true });
     void profile.then(async ({ user }) => {
-      if (!isMounted || !user.is_platform_owner || !user.training_3d_access?.week) return;
+      if (!isMounted || !user.training_3d_access?.week) return;
       const catalog = await getTrainingActivities();
       if (isMounted) setActivities(catalog.activities);
     }).catch(() => { if (isMounted) setActivities([]); })
@@ -250,13 +250,13 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
     try {
       const saved = await saveBurnLog({
         activityType: activityName,
-        sports3D: pilot && sport ? true : undefined,
+        sports3D: hasSportsCatalog && sport ? true : undefined,
         activityVolume: volume,
         durationMinutes: validTime ? Number(durationMinutes) : undefined,
         caloriesBurned: validTime ? estimatedCalories : undefined,
         scheduleId: scheduleId && nudgeUuid.test(scheduleId) ? scheduleId : undefined
       });
-      if (pilot) {
+      if (hasSportsCatalog) {
         setActivityText("");
         setManual(null);
         setEditing(false);
@@ -268,7 +268,7 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
       setTodayCalories((current) => current + (estimatedCalories ?? 0));
       setSavedActivity({
         id: saved.burnLog.id,
-        training3DWorkoutId: pilot ? saved.training3DWorkoutId : undefined,
+        training3DWorkoutId: hasSportsCatalog ? saved.training3DWorkoutId : undefined,
         message: !validTime && volume ? activityName + " · " + formatActivityVolume(volume) + " saved."
           : estimatedCalories === undefined ? `${activityName} saved. No calorie estimate added.`
           : saved.debrief?.enabled && saved.debrief.text
@@ -363,7 +363,7 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
 
         {!canUseDetailedCapture || loggingMode === "quick" ? (
         <form onSubmit={onSubmit} onChange={resetReceipt} className="ascend-surface mt-4 space-y-4 p-4">
-          {pilot ? <>
+          {hasSportsCatalog ? <>
             <div className="space-y-2">
               <label htmlFor="activity-description" className="block text-sm font-medium text-zinc-200">Tell Ascend what you did</label>
               <div className="relative">
@@ -421,7 +421,7 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
             </div>
           </>}
 
-          {(!pilot || editing) && <div id="activity-details" className="space-y-4">
+          {(!hasSportsCatalog || editing) && <div id="activity-details" className="space-y-4">
             <Field label="Activity">
               <select
                 className={selectClass}
@@ -431,14 +431,14 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
                   updateDraft(sameSwim ? { activityType: event.target.value } : activityDraft(library, event.target.value, durationMinutes));
                 }}
               >
-                {pilot && <option value="" disabled>Choose an activity</option>}
-                {pilot && Array.from(new Set(activities.map(item => item.category))).map(category => (
+                {hasSportsCatalog && <option value="" disabled>Choose an activity</option>}
+                {hasSportsCatalog && Array.from(new Set(activities.map(item => item.category))).map(category => (
                   <optgroup key={category} label={category}>
                     {activities.filter(item => item.category === category).map(item =>
                       <option key={item.label} value={item.label}>{item.label}</option>)}
                   </optgroup>
                 ))}
-                {(pilot ? ["Strength training", "Group class", "Other activity"] : Object.keys(burnRates)).map((activity) => (
+                {(hasSportsCatalog ? ["Strength training", "Group class", "Other activity"] : Object.keys(burnRates)).map((activity) => (
                   <option key={activity} value={activity}>
                     {activity}
                   </option>
@@ -446,7 +446,7 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
               </select>
             </Field>
 
-            {pilot && activityType === "Other activity" ? <Field label="Activity name">
+            {hasSportsCatalog && activityType === "Other activity" ? <Field label="Activity name">
               <input className={inputClass} value={customActivity} disabled={busy} maxLength={100} placeholder="e.g. Climbing"
                 onChange={event => updateDraft({ customActivity: event.target.value })} />
             </Field> : null}
@@ -479,8 +479,8 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
               />
             </Field>
 
-            {pilot && sport && <p className="text-sm leading-5 text-[#bcdeef]">{sport.movement}</p>}
-            {!pilot && <div className="ascend-inset p-4">
+            {hasSportsCatalog && sport && <p className="text-sm leading-5 text-[#bcdeef]">{sport.movement}</p>}
+            {!hasSportsCatalog && <div className="ascend-inset p-4">
               <p className="text-sm text-zinc-400">Estimated burn</p>
               {validTime ? <p className="mt-1 text-3xl font-semibold">{estimatedCalories} kcal</p> : null}
               <p className="mt-2 text-sm leading-6 text-zinc-400">{estimateNotes || (validTime ? "A rough estimate. Effort and body weight affect your burn." : "Add minutes to estimate calories.")}</p>
@@ -491,11 +491,11 @@ export function BurnLogClient({ scheduleId, initialDetailed = false }: { schedul
           <TrackingStatus message={status || savedActivity?.message || ""} success={Boolean(savedActivity) && !deletingId && !status} actionHref="/dashboard"
             undo={ios && !scheduleId && undoEntry ? <button type="button" className="min-h-11 min-w-12 text-left font-semibold underline" disabled={!!deletingId}
               onClick={() => removeActivity(undoEntry, true)}>{deletingId === undoEntry.id ? "Removing…" : "Undo"}</button> : null} />
-          {pilot && <SavedWorkout3DLink workoutId={savedActivity?.training3DWorkoutId} from="activity" />}
-          {pilot && savedActivity && <button type="button" disabled={busy} className="ascend-pressable min-h-11 w-full text-sm font-semibold text-lime"
+          {hasSportsCatalog && <SavedWorkout3DLink workoutId={savedActivity?.training3DWorkoutId} from="activity" />}
+          {hasSportsCatalog && savedActivity && <button type="button" disabled={busy} className="ascend-pressable min-h-11 w-full text-sm font-semibold text-lime"
             onClick={() => { changeDescription(""); description.current?.focus(); }}>Log another activity</button>}
 
-          {(!pilot || !savedActivity) && <button
+          {(!hasSportsCatalog || !savedActivity) && <button
             type="submit"
             disabled={!canSave}
             className="ascend-pressable flex h-12 w-full items-center justify-center rounded-xl bg-lime font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-60"

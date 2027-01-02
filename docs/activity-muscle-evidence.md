@@ -1,6 +1,6 @@
 # Ascend sports and muscle coverage
 
-**148 selectable sports and variations** in the platform owner's personal Quick Activity log. Multiple entries can describe the same sport. Spelling variants and translations do not count as additional entries.
+**148 selectable sports and variations** in Quick Activity for everyone with access to Your Week in 3D. Multiple entries can describe the same sport. Spelling variants and translations do not count as additional entries. The sports maps appear in each person's own week. Coaching Overview still shows workout coverage only.
 
 ## How to read the evidence
 

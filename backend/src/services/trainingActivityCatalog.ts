@@ -1,6 +1,6 @@
 import { createActivityLibrary, type TrainingActivityDefinition } from "@ascend/shared";
 
-// Personal sports pilot. The source and limitations for each entry are in docs/activity-muscle-evidence.md.
+// The source and limitations for each activity are in docs/activity-muscle-evidence.md.
 // No default calorie rate is assigned to a new movement from muscle coverage alone.
 export const trainingActivities: TrainingActivityDefinition[] = [
   { category: "Run, walk & ride", label: "Walking", aliases: ["walk", "walked", "brisk walk", "berjalan"], muscles: ["quads", "glutes", "hamstrings", "calves"],

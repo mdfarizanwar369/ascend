@@ -75,8 +75,8 @@ it("avoids a one-tap delete for a scheduled workout", async () => {
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
 
-async function ownerForm() {
-  api.getMe.mockResolvedValue({ user: { is_platform_owner: true, training_3d_access: { week: true } }, roles: ["owner"] });
+async function sportsForm(role = "client", platformOwner = false) {
+  api.getMe.mockResolvedValue({ user: { is_platform_owner: platformOwner, training_3d_access: { week: true } }, roles: [role] });
   api.getTrainingActivities.mockResolvedValue({ activities: [
     { label: "Swimming · Breaststroke", aliases: ["breaststroke", "breast stroke"], swim: true, distance: true, category: "Water", muscles: ["quads"], caloriesPerMinute: 7 },
     { label: "Swimming · Freestyle", aliases: ["freestyle"], swim: true, distance: true, category: "Water", muscles: ["shoulders"], caloriesPerMinute: 7 },
@@ -93,7 +93,7 @@ async function ownerForm() {
 }
 
 it("saves a typed stroke and laps in one tap without inheriting an earlier duration or estimating on the server", async () => {
-  const { type, save } = await ownerForm();
+  const { type, save } = await sportsForm();
   type("Ran 35 minutes");
   expect(screen.getByText("35 min · ≈ 350 kcal")).toBeVisible();
   type("I went swimming using breast stroke for 10 laps");
@@ -114,7 +114,7 @@ it("saves a typed stroke and laps in one tap without inheriting an earlier durat
 });
 
 it("fills optional fields, keeps a manual correction and drops it when the sentence changes", async () => {
-  const { type, save } = await ownerForm();
+  const { type, save } = await sportsForm();
   type("I swam 10 laps breaststroke in 20 minutes");
   expect(screen.getByText("10 laps · 20 min · ≈ 140 kcal")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
@@ -136,7 +136,7 @@ it("fills optional fields, keeps a manual correction and drops it when the sente
 });
 
 it("blocks stale saves on empty, mixed, unrecognized, incomplete and negated text", async () => {
-  const { type, save } = await ownerForm();
+  const { type, save } = await sportsForm();
   for (const next of ["", "Running", "Something else for 10 minutes", "I swam 5 laps freestyle and 5 laps breaststroke", "I never ran 30 minutes", "I ran and did strength training for 20 min"]) {
     type("Ran 3 km");
     expect(save).toBeEnabled();
@@ -149,7 +149,7 @@ it("blocks stale saves on empty, mixed, unrecognized, incomplete and negated tex
 
 it("keeps corrected details for a retry and saves one timed entry", async () => {
   api.saveBurnLog.mockRejectedValueOnce(new Error("Offline"));
-  const { type, save } = await ownerForm();
+  const { type, save } = await sportsForm();
   type("Ran 3 km in 20 minutes");
   fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
   fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "22" } });
@@ -164,7 +164,7 @@ it("keeps corrected details for a retry and saves one timed entry", async () => 
 });
 
 it("keeps manual entry available if a name is unclear and clears stale details on reset", async () => {
-  const { type, save } = await ownerForm();
+  const { type, save } = await sportsForm();
   type("10 minutes outdoors");
   expect(save).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Enter manually" }));
@@ -177,8 +177,19 @@ it("keeps manual entry available if a name is unclear and clears stale details o
   expect(screen.queryByLabelText("Minutes")).toBeNull();
 });
 
-it("keeps the original Quick Activity choices for a gym owner", async () => {
-  api.getMe.mockResolvedValue({ user: { is_platform_owner: false, training_3d_access: { week: true } }, roles: ["owner"] });
+it.each([["client", false], ["trainer", false], ["admin", false], ["owner", false], ["owner", true]] as const)(
+  "offers one-tap sports to %s (platform owner %s) without a paid plan", async (role, platformOwner) => {
+    const { type, save } = await sportsForm(role, platformOwner);
+    expect(api.getTrainingActivities).toHaveBeenCalledOnce();
+    type("I boxed 5 rounds");
+    expect(save).toBeEnabled();
+    expect(screen.getByText("5 rounds")).toBeVisible();
+    expect(api.saveBurnLog).not.toHaveBeenCalled();
+  }
+);
+
+it("keeps the original Quick Activity choices when personal Weekly 3D is disabled", async () => {
+  api.getMe.mockResolvedValue({ user: { is_platform_owner: false, training_3d_access: { week: false } }, roles: ["owner"] });
   render(<BurnLogClient />);
   await waitFor(() => expect(screen.getByLabelText("Minutes")).toBeEnabled());
   fireEvent.change(screen.getByPlaceholderText("Ran 30 minutes"), { target: { value: "I swam ten laps breaststroke" } });
