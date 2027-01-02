@@ -17,6 +17,7 @@ const schema = z.object({
   FIREBASE_PRIVATE_KEY: z.string().optional(),
   BOOTSTRAP_OWNER_EMAIL: z.string().optional(),
   VOICE_BETA_ENABLED: z.string().default("false").transform((value) => value.toLowerCase() === "true"),
+  TRAINING_3D_PUBLIC: z.string().default("false").transform(value => value.toLowerCase() === "true"),
   TRAINING_WEEK_3D_OWNER_PILOT: z.string().default("false").transform(value => value.toLowerCase() === "true"),
   COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT: z.string().default("false").transform(value => value.toLowerCase() === "true"),
   SQUAT_COMPARISON_OWNER_PILOT: z.string().default("false").transform(value => value.toLowerCase() === "true"),

@@ -67,7 +67,7 @@ export function TrainerActionDesk({ initialView = "today" }: { initialView?: Vie
       try {
         const me = await getMe();
         if (!active) return;
-        setWeekly3DAvailable(me.user.is_platform_owner === true && me.user.weekly_client_training_3d === true);
+        setWeekly3DAvailable(me.user.weekly_client_training_3d === true);
         if (me.roles.includes("trainer") && !me.roles.some((role) => role === "owner" || role === "admin") && me.user.trainer_status && me.user.trainer_status !== "active") {
           setPendingApproval(true);
           setLoading(false);

@@ -8,25 +8,33 @@ vi.mock("../db/pool", () => ({ query }));
 
 const today = "2026-12-28";
 const row = (id: string, metadata: Record<string, unknown>) => ({ id, day: today, metadata });
+const owner = { isPlatformOwner: true, roles: ["owner" as const] };
+const gymAdmin = { isPlatformOwner: false, roles: ["admin" as const] };
+const member = { isPlatformOwner: false, roles: ["client" as const] };
+const trainer = { isPlatformOwner: false, roles: ["trainer" as const], trainerId: "trainer-id" };
+const ownerScope = { gymIds: null, isPlatformOwner: true, trainerId: null };
 
 afterEach(() => query.mockReset());
 
-describe("owner 3D access", () => {
-  it("requires the platform owner even with both rollout switches on", () => {
-    const previous = [env.TRAINING_WEEK_3D_OWNER_PILOT, env.SQUAT_COMPARISON_OWNER_PILOT, env.TRAINING_POSE_REPLAY_OWNER_PILOT] as const;
+describe("3D access", () => {
+  it("opens the personal features when the public flag is set and honors the individual switches", () => {
+    const previous = [env.TRAINING_3D_PUBLIC, env.TRAINING_WEEK_3D_OWNER_PILOT, env.SQUAT_COMPARISON_OWNER_PILOT, env.TRAINING_POSE_REPLAY_OWNER_PILOT] as const;
     try {
+      env.TRAINING_3D_PUBLIC = false;
       env.TRAINING_WEEK_3D_OWNER_PILOT = true;
       env.SQUAT_COMPARISON_OWNER_PILOT = true;
       env.TRAINING_POSE_REPLAY_OWNER_PILOT = true;
       expect(training3DAccess(false)).toEqual({ week: false, squat: false, replay: false });
       expect(training3DAccess(true)).toEqual({ week: true, squat: true, replay: true });
+      env.TRAINING_3D_PUBLIC = true;
+      expect(training3DAccess(false)).toEqual({ week: true, squat: true, replay: true });
       env.SQUAT_COMPARISON_OWNER_PILOT = false;
-      expect(training3DAccess(true)).toEqual({ week: true, squat: false, replay: false });
+      expect(training3DAccess(false)).toEqual({ week: true, squat: false, replay: false });
       env.SQUAT_COMPARISON_OWNER_PILOT = true;
       env.TRAINING_POSE_REPLAY_OWNER_PILOT = false;
       expect(training3DAccess(true)).toEqual({ week: true, squat: true, replay: false });
     } finally {
-      [env.TRAINING_WEEK_3D_OWNER_PILOT, env.SQUAT_COMPARISON_OWNER_PILOT, env.TRAINING_POSE_REPLAY_OWNER_PILOT] = previous;
+      [env.TRAINING_3D_PUBLIC, env.TRAINING_WEEK_3D_OWNER_PILOT, env.SQUAT_COMPARISON_OWNER_PILOT, env.TRAINING_POSE_REPLAY_OWNER_PILOT] = previous;
     }
   });
 });
@@ -65,18 +73,21 @@ describe("training recap", () => {
     expect(isMonday("2026-12-27")).toBe(false);
   });
 
-  it("offers the saved-workout entry only to owner accounts with mapped working sets", () => {
-    const previous = env.TRAINING_WEEK_3D_OWNER_PILOT;
+  it("offers the saved-workout entry to eligible accounts with mapped working sets", () => {
+    const previous = [env.TRAINING_3D_PUBLIC, env.TRAINING_WEEK_3D_OWNER_PILOT] as const;
     try {
+      env.TRAINING_3D_PUBLIC = false;
       env.TRAINING_WEEK_3D_OWNER_PILOT = true;
       const qualified = row("saved", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 3 }] });
       expect(getTraining3DWorkoutId(true, qualified)).toBe("saved");
       expect(getTraining3DWorkoutId(false, qualified)).toBeUndefined();
-      expect(getTraining3DWorkoutId(true, row("planned", {
+      env.TRAINING_3D_PUBLIC = true;
+      expect(getTraining3DWorkoutId(false, qualified)).toBe("saved");
+      expect(getTraining3DWorkoutId(false, row("planned", {
         source: "coach_zoe_workout_planner", exercises: [{ name: "Push-Up", sets: 3 }],
       }))).toBeUndefined();
     } finally {
-      env.TRAINING_WEEK_3D_OWNER_PILOT = previous;
+      [env.TRAINING_3D_PUBLIC, env.TRAINING_WEEK_3D_OWNER_PILOT] = previous;
     }
   });
 
@@ -101,16 +112,22 @@ describe("training recap", () => {
 });
 
 describe("weekly client training in Coaching Overview", () => {
-  it("requires the platform owner and the weekly client pilot flag", () => {
-    const previous = env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT;
+  it("opens coaching views only to coaching roles after the public flag is enabled", () => {
+    const previous = [env.TRAINING_3D_PUBLIC, env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT] as const;
     try {
+      env.TRAINING_3D_PUBLIC = false;
       env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT = true;
-      expect(canViewWeeklyClientTraining3D(true)).toBe(true);
-      expect(canViewWeeklyClientTraining3D(false)).toBe(false);
+      expect(canViewWeeklyClientTraining3D(owner)).toBe(true);
+      expect(canViewWeeklyClientTraining3D(trainer)).toBe(false);
+      expect(canViewWeeklyClientTraining3D(gymAdmin)).toBe(false);
+      env.TRAINING_3D_PUBLIC = true;
+      expect(canViewWeeklyClientTraining3D(trainer)).toBe(true);
+      expect(canViewWeeklyClientTraining3D(gymAdmin)).toBe(true);
+      expect(canViewWeeklyClientTraining3D(member)).toBe(false);
       env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT = false;
-      expect(canViewWeeklyClientTraining3D(true)).toBe(false);
+      expect(canViewWeeklyClientTraining3D(owner)).toBe(false);
     } finally {
-      env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT = previous;
+      [env.TRAINING_3D_PUBLIC, env.COACHING_CLIENT_TRAINING_WEEK_3D_OWNER_PILOT] = previous;
     }
   });
 
@@ -123,7 +140,7 @@ describe("weekly client training in Coaching Overview", () => {
       { id: "b", name: "Ben", workouts: [workout("two", "Push-Up", 2)] },
       { id: "c", name: "Cara", workouts: [] },
     ] });
-    const week = await getGymClientTrainingWeek("gym-id", undefined, 1, "", new Date("2026-12-27T16:05:00Z"));
+    const week = await getGymClientTrainingWeek(ownerScope, "gym-id", undefined, 1, "", new Date("2026-12-27T16:05:00Z"));
     expect(week).toMatchObject({
       weekStart: today,
       hasMore: false,
@@ -139,26 +156,28 @@ describe("weekly client training in Coaching Overview", () => {
   it("only reads a selected active client in the requested gym", async () => {
     const now = new Date("2026-12-28T16:05:00Z");
     query.mockResolvedValueOnce({ rows: [] });
-    expect(await getCoachingClientTrainingDetail("wrong-gym", "a", today, now)).toBe("client-not-found");
+    expect(await getCoachingClientTrainingDetail(ownerScope, "wrong-gym", "a", today, now)).toBe("client-not-found");
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0][1]).toEqual(["wrong-gym", "a"]);
+    expect(query.mock.calls[0][1]).toEqual(["wrong-gym", "a", true, null, null]);
 
     query.mockResolvedValueOnce({ rows: [{ timezone: "Asia/Kuala_Lumpur", gym_id: "right-gym", full_name: "Alice" }] }).mockResolvedValueOnce({ rows: [
       row("one", { source: "ai_workout_capture", exercises: [{ name: "Push-Up", completedSets: 2 }] }),
     ] });
-    const detail = await getCoachingClientTrainingDetail("right-gym", "a", today, now);
+    const detail = await getCoachingClientTrainingDetail({ ...ownerScope, trainerId: "trainer-id" }, "right-gym", "a", today, now);
     expect(detail).toMatchObject({ clientName: "Alice", weekStart: today, sessions: [{ id: "one", day: today, exercises: [{ name: "Push-Up", sets: 2 }] }] });
     expect(query.mock.calls[2][0]).toContain("member.gym_id is not distinct from $6::uuid");
-    expect(query.mock.calls[2][1]).toEqual(["a", today, "Asia/Kuala_Lumpur", 301, now.toISOString(), "right-gym"]);
+    expect(query.mock.calls[1][1]).toEqual(["right-gym", "a", true, null, "trainer-id"]);
+    expect(query.mock.calls[2][0]).toContain("member.assigned_trainer_id = $7");
+    expect(query.mock.calls[2][1]).toEqual(["a", today, "Asia/Kuala_Lumpur", 301, now.toISOString(), "right-gym", "trainer-id"]);
   });
 
   it("opens the current week of a client directly, without a roster or gym selection", async () => {
     const now = new Date("2026-12-27T16:05:00Z");
     query.mockResolvedValueOnce({ rows: [{ timezone: null, gym_id: null, full_name: "Evan" }] }).mockResolvedValueOnce({ rows: [] });
-    expect(await getCoachingClientTrainingDetail(undefined, "a", undefined, now)).toMatchObject({
+    expect(await getCoachingClientTrainingDetail(ownerScope, undefined, "a", undefined, now)).toMatchObject({
       clientName: "Evan", weekStart: today, currentWeekStart: today, sessions: [],
     });
-    expect(query.mock.calls[0][1]).toEqual([null, "a"]);
-    expect(query.mock.calls[1][1]).toEqual(["a", today, "Asia/Kuala_Lumpur", 301, now.toISOString(), null]);
+    expect(query.mock.calls[0][1]).toEqual([null, "a", false, null, null]);
+    expect(query.mock.calls[1][1]).toEqual(["a", today, "Asia/Kuala_Lumpur", 301, now.toISOString(), null, null]);
   });
 });

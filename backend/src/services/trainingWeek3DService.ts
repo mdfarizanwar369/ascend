@@ -22,9 +22,10 @@ const musclePatterns: [TrainingMuscle, RegExp][] = [
 ];
 
 export function training3DAccess(isPlatformOwner: boolean): Training3DAccess {
-  const comparison = isPlatformOwner && env.SQUAT_COMPARISON_OWNER_PILOT;
+  const available = isPlatformOwner || env.TRAINING_3D_PUBLIC;
+  const comparison = available && env.SQUAT_COMPARISON_OWNER_PILOT;
   return {
-    week: isPlatformOwner && env.TRAINING_WEEK_3D_OWNER_PILOT,
+    week: available && env.TRAINING_WEEK_3D_OWNER_PILOT,
     squat: comparison,
     replay: comparison && env.TRAINING_POSE_REPLAY_OWNER_PILOT,
   };
@@ -141,7 +142,8 @@ export async function getTrainingWeek3D(userId: string, requestedWeek?: string, 
 }
 
 export async function readTrainingWeekSessions(
-  userId: string, timezone: string, period: NonNullable<ReturnType<typeof getTrainingWeekPeriod>>, coaching?: { through: Date; gymId: string | null }
+  userId: string, timezone: string, period: NonNullable<ReturnType<typeof getTrainingWeekPeriod>>,
+  coaching?: { through: Date; gymId: string | null; trainerId: string | null }
 ): Promise<TrainingWeek3D> {
   const { rows } = await query<TrainingWorkoutRow>(
     `select id, to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, metadata
@@ -151,11 +153,14 @@ export async function readTrainingWeekSessions(
        and created_at < (($2::date + 7)::timestamp at time zone $3)
        ${coaching ? `and created_at <= $5::timestamptz
          and exists (select 1 from users member where member.id = $1 and member.gym_id is not distinct from $6::uuid
-           and member.primary_role = 'client' and member.status = 'active')` : ""}
+           and member.primary_role = 'client' and member.status = 'active'
+           and ($7::uuid is null or (member.assigned_trainer_id = $7 and exists (
+             select 1 from trainers trainer where trainer.id = $7 and trainer.status = 'active'
+           ))))` : ""}
        and jsonb_typeof(metadata->'exercises') = 'array'
      order by created_at desc, id desc
      limit $4`,
-    [userId, period.weekStart, timezone, maxTrainingWeekSessions + 1, ...(coaching ? [coaching.through.toISOString(), coaching.gymId] : [])],
+    [userId, period.weekStart, timezone, maxTrainingWeekSessions + 1, ...(coaching ? [coaching.through.toISOString(), coaching.gymId, coaching.trainerId] : [])],
   );
   return {
     ...period, timezone, truncated: rows.length > maxTrainingWeekSessions,
