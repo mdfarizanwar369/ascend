@@ -3,7 +3,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { query } from "../db/pool";
-import { requireAuth, requirePlatformOwner, type AuthUser } from "../middleware/auth";
+import { requireAuth, type AuthUser } from "../middleware/auth";
 import { requireActivePlan } from "../middleware/subscription";
 import { uploadRateLimit, voiceTtsDailyRateLimit, voiceTtsRateLimit } from "../middleware/rateLimits";
 import { acknowledgeGoalMilestone, completeOnboarding, getGoalStatus, guideProfileSchema, onboardingSchema, updateGuideProfile } from "../services/userService";
@@ -28,7 +28,7 @@ export const meRouter = Router();
 meRouter.get("/me/training-activities", (_req, res, next) => {
   res.setHeader("Cache-Control", "private, no-store");
   next();
-}, requireAuth, requirePlatformOwner, (req, res) => {
+}, requireAuth, (req, res) => {
   if (!training3DAccess(req.user!.isPlatformOwner).week) return res.status(404).json({ error: "Not found" });
   res.json({ activities: trainingActivities });
 });
@@ -44,7 +44,7 @@ meRouter.get("/me/training-week-3d", (_req, res, next) => {
   }).strict().refine(value => !(value.weekStart && value.workoutId)).safeParse(req.query);
   if (!request.success) return res.status(400).json({ error: "Choose a valid week beginning on Monday." });
   try {
-    const week = await getTrainingWeek3D(req.user!.id, request.data.weekStart, new Date(), request.data.workoutId, req.user!.isPlatformOwner);
+    const week = await getTrainingWeek3D(req.user!.id, request.data.weekStart, new Date(), request.data.workoutId);
     if (!week) return request.data.workoutId
       ? res.status(404).json({ error: "This workout has no available 3D recap." })
       : res.status(400).json({ error: "This week is out of range." });

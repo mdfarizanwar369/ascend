@@ -116,16 +116,16 @@ export function summarizeTrainingSessions(rows: TrainingWorkoutRow[], includeAct
   return sessions;
 }
 
-function savedWorkoutFor3D(workout: TrainingWorkoutRow, includeActivities: boolean) {
-  const session = summarizeTrainingSessions([workout], includeActivities)[0];
+function savedPersonalWorkoutFor3D(workout: TrainingWorkoutRow) {
+  const session = summarizeTrainingSessions([workout], true)[0];
   if (session?.activity?.muscles.length || session?.exercises.some(exercise => exercise.sets !== null && exercise.muscles.length > 0)) return session;
 }
 
 export function getTraining3DWorkoutId(isPlatformOwner: boolean, workout: { id: string; metadata: Record<string, unknown> }) {
-  return training3DAccess(isPlatformOwner).week && savedWorkoutFor3D({ ...workout, day: "" }, isPlatformOwner) ? workout.id : undefined;
+  return training3DAccess(isPlatformOwner).week && savedPersonalWorkoutFor3D({ ...workout, day: "" }) ? workout.id : undefined;
 }
 
-export async function getTrainingWeek3D(userId: string, requestedWeek?: string, now = new Date(), workoutId?: string, isPlatformOwner = false): Promise<TrainingWeek3D | null> {
+export async function getTrainingWeek3D(userId: string, requestedWeek?: string, now = new Date(), workoutId?: string): Promise<TrainingWeek3D | null> {
   const settings = await query<{ timezone: string }>(
     "select timezone from health_activity_settings where user_id = $1", [userId]
   );
@@ -143,23 +143,24 @@ export async function getTrainingWeek3D(userId: string, requestedWeek?: string, 
        where user_id = $1 and id = $2 and event_name = 'burn_log' and created_at <= $4`,
       [userId, workoutId, timezone, now.toISOString()]
     );
-    const selectedWorkout = workout && savedWorkoutFor3D(workout, isPlatformOwner);
+    const selectedWorkout = workout && savedPersonalWorkoutFor3D(workout);
     if (!selectedWorkout) return null;
     const period = getTrainingWeekPeriod(timezone, mondayOf(workout.day), now);
     if (!period) return null;
-    const week = await readTrainingWeekSessions(userId, timezone, period, undefined, isPlatformOwner);
+    const week = await readTrainingWeekSessions(userId, timezone, period);
     return { ...week, selectedDay: selectedWorkout.day, selectedWorkout };
   }
   const period = getTrainingWeekPeriod(timezone, requestedWeek, now);
   if (!period) return null;
-  return readTrainingWeekSessions(userId, timezone, period, undefined, isPlatformOwner);
+  return readTrainingWeekSessions(userId, timezone, period);
 }
 
 export async function readTrainingWeekSessions(
   userId: string, timezone: string, period: NonNullable<ReturnType<typeof getTrainingWeekPeriod>>,
-  coaching?: { through: Date; gymId: string | null; trainerId: string | null }, isPlatformOwner = false
+  coaching?: { through: Date; gymId: string | null; trainerId: string | null }
 ): Promise<TrainingWeek3D> {
-  const includeActivities = !coaching && isPlatformOwner;
+  // Quick Activity maps belong to the signed-in user's own week. Coaching views stay workout-only.
+  const includeActivities = !coaching;
   const { rows } = await query<TrainingWorkoutRow>(
     `select id, to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, metadata
      from analytics_events
